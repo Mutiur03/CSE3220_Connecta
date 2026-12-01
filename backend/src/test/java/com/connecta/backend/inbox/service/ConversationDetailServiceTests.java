@@ -17,6 +17,7 @@ import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.ConversationParticipant;
 import com.connecta.backend.inbox.domain.ConversationStatus;
 import com.connecta.backend.inbox.domain.Participant;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.ConversationDetailResponse;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
@@ -32,6 +33,7 @@ import com.connecta.backend.user.domain.Role;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
 import com.connecta.backend.user.service.UserService;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,6 +60,9 @@ class ConversationDetailServiceTests {
     @Mock
     UserService users;
 
+    @Mock
+    MessagingEligibilityService eligibility;
+
     ConversationDetailService service;
 
     private final UUID organizationId = UUID.randomUUID();
@@ -65,6 +70,8 @@ class ConversationDetailServiceTests {
     private final User caller = TestUsers.user("caller@example.com", Roles.AGENT);
     private final String subject = caller.getId().toString();
     private final Conversation thread = new Conversation(organization, Channel.MESSENGER, "thread-1");
+    private final ReplyWindow window = new ReplyWindow(ReplyEligibility.STANDARD,
+            Instant.parse("2026-12-01T10:00:00Z"));
 
     @BeforeEach
     void setUp() {
@@ -73,8 +80,9 @@ class ConversationDetailServiceTests {
         TenantAccessService tenants = new TenantAccessService(memberships, RoleHierarchyImpl.fromHierarchy(
                 "ROLE_OWNER > ROLE_ADMIN\nROLE_ADMIN > ROLE_AGENT"));
         service = new ConversationDetailService(conversations, participants, tenants, new ActiveCaller(users),
-                TestClock.FIXED);
+                TestClock.FIXED, eligibility);
         lenient().when(users.findEnabledById(caller.getId())).thenReturn(Optional.of(caller));
+        lenient().when(eligibility.evaluate(thread)).thenReturn(window);
     }
 
     private void callerHolds(String roleName) {
@@ -105,6 +113,17 @@ class ConversationDetailServiceTests {
             assertEquals(Channel.MESSENGER, detail.channel());
             assertEquals(ConversationStatus.OPEN, detail.status());
             assertEquals("Rina", detail.participants().get(0).displayName());
+        }
+
+        @Test
+        void theDetailCarriesTheReplyEligibilityAndWhenItsWindowEnds() {
+            callerHolds(Roles.AGENT);
+            threadExists();
+
+            ConversationDetailResponse detail = service.get(subject, organizationId, thread.getId());
+
+            assertEquals(ReplyEligibility.STANDARD, detail.replyEligibility());
+            assertEquals(window.endsAt(), detail.replyWindowEndsAt());
         }
 
         @Test

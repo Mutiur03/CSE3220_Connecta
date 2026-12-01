@@ -2,6 +2,7 @@ package com.connecta.backend.inbox.service;
 
 import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.AttachmentChannelClient;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 /**
  * Sends an agent's file through the conversation's channel (Adapter chosen by Factory), then stores the message.
  * Same shape as {@link OutgoingMessageService}: not transactional, so the Meta call holds no database connection.
+ * {@link MessagingEligibilityService} decides first whether Meta allows a reply now, so a refusal stores nothing.
  * The file is checked (size, type by declared type and magic bytes, channel support) before anything is stored,
  * then kept by {@link StoredFileService} so Meta can fetch it from its public URL. If Meta refuses, the stored
  * file is deleted again. The message is recorded with a label ({@code [Photo]} ...) and its attachment, with the
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Service;
 public class OutgoingAttachmentService {
 
     private final ConversationDetailService conversations;
+    private final MessagingEligibilityService eligibility;
     private final AttachmentValidator validator;
     private final AttachmentChannelClientFactory channels;
     private final StoredFileService files;
@@ -33,6 +36,7 @@ public class OutgoingAttachmentService {
 
     public MessageResponse send(String subject, UUID organizationId, UUID conversationId, AttachmentUpload upload) {
         Conversation conversation = conversations.find(subject, organizationId, conversationId);
+        ReplyEligibility allowed = eligibility.requireReplyAllowed(conversation);
         AttachmentType type = validator.validate(upload.bytes(), upload.contentType());
         AttachmentChannelClient channel = channels.forChannel(conversation.getChannel());
         if (!channel.supports(type.kind())) {
@@ -44,7 +48,7 @@ public class OutgoingAttachmentService {
         String externalId;
         try {
             attachment = new OutgoingAttachment(type.kind(), files.publicUrl(fileId), fileName, type.contentType());
-            externalId = channel.sendAttachment(conversation, type.kind(), attachment.url());
+            externalId = channel.sendAttachment(conversation, type.kind(), attachment.url(), allowed);
         } catch (RuntimeException notSent) {
             deleteUnsent(organizationId, fileId, notSent);
             throw notSent;

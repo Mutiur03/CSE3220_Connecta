@@ -189,6 +189,17 @@ class OutgoingAttachmentControllerIntegrationTests {
     }
 
     @Test
+    void aReplyRefusedByTheEligibilityCheckIs422WithItsReason() throws Exception {
+        String reason = "The customer last wrote too long ago, so Meta no longer allows a reply.";
+        refuses(new MessagingWindowClosedException(reason));
+
+        mvc.perform(upload(agent, png))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").value(reason));
+    }
+
+    @Test
     void aMetaFailureIs502WithoutMetasDetail() throws Exception {
         refuses(new ChannelSendFailedException("secret detail"));
 

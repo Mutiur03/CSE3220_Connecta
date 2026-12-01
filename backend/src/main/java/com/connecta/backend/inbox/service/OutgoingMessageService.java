@@ -1,6 +1,7 @@
 package com.connecta.backend.inbox.service;
 
 import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.ChannelClientFactory;
 import java.util.UUID;
@@ -16,7 +17,8 @@ import org.springframework.stereotype.Service;
  * message in a second short transaction, only after Meta accepted it. The row carries Meta's message id, so
  * the webhook echo of the same message is skipped by {@link IncomingMessageService}. If the echo committed
  * first, its row is attributed to the sending agent instead of saving a duplicate. Any member (ADMIN or AGENT)
- * may send.
+ * may send. {@link MessagingEligibilityService} decides first whether Meta allows a reply now; a refusal makes no
+ * Meta call.
  */
 @Slf4j
 @Service
@@ -24,13 +26,15 @@ import org.springframework.stereotype.Service;
 public class OutgoingMessageService {
 
     private final ConversationDetailService conversations;
+    private final MessagingEligibilityService eligibility;
     private final ChannelClientFactory channels;
     private final OutgoingMessageRecorder recorder;
 
     public MessageResponse send(String subject, UUID organizationId, UUID conversationId, String text) {
         Conversation conversation = conversations.find(subject, organizationId, conversationId);
+        ReplyEligibility allowed = eligibility.requireReplyAllowed(conversation);
         String externalId = channels.forChannel(conversation.getChannel())
-                .send(conversation, text);
+                .send(conversation, text, allowed);
         try {
             return recorder.record(subject, organizationId, conversationId, externalId, text);
         } catch (DataIntegrityViolationException duplicate) {

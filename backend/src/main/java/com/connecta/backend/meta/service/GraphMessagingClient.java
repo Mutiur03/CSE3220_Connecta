@@ -2,6 +2,7 @@ package com.connecta.backend.meta.service;
 
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
@@ -23,26 +24,47 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
     /** Graph error codes for "outside the allowed window" (10) and "person not available" (551). */
     private static final Set<Integer> WINDOW_CLOSED_CODES = Set.of(10, 551);
 
+    private static final String MESSAGING_TYPE = "messaging_type";
+    private static final String MESSAGING_TYPE_RESPONSE = "RESPONSE";
+    private static final String MESSAGING_TYPE_TAG = "MESSAGE_TAG";
+    private static final String TAG = "tag";
+    private static final String TAG_HUMAN_AGENT = "HUMAN_AGENT";
+
     /** The Send API request for the conversation: messages URL and the token of its connected account. */
     protected abstract RestClient.RequestBodySpec messagesRequest(Conversation conversation);
 
     @Override
-    public final String send(Conversation conversation, String text) {
-        return post(messagesRequest(conversation), message(conversation, Map.of("text", text)));
+    public final String send(Conversation conversation, String text, ReplyEligibility eligibility) {
+        Map<String, Object> body = message(conversation, Map.of("text", text), eligibility);
+        return post(messagesRequest(conversation), body);
     }
 
     @Override
-    public final String sendAttachment(Conversation conversation, AttachmentKind kind, String url) {
+    public final String sendAttachment(Conversation conversation, AttachmentKind kind, String url,
+            ReplyEligibility eligibility) {
         if (!supports(kind)) {
             throw new UnsupportedAttachmentException();
         }
         Map<String, Object> attachment = Map.of("type", graphType(kind),
                 "payload", Map.of("url", url));
-        return post(messagesRequest(conversation), message(conversation, Map.of("attachment", attachment)));
+        Map<String, Object> body = message(conversation, Map.of("attachment", attachment), eligibility);
+        return post(messagesRequest(conversation), body);
     }
 
-    private static Map<String, Object> message(Conversation conversation, Map<String, Object> message) {
-        return Map.of("recipient", Map.of("id", conversation.getExternalThreadId()), "message", message);
+    /**
+     * The Send API body. A reply inside the standard window is a RESPONSE; inside the Human Agent window it carries
+     * the HUMAN_AGENT message tag. Any other eligibility is refused before a request is built.
+     */
+    private static Map<String, Object> message(Conversation conversation, Map<String, Object> message,
+            ReplyEligibility eligibility) {
+        Map<String, Object> recipient = Map.of("id", conversation.getExternalThreadId());
+        return switch (eligibility) {
+            case STANDARD -> Map.of("recipient", recipient, "message", message,
+                    MESSAGING_TYPE, MESSAGING_TYPE_RESPONSE);
+            case HUMAN_AGENT -> Map.of("recipient", recipient, "message", message,
+                    MESSAGING_TYPE, MESSAGING_TYPE_TAG, TAG, TAG_HUMAN_AGENT);
+            case CLOSED, NO_CUSTOMER_MESSAGE -> throw new MessagingWindowClosedException();
+        };
     }
 
     private static String graphType(AttachmentKind kind) {

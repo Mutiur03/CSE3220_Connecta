@@ -142,6 +142,11 @@ app:
     instagram:
       app-id: "${META_INSTAGRAM_APP_ID:}"
       app-secret: "${META_INSTAGRAM_APP_SECRET:}"
+    # Whether the Meta app is approved for the Human Agent permission, per channel. When true, a reply 24h to 7 days
+    # after the customer's last message is sent with the HUMAN_AGENT tag; when false (default) the reply is refused.
+    human-agent:
+      messenger-approved: ${META_HUMAN_AGENT_MESSENGER_APPROVED:false}
+      instagram-approved: ${META_HUMAN_AGENT_INSTAGRAM_APPROVED:false}
     # Customer name lookup after a message commits: Graph call timeout and its bounded executor.
     profile-lookup:
       timeout: 3s

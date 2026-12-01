@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import static com.connecta.backend.inbox.domain.ReplyEligibility.STANDARD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,6 +20,7 @@ import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.support.TestUsers;
 import java.util.Optional;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
@@ -30,6 +32,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
@@ -76,7 +80,7 @@ class InstagramChannelClientTests {
                 .andRespond(withSuccess("{\"recipient_id\":\"igsid-1\",\"message_id\":\"aWdfZA\"}",
                         MediaType.APPLICATION_JSON));
 
-        assertEquals("aWdfZA", client.send(thread, "hello"));
+        assertEquals("aWdfZA", client.send(thread, "hello", STANDARD));
         server.verify();
     }
 
@@ -85,7 +89,7 @@ class InstagramChannelClientTests {
         when(accounts.findByOrganizationIdAndPlatform(any(UUID.class), eq("INSTAGRAM"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello"));
+        assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Test
@@ -93,7 +97,7 @@ class InstagramChannelClientTests {
         server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
                 .body("{\"error\":{\"message\":\"x\",\"code\":10}}"));
 
-        assertThrows(MessagingWindowClosedException.class, () -> client.send(thread, "hello"));
+        assertThrows(MessagingWindowClosedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Test
@@ -101,7 +105,7 @@ class InstagramChannelClientTests {
         server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
                 .body("{\"error\":{\"message\":\"x\",\"code\":190}}"));
 
-        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello"));
+        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Nested
@@ -124,7 +128,7 @@ class InstagramChannelClientTests {
             server.expect(requestTo(URL)).andExpect(header("Authorization", "Bearer second-token"))
                     .andRespond(withSuccess("{\"message_id\":\"mid.2\"}", MediaType.APPLICATION_JSON));
 
-            assertEquals("mid.2", client.send(thread, "hello"));
+            assertEquals("mid.2", client.send(thread, "hello", STANDARD));
             server.verify();
         }
 
@@ -134,7 +138,7 @@ class InstagramChannelClientTests {
             thread.linkToInstagramAccount(removed);
             when(accounts.findByIdAndOrganizationId(removed.getId(), organizationId)).thenReturn(Optional.empty());
 
-            assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello"));
+            assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello", STANDARD));
         }
 
         @Test
@@ -142,7 +146,7 @@ class InstagramChannelClientTests {
             server.expect(requestTo(URL)).andExpect(header("Authorization", "Bearer ig-token"))
                     .andRespond(withSuccess("{\"message_id\":\"mid.2\"}", MediaType.APPLICATION_JSON));
 
-            assertEquals("mid.2", client.send(thread, "hello"));
+            assertEquals("mid.2", client.send(thread, "hello", STANDARD));
         }
 
         @Test
@@ -150,7 +154,7 @@ class InstagramChannelClientTests {
             when(accounts.findByOrganizationIdAndPlatform(any(UUID.class), eq("INSTAGRAM"), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(accountWithToken("a", "t1"), accountWithToken("b", "t2"))));
 
-            assertThrows(ConversationNotLinkedException.class, () -> client.send(thread, "hello"));
+            assertThrows(ConversationNotLinkedException.class, () -> client.send(thread, "hello", STANDARD));
         }
     }
 
@@ -178,14 +182,74 @@ class InstagramChannelClientTests {
                     .andExpect(jsonPath("$.message.attachment.payload.is_reusable").doesNotExist())
                     .andRespond(withSuccess("{\"message_id\":\"aWdfZB\"}", MediaType.APPLICATION_JSON));
 
-            assertEquals("aWdfZB", client.sendAttachment(thread, AttachmentKind.AUDIO, FILE_URL));
+            assertEquals("aWdfZB", client.sendAttachment(thread, AttachmentKind.AUDIO, FILE_URL, STANDARD));
             server.verify();
         }
 
         @Test
         void aGenericFileIsRefusedWithoutCallingInstagram() {
             assertThrows(UnsupportedAttachmentException.class,
-                    () -> client.sendAttachment(thread, AttachmentKind.FILE, FILE_URL));
+                    () -> client.sendAttachment(thread, AttachmentKind.FILE, FILE_URL, STANDARD));
+
+            server.verify();
+        }
+    }
+
+    @Nested
+    class MessagingType {
+
+        private static final String FILE_URL = "https://api.example.com/api/files/2";
+
+        @Test
+        void aStandardReplyIsAResponseWithoutATag() {
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.messaging_type").value("RESPONSE"))
+                    .andExpect(jsonPath("$.tag").doesNotExist())
+                    .andRespond(withSuccess("{\"message_id\":\"m1\"}", MediaType.APPLICATION_JSON));
+
+            client.send(thread, "hello", STANDARD);
+
+            server.verify();
+        }
+
+        @Test
+        void aHumanAgentReplyCarriesTheHumanAgentTag() {
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.recipient.id").value("igsid-1"))
+                    .andExpect(jsonPath("$.message.text").value("hello"))
+                    .andExpect(jsonPath("$.messaging_type").value("MESSAGE_TAG"))
+                    .andExpect(jsonPath("$.tag").value("HUMAN_AGENT"))
+                    .andRespond(withSuccess("{\"message_id\":\"m1\"}", MediaType.APPLICATION_JSON));
+
+            client.send(thread, "hello", ReplyEligibility.HUMAN_AGENT);
+
+            server.verify();
+        }
+
+        @Test
+        void anAttachmentUsesTheSameMessagingType() {
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.messaging_type").value("RESPONSE"))
+                    .andExpect(jsonPath("$.tag").doesNotExist())
+                    .andRespond(withSuccess("{\"message_id\":\"m1\"}", MediaType.APPLICATION_JSON));
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.message.attachment.type").value("image"))
+                    .andExpect(jsonPath("$.messaging_type").value("MESSAGE_TAG"))
+                    .andExpect(jsonPath("$.tag").value("HUMAN_AGENT"))
+                    .andRespond(withSuccess("{\"message_id\":\"m2\"}", MediaType.APPLICATION_JSON));
+
+            client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, STANDARD);
+            client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, ReplyEligibility.HUMAN_AGENT);
+
+            server.verify();
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = ReplyEligibility.class, names = {"CLOSED", "NO_CUSTOMER_MESSAGE"})
+        void aDecisionThatAllowsNoReplyIsRefusedWithoutARequest(ReplyEligibility refused) {
+            assertThrows(MessagingWindowClosedException.class, () -> client.send(thread, "hello", refused));
+            assertThrows(MessagingWindowClosedException.class,
+                    () -> client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, refused));
 
             server.verify();
         }

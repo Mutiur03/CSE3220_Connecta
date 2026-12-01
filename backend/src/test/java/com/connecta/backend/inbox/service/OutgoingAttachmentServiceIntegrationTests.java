@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.connecta.backend.file.repository.StoredFileRepository;
 import com.connecta.backend.file.service.StoredFileContent;
 import com.connecta.backend.file.service.StoredFileNotFoundException;
 import com.connecta.backend.file.service.StoredFileService;
@@ -19,6 +20,7 @@ import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
+import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
@@ -30,6 +32,7 @@ import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
 import com.connecta.backend.user.repository.RoleRepository;
 import com.connecta.backend.user.repository.UserRepository;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -92,6 +95,9 @@ class OutgoingAttachmentServiceIntegrationTests extends SharedPostgres {
     @Autowired
     MessageAttachmentRepository attachments;
 
+    @Autowired
+    StoredFileRepository storedFiles;
+
     @BeforeEach
     void clean() {
         meta.reset();
@@ -130,5 +136,23 @@ class OutgoingAttachmentServiceIntegrationTests extends SharedPostgres {
         assertArrayEquals(PNG, files.load(fileId).bytes());
         files.delete(acme.getId(), fileId);
         assertThrows(StoredFileNotFoundException.class, () -> files.load(fileId));
+    }
+
+    @Test
+    void aClosedReplyWindowStoresNoFileAndCallsNoChannel() {
+        InboxFixtures fixtures = new InboxFixtures(users, roles, organizations, memberships, participants,
+                conversations, links, messages);
+        User agent = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi",
+                TestClock.NOW.minus(Duration.ofDays(8)));
+        long filesBefore = storedFiles.count();
+
+        assertThrows(MessagingWindowClosedException.class, () -> service.send(agent.getId().toString(),
+                acme.getId(), conversation.getId(), new AttachmentUpload(PNG, "image/png", "cat.png")));
+
+        assertEquals(0, meta.sends());
+        assertEquals(filesBefore, storedFiles.count());
     }
 }

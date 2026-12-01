@@ -10,6 +10,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface MessageRepository extends JpaRepository<Message, UUID> {
 
@@ -31,4 +33,12 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     /** One message with its sender loaded, scoped by organization. */
     @EntityGraph(attributePaths = {"senderParticipant", "sentByUser"})
     Optional<Message> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    /** When the latest message of one direction in a conversation was sent, scoped by organization. */
+    @Query("""
+            select max(m.sentAt) from Message m
+            where m.organization.id = :organizationId and m.conversation.id = :conversationId
+              and m.direction = :direction""")
+    Optional<Instant> findLatestSentAt(@Param("organizationId") UUID organizationId,
+            @Param("conversationId") UUID conversationId, @Param("direction") MessageDirection direction);
 }

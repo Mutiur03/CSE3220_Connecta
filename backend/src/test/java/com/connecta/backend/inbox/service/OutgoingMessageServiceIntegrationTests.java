@@ -2,6 +2,7 @@ package com.connecta.backend.inbox.service;
 
 import com.connecta.backend.support.SharedPostgres;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.connecta.backend.inbox.domain.Channel;
@@ -10,6 +11,7 @@ import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
+import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
@@ -22,6 +24,7 @@ import com.connecta.backend.user.domain.User;
 import com.connecta.backend.user.repository.RoleRepository;
 import com.connecta.backend.user.repository.UserRepository;
 import java.util.ArrayList;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -111,5 +114,23 @@ class OutgoingMessageServiceIntegrationTests extends SharedPostgres {
         assertEquals(List.of(false), meta.transactionDuringSends());
         assertEquals(List.of(true), probe.transactionDuringRecord);
         assertTrue(messages.findByOrganizationIdAndExternalMessageId(acme.getId(), "mid.stub.1").isPresent());
+    }
+
+    @Test
+    void aClosedReplyWindowCallsNoChannelAndStoresNothing() {
+        InboxFixtures fixtures = new InboxFixtures(users, roles, organizations, memberships, participants,
+                conversations, links, messages);
+        User agent = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi",
+                TestClock.NOW.minus(Duration.ofDays(8)));
+        long messagesBefore = messages.count();
+
+        assertThrows(MessagingWindowClosedException.class,
+                () -> service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello"));
+
+        assertEquals(0, meta.sends());
+        assertEquals(messagesBefore, messages.count());
     }
 }

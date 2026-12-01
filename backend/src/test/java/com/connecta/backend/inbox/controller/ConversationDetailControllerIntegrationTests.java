@@ -16,6 +16,7 @@ import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.ConversationStatus;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.dto.ConversationAssignmentResponse;
@@ -83,7 +84,8 @@ class ConversationDetailControllerIntegrationTests {
     private ConversationDetailResponse detail(ConversationStatus status) {
         return new ConversationDetailResponse(conversationId, orgId, Channel.MESSENGER, status, false,
                 List.of(new ParticipantResponse(UUID.randomUUID(), "psid", "Rina", "https://cdn.example/r.jpg")),
-                new ConversationAssignmentResponse.Person(UUID.randomUUID(), UUID.randomUUID(), "Mira Das"), now, now, now);
+                new ConversationAssignmentResponse.Person(UUID.randomUUID(), UUID.randomUUID(), "Mira Das"), now, now, now,
+                ReplyEligibility.HUMAN_AGENT, Instant.parse("2026-11-30T10:00:00Z"));
     }
 
     @Nested
@@ -103,7 +105,9 @@ class ConversationDetailControllerIntegrationTests {
                     .andExpect(jsonPath("$.participants[0].avatarUrl").value("https://cdn.example/r.jpg"))
                     .andExpect(jsonPath("$.assignee.name").value("Mira Das"))
                     .andExpect(jsonPath("$.assignee.membershipId").exists())
-                    .andExpect(jsonPath("$.lastMessageAt").exists());
+                    .andExpect(jsonPath("$.lastMessageAt").exists())
+                    .andExpect(jsonPath("$.replyEligibility").value("HUMAN_AGENT"))
+                    .andExpect(jsonPath("$.replyWindowEndsAt").value("2026-11-30T10:00:00Z"));
         }
 
         @Test

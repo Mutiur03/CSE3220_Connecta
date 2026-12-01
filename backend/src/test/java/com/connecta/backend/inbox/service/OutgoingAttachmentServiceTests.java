@@ -18,6 +18,7 @@ import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.AttachmentChannelClient;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
@@ -51,6 +52,9 @@ class OutgoingAttachmentServiceTests {
     ConversationDetailService conversations;
 
     @Mock
+    MessagingEligibilityService eligibility;
+
+    @Mock
     AttachmentChannelClientFactory channels;
 
     @Mock
@@ -77,12 +81,17 @@ class OutgoingAttachmentServiceTests {
 
     @BeforeEach
     void setUp() {
-        service = new OutgoingAttachmentService(conversations,
+        service = new OutgoingAttachmentService(conversations, eligibility,
                 new AttachmentValidator(new AttachmentProperties(MAX_BYTES)), channels, files, recorder);
     }
 
     private void conversationFound() {
+        conversationFound(ReplyEligibility.STANDARD);
+    }
+
+    private void conversationFound(ReplyEligibility allowed) {
         when(conversations.find(subject, organizationId, conversationId)).thenReturn(thread);
+        when(eligibility.requireReplyAllowed(thread)).thenReturn(allowed);
     }
 
     private void channelSupports(AttachmentKind kind) {
@@ -108,16 +117,17 @@ class OutgoingAttachmentServiceTests {
             conversationFound();
             channelSupports(AttachmentKind.IMAGE);
             fileStored();
-            when(client.sendAttachment(thread, AttachmentKind.IMAGE, URL + fileId)).thenReturn("mid.1");
+            when(client.sendAttachment(thread, AttachmentKind.IMAGE, URL + fileId, ReplyEligibility.STANDARD)).thenReturn("mid.1");
             when(recorder.recordAttachment(subject, organizationId, conversationId, "mid.1", photo))
                     .thenReturn(stored);
 
             MessageResponse sent = send(PNG, "image/png", "cat.png");
 
-            InOrder order = inOrder(conversations, files, client, recorder);
+            InOrder order = inOrder(conversations, eligibility, files, client, recorder);
             order.verify(conversations).find(subject, organizationId, conversationId);
+            order.verify(eligibility).requireReplyAllowed(thread);
             order.verify(files).store(organizationId, PNG, "image/png", "cat.png");
-            order.verify(client).sendAttachment(thread, AttachmentKind.IMAGE, URL + fileId);
+            order.verify(client).sendAttachment(thread, AttachmentKind.IMAGE, URL + fileId, ReplyEligibility.STANDARD);
             order.verify(recorder).recordAttachment(subject, organizationId, conversationId, "mid.1", photo);
             assertEquals(stored, sent);
         }
@@ -127,7 +137,7 @@ class OutgoingAttachmentServiceTests {
             conversationFound();
             channelSupports(AttachmentKind.IMAGE);
             fileStored();
-            when(client.sendAttachment(any(), any(), any())).thenReturn("mid.1");
+            when(client.sendAttachment(any(), any(), any(), any())).thenReturn("mid.1");
             when(recorder.recordAttachment(subject, organizationId, conversationId, "mid.1", photo))
                     .thenReturn(stored);
 
@@ -146,7 +156,7 @@ class OutgoingAttachmentServiceTests {
             conversationFound();
             channelSupports(AttachmentKind.IMAGE);
             fileStored();
-            when(client.sendAttachment(any(), any(), any())).thenReturn("mid.1");
+            when(client.sendAttachment(any(), any(), any(), any())).thenReturn("mid.1");
             when(recorder.recordAttachment(any(), any(), any(), any(), any()))
                     .thenThrow(new DataIntegrityViolationException("uq_messages_external"));
             when(recorder.attributeStored(subject, organizationId, "mid.1", photo)).thenReturn(Optional.of(stored));
@@ -204,7 +214,7 @@ class OutgoingAttachmentServiceTests {
             assertThrows(UnsupportedAttachmentException.class, () -> send(PDF, "application/pdf", "a.pdf"));
 
             verifyNoInteractions(files, recorder);
-            verify(client, never()).sendAttachment(any(), any(), any());
+            verify(client, never()).sendAttachment(any(), any(), any(), any());
         }
 
         @Test
@@ -225,7 +235,7 @@ class OutgoingAttachmentServiceTests {
             conversationFound();
             channelSupports(AttachmentKind.IMAGE);
             fileStored();
-            when(client.sendAttachment(any(), any(), any())).thenThrow(new ChannelSendFailedException("boom"));
+            when(client.sendAttachment(any(), any(), any(), any())).thenThrow(new ChannelSendFailedException("boom"));
 
             assertThrows(ChannelSendFailedException.class, () -> send(PNG, "image/png", "cat.png"));
 
@@ -238,7 +248,7 @@ class OutgoingAttachmentServiceTests {
             conversationFound();
             channelSupports(AttachmentKind.IMAGE);
             fileStored();
-            when(client.sendAttachment(any(), any(), any())).thenThrow(new MessagingWindowClosedException());
+            when(client.sendAttachment(any(), any(), any(), any())).thenThrow(new MessagingWindowClosedException());
 
             assertThrows(MessagingWindowClosedException.class, () -> send(PNG, "image/png", "cat.png"));
 
@@ -255,7 +265,7 @@ class OutgoingAttachmentServiceTests {
             assertThrows(PublicBaseUrlMissingException.class, () -> send(PNG, "image/png", "cat.png"));
 
             verify(files).delete(organizationId, fileId);
-            verify(client, never()).sendAttachment(any(), any(), any());
+            verify(client, never()).sendAttachment(any(), any(), any(), any());
         }
 
         @Test
@@ -264,7 +274,7 @@ class OutgoingAttachmentServiceTests {
             channelSupports(AttachmentKind.IMAGE);
             fileStored();
             ChannelSendFailedException failure = new ChannelSendFailedException("boom");
-            when(client.sendAttachment(any(), any(), any())).thenThrow(failure);
+            when(client.sendAttachment(any(), any(), any(), any())).thenThrow(failure);
             IllegalStateException cleanup = new IllegalStateException("db down");
             doThrow(cleanup).when(files).delete(organizationId, fileId);
 
@@ -273,6 +283,33 @@ class OutgoingAttachmentServiceTests {
 
             assertEquals(failure, thrown);
             assertEquals(List.of(cleanup), List.of(thrown.getSuppressed()));
+        }
+    }
+
+    @Nested
+    class Eligibility {
+
+        @Test
+        void aHumanAgentDecisionIsPassedToTheChannel() {
+            conversationFound(ReplyEligibility.HUMAN_AGENT);
+            channelSupports(AttachmentKind.IMAGE);
+            fileStored();
+            when(client.sendAttachment(thread, AttachmentKind.IMAGE, URL + fileId, ReplyEligibility.HUMAN_AGENT))
+                    .thenReturn("mid.1");
+            when(recorder.recordAttachment(subject, organizationId, conversationId, "mid.1", photo))
+                    .thenReturn(stored);
+
+            assertEquals(stored, send(PNG, "image/png", "cat.png"));
+        }
+
+        @Test
+        void aRefusedReplyIsCheckedBeforeValidationAndStoresNothing() {
+            when(conversations.find(subject, organizationId, conversationId)).thenReturn(thread);
+            when(eligibility.requireReplyAllowed(thread)).thenThrow(new MessagingWindowClosedException("closed"));
+
+            assertThrows(MessagingWindowClosedException.class, () -> send(new byte[0], "image/svg+xml", "x.svg"));
+
+            verifyNoInteractions(files, channels, client, recorder);
         }
     }
 }

@@ -3,6 +3,7 @@ package com.connecta.backend.support;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.meta.service.AttachmentChannelClient;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
 import com.connecta.backend.meta.service.ChannelClient;
@@ -76,7 +77,7 @@ public class StubChannelClients {
         }
 
         @Override
-        public String send(Conversation conversation, String text) {
+        public String send(Conversation conversation, String text, ReplyEligibility eligibility) {
             return recordSend();
         }
 
@@ -86,7 +87,8 @@ public class StubChannelClients {
         }
 
         @Override
-        public String sendAttachment(Conversation conversation, AttachmentKind kind, String url) {
+        public String sendAttachment(Conversation conversation, AttachmentKind kind, String url,
+                ReplyEligibility eligibility) {
             synchronized (StubChannelClients.this) {
                 attachmentUrls.add(url);
             }

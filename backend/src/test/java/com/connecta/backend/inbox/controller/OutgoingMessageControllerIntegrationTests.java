@@ -162,6 +162,17 @@ class OutgoingMessageControllerIntegrationTests {
     }
 
     @Test
+    void aReplyRefusedByTheEligibilityCheckIs422WithItsReason() throws Exception {
+        String reason = "The customer has not written yet. Meta allows a reply only after the customer writes.";
+        when(outgoing.send(any(), any(), any(), any())).thenThrow(new MessagingWindowClosedException(reason));
+
+        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").value(reason));
+    }
+
+    @Test
     void aMetaFailureIs502WithoutMetasDetail() throws Exception {
         when(outgoing.send(any(), any(), any(), any())).thenThrow(new ChannelSendFailedException("secret detail"));
 

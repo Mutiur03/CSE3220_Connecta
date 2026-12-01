@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import static com.connecta.backend.inbox.domain.ReplyEligibility.STANDARD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,6 +20,7 @@ import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.support.TestUsers;
 import java.util.Optional;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
@@ -30,6 +32,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
@@ -75,7 +79,7 @@ class MessengerChannelClientTests {
                 .andRespond(withSuccess("{\"recipient_id\":\"psid-1\",\"message_id\":\"mid.1\"}",
                         MediaType.APPLICATION_JSON));
 
-        assertEquals("mid.1", client.send(thread, "hello"));
+        assertEquals("mid.1", client.send(thread, "hello", STANDARD));
         server.verify();
     }
 
@@ -85,7 +89,7 @@ class MessengerChannelClientTests {
                 .andExpect(header("Authorization", "Bearer page-token"))
                 .andRespond(withSuccess("{\"message_id\":\"mid.1\"}", MediaType.APPLICATION_JSON));
 
-        client.send(thread, "hello");
+        client.send(thread, "hello", STANDARD);
 
         server.verify();
     }
@@ -95,7 +99,7 @@ class MessengerChannelClientTests {
         when(pages.findByOrganizationId(any(UUID.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello"));
+        assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Test
@@ -103,7 +107,7 @@ class MessengerChannelClientTests {
         server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
                 .body("{\"error\":{\"message\":\"x\",\"code\":10,\"error_subcode\":2018278}}"));
 
-        assertThrows(MessagingWindowClosedException.class, () -> client.send(thread, "hello"));
+        assertThrows(MessagingWindowClosedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Test
@@ -111,21 +115,21 @@ class MessengerChannelClientTests {
         server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
                 .body("{\"error\":{\"message\":\"x\",\"code\":100}}"));
 
-        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello"));
+        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Test
     void aServerErrorWithoutABodyIsASendFailure() {
         server.expect(requestTo(URL)).andRespond(withServerError());
 
-        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello"));
+        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Test
     void aResponseWithoutAMessageIdIsASendFailure() {
         server.expect(requestTo(URL)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
-        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello"));
+        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
     }
 
     @Nested
@@ -151,7 +155,7 @@ class MessengerChannelClientTests {
             when(pages.findByIdAndOrganizationId(second.getId(), organizationId)).thenReturn(Optional.of(second));
             respondOkTo("second-token");
 
-            assertEquals("mid.2", client.send(thread, "hello"));
+            assertEquals("mid.2", client.send(thread, "hello", STANDARD));
             server.verify();
         }
 
@@ -161,14 +165,14 @@ class MessengerChannelClientTests {
             thread.linkToPage(removed);
             when(pages.findByIdAndOrganizationId(removed.getId(), organizationId)).thenReturn(Optional.empty());
 
-            assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello"));
+            assertThrows(ChannelNotConnectedException.class, () -> client.send(thread, "hello", STANDARD));
         }
 
         @Test
         void anUnlinkedConversationFallsBackToTheOnlyPage() {
             respondOkTo("page-token");
 
-            assertEquals("mid.2", client.send(thread, "hello"));
+            assertEquals("mid.2", client.send(thread, "hello", STANDARD));
         }
 
         @Test
@@ -176,7 +180,7 @@ class MessengerChannelClientTests {
             when(pages.findByOrganizationId(any(UUID.class), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(pageWithToken("a", "t1"), pageWithToken("b", "t2"))));
 
-            assertThrows(ConversationNotLinkedException.class, () -> client.send(thread, "hello"));
+            assertThrows(ConversationNotLinkedException.class, () -> client.send(thread, "hello", STANDARD));
         }
     }
 
@@ -203,7 +207,7 @@ class MessengerChannelClientTests {
                     .andExpect(jsonPath("$.message.text").doesNotExist())
                     .andRespond(withSuccess("{\"message_id\":\"mid.9\"}", MediaType.APPLICATION_JSON));
 
-            assertEquals("mid.9", client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL));
+            assertEquals("mid.9", client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, STANDARD));
             server.verify();
         }
 
@@ -216,9 +220,9 @@ class MessengerChannelClientTests {
             server.expect(jsonPath("$.message.attachment.type").value("file"))
                     .andRespond(withSuccess("{\"message_id\":\"m3\"}", MediaType.APPLICATION_JSON));
 
-            client.sendAttachment(thread, AttachmentKind.VIDEO, FILE_URL);
-            client.sendAttachment(thread, AttachmentKind.AUDIO, FILE_URL);
-            client.sendAttachment(thread, AttachmentKind.FILE, FILE_URL);
+            client.sendAttachment(thread, AttachmentKind.VIDEO, FILE_URL, STANDARD);
+            client.sendAttachment(thread, AttachmentKind.AUDIO, FILE_URL, STANDARD);
+            client.sendAttachment(thread, AttachmentKind.FILE, FILE_URL, STANDARD);
 
             server.verify();
         }
@@ -230,9 +234,69 @@ class MessengerChannelClientTests {
             server.expect(requestTo(URL)).andRespond(withServerError());
 
             assertThrows(MessagingWindowClosedException.class,
-                    () -> client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL));
+                    () -> client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, STANDARD));
             assertThrows(ChannelSendFailedException.class,
-                    () -> client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL));
+                    () -> client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, STANDARD));
+        }
+    }
+
+    @Nested
+    class MessagingType {
+
+        private static final String FILE_URL = "https://api.example.com/api/files/2";
+
+        @Test
+        void aStandardReplyIsAResponseWithoutATag() {
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.messaging_type").value("RESPONSE"))
+                    .andExpect(jsonPath("$.tag").doesNotExist())
+                    .andRespond(withSuccess("{\"message_id\":\"m1\"}", MediaType.APPLICATION_JSON));
+
+            client.send(thread, "hello", STANDARD);
+
+            server.verify();
+        }
+
+        @Test
+        void aHumanAgentReplyCarriesTheHumanAgentTag() {
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.recipient.id").value("psid-1"))
+                    .andExpect(jsonPath("$.message.text").value("hello"))
+                    .andExpect(jsonPath("$.messaging_type").value("MESSAGE_TAG"))
+                    .andExpect(jsonPath("$.tag").value("HUMAN_AGENT"))
+                    .andRespond(withSuccess("{\"message_id\":\"m1\"}", MediaType.APPLICATION_JSON));
+
+            client.send(thread, "hello", ReplyEligibility.HUMAN_AGENT);
+
+            server.verify();
+        }
+
+        @Test
+        void anAttachmentUsesTheSameMessagingType() {
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.messaging_type").value("RESPONSE"))
+                    .andExpect(jsonPath("$.tag").doesNotExist())
+                    .andRespond(withSuccess("{\"message_id\":\"m1\"}", MediaType.APPLICATION_JSON));
+            server.expect(requestTo(URL))
+                    .andExpect(jsonPath("$.message.attachment.type").value("image"))
+                    .andExpect(jsonPath("$.messaging_type").value("MESSAGE_TAG"))
+                    .andExpect(jsonPath("$.tag").value("HUMAN_AGENT"))
+                    .andRespond(withSuccess("{\"message_id\":\"m2\"}", MediaType.APPLICATION_JSON));
+
+            client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, STANDARD);
+            client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, ReplyEligibility.HUMAN_AGENT);
+
+            server.verify();
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = ReplyEligibility.class, names = {"CLOSED", "NO_CUSTOMER_MESSAGE"})
+        void aDecisionThatAllowsNoReplyIsRefusedWithoutARequest(ReplyEligibility refused) {
+            assertThrows(MessagingWindowClosedException.class, () -> client.send(thread, "hello", refused));
+            assertThrows(MessagingWindowClosedException.class,
+                    () -> client.sendAttachment(thread, AttachmentKind.IMAGE, FILE_URL, refused));
+
+            server.verify();
         }
     }
 }

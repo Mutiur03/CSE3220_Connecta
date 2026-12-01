@@ -27,6 +27,7 @@ public class ConversationDetailService {
     private final TenantAccessService tenants;
     private final ActiveCaller activeCaller;
     private final Clock clock;
+    private final MessagingEligibilityService eligibility;
 
     @Transactional(readOnly = true)
     public ConversationDetailResponse get(String subject, UUID organizationId, UUID conversationId) {
@@ -70,7 +71,9 @@ public class ConversationDetailService {
     }
 
     private ConversationDetailResponse detail(Conversation conversation) {
+        ReplyWindow window = eligibility.evaluate(conversation);
         return ConversationDetailResponse.from(conversation, participants
-                .findByConversationIdAndOrganizationId(conversation.getId(), conversation.getOrganization().getId()));
+                .findByConversationIdAndOrganizationId(conversation.getId(), conversation.getOrganization().getId()),
+                window.eligibility(), window.endsAt());
     }
 }

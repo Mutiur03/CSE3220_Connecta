@@ -4,11 +4,16 @@ import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.ConversationParticipant;
 import com.connecta.backend.inbox.domain.ConversationStatus;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** One conversation with its customers and its assignee (null when unassigned), as the API returns it. Never exposes the entity itself. */
+/**
+ * One conversation with its customers and its assignee (null when unassigned), as the API returns it. Never exposes
+ * the entity itself. {@code replyEligibility} says whether a reply is allowed now and how; {@code replyWindowEndsAt}
+ * is when that window ends (null when no reply is allowed).
+ */
 public record ConversationDetailResponse(
         UUID id,
         UUID organizationId,
@@ -19,9 +24,12 @@ public record ConversationDetailResponse(
         ConversationAssignmentResponse.Person assignee,
         Instant lastMessageAt,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        ReplyEligibility replyEligibility,
+        Instant replyWindowEndsAt) {
 
-    public static ConversationDetailResponse from(Conversation conversation, List<ConversationParticipant> links) {
+    public static ConversationDetailResponse from(Conversation conversation, List<ConversationParticipant> links,
+            ReplyEligibility replyEligibility, Instant replyWindowEndsAt) {
         return new ConversationDetailResponse(
                 conversation.getId(),
                 conversation.getOrganization().getId(),
@@ -32,6 +40,8 @@ public record ConversationDetailResponse(
                 ConversationAssignmentResponse.Person.of(conversation.getAssignee()),
                 conversation.getLastMessageAt(),
                 conversation.getCreatedAt(),
-                conversation.getUpdatedAt());
+                conversation.getUpdatedAt(),
+                replyEligibility,
+                replyWindowEndsAt);
     }
 }
