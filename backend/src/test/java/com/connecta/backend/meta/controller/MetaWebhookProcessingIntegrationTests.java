@@ -408,4 +408,105 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
             assertNotNull(storedEvent(body).getProcessedAt());
         }
     }
+
+    @Nested
+    class EditsAndUnsends {
+
+        private String editPayload(String pageId, String mid, String text) {
+            return "{\"object\":\"page\",\"entry\":[{\"id\":\"" + pageId + "\",\"messaging\":[{\"sender\":"
+                    + "{\"id\":\"customer\"},\"message_edit\":{\"mid\":\"" + mid + "\",\"text\":\"" + text
+                    + "\",\"num_edit\":1}}]}]}";
+        }
+
+        private String unsendPayload(String pageId, String mid) {
+            return "{\"object\":\"page\",\"entry\":[{\"id\":\"" + pageId + "\",\"messaging\":[{\"sender\":"
+                    + "{\"id\":\"customer\"},\"message\":{\"mid\":\"" + mid + "\",\"is_deleted\":true}}]}]}";
+        }
+
+        private String body(UUID organizationId, String mid) {
+            return jdbc.queryForObject("select body from messages where organization_id = ? and external_message_id = ?",
+                    String.class, organizationId, mid);
+        }
+
+        private long announced(UUID organizationId) {
+            return deliveredMessages().stream().filter(e -> e.organizationId().equals(organizationId)).count();
+        }
+
+        @Test
+        void anEditUpdatesTheBodyOnceAndAnnouncesIt() throws Exception {
+            Organization acme = organization();
+            String pageId = "p" + UUID.randomUUID();
+            connectPage(acme, pageId);
+            String mid = "mid-" + UUID.randomUUID();
+            deliver(pagePayload(pageId, mid));
+            drain();
+
+            String edit = editPayload(pageId, mid, "Hello, edited");
+            deliver(edit);
+            deliver(edit);
+            drain();
+
+            assertEquals("Hello, edited", body(acme.getId(), mid));
+            assertEquals(1, messages(acme.getId(), mid));
+            assertEquals(2, announced(acme.getId()));
+            assertNotNull(storedEvent(edit).getProcessedAt());
+        }
+
+        @Test
+        void anUnsendReplacesTheBodyWithTheLabel() throws Exception {
+            Organization acme = organization();
+            String pageId = "p" + UUID.randomUUID();
+            connectPage(acme, pageId);
+            String mid = "mid-" + UUID.randomUUID();
+            deliver(pagePayload(pageId, mid));
+            drain();
+
+            deliver(unsendPayload(pageId, mid));
+            drain();
+
+            assertEquals("[Unsent]", body(acme.getId(), mid));
+            assertEquals(1, messages(acme.getId(), mid));
+        }
+
+        @Test
+        void anEditOfAnUnknownMessageChangesNothing() throws Exception {
+            Organization acme = organization();
+            String pageId = "p" + UUID.randomUUID();
+            connectPage(acme, pageId);
+            String existing = "mid-" + UUID.randomUUID();
+            deliver(pagePayload(pageId, existing));
+            drain();
+            long announcedBefore = announced(acme.getId());
+            String edit = editPayload(pageId, "mid-" + UUID.randomUUID(), "x");
+
+            deliver(edit);
+            drain();
+
+            assertEquals(announcedBefore, announced(acme.getId()));
+            assertEquals("Hello", body(acme.getId(), existing));
+            assertEquals(1, jdbc.queryForObject("select count(*) from messages where organization_id = ?",
+                    Integer.class, acme.getId()));
+            assertNotNull(storedEvent(edit).getProcessedAt());
+        }
+
+        @Test
+        void anEditOnlyChangesTheOrganizationThatOwnsTheAccount() throws Exception {
+            Organization acme = organization();
+            Organization other = organization();
+            String acmePage = "p" + UUID.randomUUID();
+            String otherPage = "p" + UUID.randomUUID();
+            connectPage(acme, acmePage);
+            connectPage(other, otherPage);
+            String mid = "mid-" + UUID.randomUUID();
+            deliver(pagePayload(acmePage, mid));
+            deliver(pagePayload(otherPage, mid));
+            drain();
+
+            deliver(editPayload(acmePage, mid, "Changed"));
+            drain();
+
+            assertEquals("Changed", body(acme.getId(), mid));
+            assertEquals("Hello", body(other.getId(), mid));
+        }
+    }
 }

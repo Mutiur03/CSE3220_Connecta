@@ -18,7 +18,9 @@ import tools.jackson.databind.JsonNode;
  * carry nothing to show and are skipped. Each attachment of a known type with an http(s) {@code payload.url} is
  * kept: media by its kind, an Instagram shared post ({@code ig_post}, its image), a shared reel or post link
  * ({@code share}, {@code ig_reel}, {@code reel}) or {@code story_mention} as a LINK titled for what it is.
- * Any other attachment only contributes the label used as text when the message has none.
+ * Any other attachment only contributes the label used as text when the message has none. An edit
+ * ({@code message_edit}) or an unsent message ({@code message.is_deleted}) is not a new message: it is read by
+ * {@link #parseChanges} instead.
  */
 @Component
 public class MessagingEventParser {
@@ -26,6 +28,8 @@ public class MessagingEventParser {
     private static final String MESSAGING = "messaging";
     private static final String ATTACHMENTS = "attachments";
     private static final String NAME = "name";
+    private static final String MESSAGE = "message";
+    private static final String MID = "mid";
 
     /** Meta's attachment types (Messenger and Instagram) that carry a media URL, by what they hold. */
     private static final Map<String, AttachmentKind> KINDS = Map.of(
@@ -63,13 +67,40 @@ public class MessagingEventParser {
         return messages;
     }
 
+    /** The edits and unsends in one payload entry, in Meta's order. Events without a message id are skipped. */
+    public List<MessageChange> parseChanges(WebhookObject object, JsonNode entry) {
+        List<MessageChange> changes = new ArrayList<>();
+        for (JsonNode event : entry.path(MESSAGING)) {
+            changeOf(object, event).ifPresent(changes::add);
+        }
+        return changes;
+    }
+
+    private static Optional<MessageChange> changeOf(WebhookObject object, JsonNode event) {
+        JsonNode edit = event.path("message_edit");
+        String editedMid = edit.path(MID).asText("");
+        if (!editedMid.isBlank() && edit.hasNonNull("text")) {
+            return Optional.of(MessageChange.edit(object, editedMid, edit.path("text").asText()));
+        }
+        JsonNode message = event.path(MESSAGE);
+        String mid = message.path(MID).asText("");
+        if (isDeleted(message) && !mid.isBlank()) {
+            return Optional.of(MessageChange.unsend(object, mid));
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isDeleted(JsonNode message) {
+        return message.path("is_deleted").asBoolean(false);
+    }
+
     private static Optional<NormalizedMessage> parseOne(WebhookObject object, JsonNode event) {
-        JsonNode message = event.path("message");
-        String mid = message.path("mid").asText("");
+        JsonNode message = event.path(MESSAGE);
+        String mid = message.path(MID).asText("");
         List<NormalizedAttachment> attachments = attachmentsOf(message);
         String text = textOf(message, attachments);
         boolean disappearing = isEphemeral(message);
-        if (mid.isBlank() || text == null) {
+        if (mid.isBlank() || text == null || isDeleted(message)) {
             return Optional.empty();
         }
         boolean echo = message.path("is_echo").asBoolean(false);

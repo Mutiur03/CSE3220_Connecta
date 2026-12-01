@@ -8,12 +8,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.config.ViewOnceProperties;
 import com.connecta.backend.inbox.service.DisappearingPhotoService;
 import com.connecta.backend.inbox.service.IncomingMessageService;
+import com.connecta.backend.inbox.service.MessageChangeService;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.meta.domain.MetaProcessedMessage;
@@ -44,6 +46,7 @@ class WebhookEventProcessorTests {
     private MetaConnectedAccountRepository accounts;
     private MetaProcessedMessageRepository processed;
     private IncomingMessageService inbox;
+    private MessageChangeService changes;
     private MetaViewOnceMarkRepository marks;
     private DisappearingPhotoService storedPhotos;
     private WebhookEventProcessor processor;
@@ -59,6 +62,7 @@ class WebhookEventProcessorTests {
         accounts = mock(MetaConnectedAccountRepository.class);
         processed = mock(MetaProcessedMessageRepository.class);
         inbox = mock(IncomingMessageService.class);
+        changes = mock(MessageChangeService.class);
         marks = mock(MetaViewOnceMarkRepository.class);
         storedPhotos = mock(DisappearingPhotoService.class);
         processor = processorWith(false);
@@ -71,7 +75,8 @@ class WebhookEventProcessorTests {
     private WebhookEventProcessor processorWith(boolean hide) {
         ViewOnceService viewOnce = new ViewOnceService(marks, storedPhotos,
                 new ViewOnceProperties(hide, null, null), TestClock.FIXED);
-        return new WebhookEventProcessor(pages, accounts, processed, new MessagingEventParser(), inbox, viewOnce,
+        return new WebhookEventProcessor(pages, accounts, processed, new MessagingEventParser(), inbox, changes,
+                viewOnce,
                 TestClock.FIXED);
     }
 
@@ -332,6 +337,63 @@ class WebhookEventProcessorTests {
             process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             assertNull(acmePage.getLastWebhookAt());
+        }
+    }
+
+    @Nested
+    class EditsAndUnsends {
+
+        private static final String EDIT = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
+                + "{\"sender\":{\"id\":\"customer-1\"},\"timestamp\":1700000000000,"
+                + "\"message_edit\":{\"mid\":\"m.1\",\"text\":\"Hi there\",\"num_edit\":1}}]}]}";
+        private static final String UNSEND = "{\"object\":\"instagram\",\"entry\":[{\"id\":\"ig-1\",\"messaging\":["
+                + "{\"sender\":{\"id\":\"c\"},\"timestamp\":1700000000000,"
+                + "\"message\":{\"mid\":\"m.2\",\"is_deleted\":true}}]}]}";
+
+        @Test
+        void anEditIsAppliedForEveryOwningOrganizationAndBypassesTheNewMessageRecord() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage, otherPage));
+            when(processed.existsByOrganizationIdAndObjectAndExternalMessageId(any(), any(), anyString()))
+                    .thenReturn(true);
+
+            process(WebhookObject.PAGE, EDIT);
+
+            MessageChange edit = MessageChange.edit(WebhookObject.PAGE, "m.1", "Hi there");
+            verify(changes).apply(acme.getId(), edit);
+            verify(changes).apply(other.getId(), edit);
+            verify(inbox, never()).receive(any(), any());
+            verify(processed, never()).save(any());
+        }
+
+        @Test
+        void anUnsendIsAppliedAndNeverStoredAsANewMessage() {
+            routeInstagram("ig-1", acme);
+
+            process(WebhookObject.INSTAGRAM, UNSEND);
+
+            verify(changes).apply(acme.getId(), MessageChange.unsend(WebhookObject.INSTAGRAM, "m.2"));
+            verify(inbox, never()).receive(any(), any());
+        }
+
+        @Test
+        void aChangeForAnUnconnectedAccountIsIgnored() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of());
+
+            process(WebhookObject.PAGE, EDIT);
+
+            verify(changes, never()).apply(any(), any());
+        }
+
+        @Test
+        void aRepeatedChangeIsHandedOnAgainForTheServiceToIgnore() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage));
+
+            process(WebhookObject.PAGE, EDIT);
+            process(WebhookObject.PAGE, EDIT);
+
+            verify(changes, times(2)).apply(acme.getId(),
+                    MessageChange.edit(WebhookObject.PAGE, "m.1", "Hi there"));
+            verify(inbox, never()).receive(any(), any());
         }
     }
 }
