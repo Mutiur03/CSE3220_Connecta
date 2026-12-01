@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
@@ -53,6 +56,8 @@ class InstagramChannelClientTests {
     private TokenCipher cipher;
     private MockRestServiceServer server;
     private InstagramChannelClient client;
+    private MetaTokenStore tokens;
+    private MetaConnectedAccount account;
 
     @BeforeEach
     void setUp() {
@@ -62,12 +67,13 @@ class InstagramChannelClientTests {
         MetaProperties properties = new MetaProperties("app", "secret", "v27.0", "config", "https://x", KEY);
         cipher = new TokenCipher(properties);
         TestUsers.set(organization, "id", organizationId);
-        MetaConnectedAccount account = new MetaConnectedAccount(organization,
-                MetaConnectedAccount.PLATFORM_INSTAGRAM, "ig-1");
-        account.refresh("shop", cipher.encrypt("ig-token"), null, Instant.EPOCH);
+        account = new MetaConnectedAccount(organization, MetaConnectedAccount.PLATFORM_INSTAGRAM, "ig-1");
+        account.refresh("shop", cipher.encrypt("ig-token"), null, null, Instant.EPOCH);
+        TestUsers.set(account, "id", UUID.randomUUID());
+        tokens = mock(MetaTokenStore.class);
         when(accounts.findByOrganizationIdAndPlatform(any(UUID.class), eq("INSTAGRAM"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(account)));
-        client = new InstagramChannelClient(accounts, cipher, properties, builder);
+        client = new InstagramChannelClient(accounts, cipher, tokens, properties, builder);
         thread = new Conversation(organization, Channel.INSTAGRAM, "igsid-1");
     }
 
@@ -103,9 +109,42 @@ class InstagramChannelClientTests {
     @Test
     void anyOtherGraphErrorIsASendFailure() {
         server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
-                .body("{\"error\":{\"message\":\"x\",\"code\":190}}"));
+                .body("{\"error\":{\"message\":\"x\",\"code\":1}}"));
 
         assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
+        verify(tokens, never()).markTokenInvalid(any(), any(), any());
+    }
+
+    @Test
+    void anInvalidTokenErrorMarksTheAccountInvalidAndAsksToReconnect() {
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"Error validating access token\",\"code\":190}}"));
+
+        ChannelTokenExpiredException e = assertThrows(ChannelTokenExpiredException.class,
+                () -> client.send(thread, "hello", STANDARD));
+
+        verify(tokens).markTokenInvalid(Channel.INSTAGRAM, account.getId(), account.getAccessTokenEncrypted());
+        assertFalse(e.getMessage().contains("ig-token"));
+    }
+
+    @Test
+    void aRevokedPermissionMarksTheAccountInvalidToo() {
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"x\",\"code\":230}}"));
+
+        assertThrows(ChannelTokenExpiredException.class, () -> client.send(thread, "hello", STANDARD));
+        verify(tokens).markTokenInvalid(Channel.INSTAGRAM, account.getId(), account.getAccessTokenEncrypted());
+    }
+
+    @Test
+    void aFailedMarkStillAsksToReconnect() {
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"x\",\"code\":190}}"));
+        doThrow(new IllegalStateException("db down")).when(tokens).markTokenInvalid(any(), any(), any());
+
+        ChannelTokenExpiredException e = assertThrows(ChannelTokenExpiredException.class,
+                () -> client.send(thread, "hello", STANDARD));
+        assertEquals(1, e.getSuppressed().length);
     }
 
     @Nested
@@ -114,7 +153,7 @@ class InstagramChannelClientTests {
         private MetaConnectedAccount accountWithToken(String externalId, String token) {
             MetaConnectedAccount account = new MetaConnectedAccount(organization,
                     MetaConnectedAccount.PLATFORM_INSTAGRAM, externalId);
-            account.refresh("shop", cipher.encrypt(token), null, Instant.EPOCH);
+            account.refresh("shop", cipher.encrypt(token), null, null, Instant.EPOCH);
             TestUsers.set(account, "id", UUID.randomUUID());
             return account;
         }

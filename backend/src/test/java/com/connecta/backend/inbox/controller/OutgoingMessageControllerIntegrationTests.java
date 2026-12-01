@@ -14,6 +14,7 @@ import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.OutgoingMessageService;
+import com.connecta.backend.meta.service.ChannelTokenExpiredException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ConversationNotLinkedException;
 import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
@@ -205,5 +206,16 @@ class OutgoingMessageControllerIntegrationTests {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.detail").value("The channel's stored access could not be read. Reconnect the channel."));
+    }
+
+    @Test
+    void aTokenMetaRejectedIs422AskingToReconnect() throws Exception {
+        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ChannelTokenExpiredException());
+
+        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").value(
+                        "Meta no longer accepts this channel's access. Reconnect this channel."));
     }
 }

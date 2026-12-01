@@ -133,6 +133,56 @@ class GraphInstagramOAuthClientTests {
     }
 
     @Nested
+    class RefreshToken {
+
+        private static final String REFRESH_URL = "https://graph.instagram.com/refresh_access_token";
+
+        @Test
+        void refreshesThroughTheUnversionedEndpointAndStoresTheNewExpiry() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL))).andExpect(method(HttpMethod.GET))
+                    .andExpect(queryParam("grant_type", "ig_refresh_token"))
+                    .andExpect(queryParam("access_token", "long"))
+                    .andRespond(withSuccess("{\"access_token\":\"renewed\",\"token_type\":\"bearer\","
+                            + "\"expires_in\":5183944}", MediaType.APPLICATION_JSON));
+
+            MetaUserToken token = client.refreshToken("long");
+
+            server.verify();
+            assertEquals("renewed", token.accessToken());
+            assertEquals(CLOCK.instant().plusSeconds(5_183_944), token.expiresAt());
+        }
+
+        @Test
+        void aTokenMetaRejectsIsExpiredWithoutTheTokenInTheMessage() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL)))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Error validating access token\",\"code\":190}}"));
+
+            ChannelTokenExpiredException e = assertThrows(ChannelTokenExpiredException.class,
+                    () -> client.refreshToken("secret-long-token"));
+
+            assertFalse(e.getMessage().contains("secret-long-token"));
+        }
+
+        @Test
+        void anyOtherFailureIsAGenericFailure() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL)))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Please retry\",\"code\":2}}"));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.refreshToken("long"));
+        }
+
+        @Test
+        void anAnswerWithoutATokenIsAGenericFailure() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL)))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.refreshToken("long"));
+        }
+    }
+
+    @Nested
     class WebhookSubscription {
 
         private static final String SUBSCRIBED_APPS_URL = "https://graph.instagram.com/v27.0/17841/subscribed_apps";

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -53,6 +54,8 @@ class MessengerChannelClientTests {
     private TokenCipher cipher;
     private MockRestServiceServer server;
     private MessengerChannelClient client;
+    private MetaTokenStore tokens;
+    private MetaConnectedPage page;
 
     @BeforeEach
     void setUp() {
@@ -62,11 +65,13 @@ class MessengerChannelClientTests {
         MetaProperties properties = new MetaProperties("app", "secret", "v27.0", "config", "https://x", KEY);
         cipher = new TokenCipher(properties);
         TestUsers.set(organization, "id", organizationId);
-        MetaConnectedPage page = new MetaConnectedPage(organization, "page-1");
+        page = new MetaConnectedPage(organization, "page-1");
         page.replace("Page", cipher.encrypt("page-token"), null, Instant.EPOCH);
+        TestUsers.set(page, "id", UUID.randomUUID());
         when(pages.findByOrganizationId(any(UUID.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(page)));
-        client = new MessengerChannelClient(pages, cipher, properties, builder);
+        tokens = mock(MetaTokenStore.class);
+        client = new MessengerChannelClient(pages, cipher, tokens, properties, builder);
         thread = new Conversation(organization, Channel.MESSENGER, "psid-1");
     }
 
@@ -298,5 +303,15 @@ class MessengerChannelClientTests {
 
             server.verify();
         }
+    }
+
+    @Test
+    void anInvalidPageTokenMarksThePageInvalidAndAsksToReconnect() {
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"Session has expired\",\"code\":190,\"error_subcode\":463}}"));
+
+        assertThrows(ChannelTokenExpiredException.class, () -> client.send(thread, "hello", STANDARD));
+
+        verify(tokens).markTokenInvalid(Channel.MESSENGER, page.getId(), page.getPageAccessTokenEncrypted());
     }
 }

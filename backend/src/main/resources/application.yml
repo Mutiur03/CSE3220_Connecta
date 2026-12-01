@@ -186,6 +186,13 @@ app:
       messages-per-conversation: 200
       overlap: 15m
       first-window: 1d
+    # Instagram long-lived tokens last 60 days. Every interval, each valid token that expires within refresh-before
+    # (and is at least 24h old, as Meta requires) is refreshed for another 60 days. A token Meta rejects marks the
+    # connection invalid until it is reconnected.
+    token-refresh:
+      enabled: true
+      interval: 12h
+      refresh-before: 10d
     # A view-once photo arrives as the sender's echo (no media) and the receiver's normal image event, with the
     # same timestamp. hide=false keeps the received photo permanently (default); true stores only the note
     # "[Disappearing photo]" and never downloads the file. Marks of echoes expire after mark-ttl.

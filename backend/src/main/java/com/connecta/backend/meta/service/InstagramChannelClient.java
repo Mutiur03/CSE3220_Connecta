@@ -23,20 +23,19 @@ class InstagramChannelClient extends GraphMessagingClient {
     private static final String GRAPH_HOST = "https://graph.instagram.com/";
 
     private final MetaConnectedAccountRepository accounts;
-    private final TokenCipher cipher;
     private final RestClient graph;
 
     @Autowired
-    InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaProperties properties,
-            MetaHttpProperties http) {
-        this(accounts, cipher, properties, MetaRestClients.timed(http));
+    InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaTokenStore tokens,
+            MetaProperties properties, MetaHttpProperties http) {
+        this(accounts, cipher, tokens, properties, MetaRestClients.timed(http));
     }
 
     /** The builder is a parameter so tests can bind a mock server to it. */
-    InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaProperties properties,
-            RestClient.Builder restClients) {
+    InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaTokenStore tokens,
+            MetaProperties properties, RestClient.Builder restClients) {
+        super(cipher, tokens);
         this.accounts = accounts;
-        this.cipher = cipher;
         this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
     }
 
@@ -51,9 +50,14 @@ class InstagramChannelClient extends GraphMessagingClient {
     }
 
     @Override
-    protected RestClient.RequestBodySpec messagesRequest(Conversation conversation) {
-        String token = cipher.decrypt(accountOf(conversation).getAccessTokenEncrypted());
-        return graph.post().uri("/me/messages").headers(GraphAuth.bearer(token));
+    protected ConnectionToken connectionOf(Conversation conversation) {
+        MetaConnectedAccount account =accountOf(conversation);
+        return new ConnectionToken(account.getId(), account.getAccessTokenEncrypted());
+    }
+
+    @Override
+    protected RestClient.RequestBodySpec messagesRequest(String accessToken) {
+        return graph.post().uri("/me/messages").headers(GraphAuth.bearer(accessToken));
     }
 
     private MetaConnectedAccount accountOf(Conversation conversation) {

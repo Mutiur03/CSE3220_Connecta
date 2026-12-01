@@ -44,6 +44,10 @@ public class MetaConnectedPage implements ConnectedChannelAccount {
     @Column(name = "page_access_token_encrypted", nullable = false, columnDefinition = "TEXT")
     private String pageAccessTokenEncrypted;
 
+    /** When Meta rejected the Page token (expired or revoked); null while it works. A reconnect clears it. */
+    @Column(name = "token_invalid_at")
+    private Instant tokenInvalidAt;
+
     /** The admin who connected the Page. Null once that user is deleted. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "granted_by_user_id")
@@ -80,10 +84,14 @@ public class MetaConnectedPage implements ConnectedChannelAccount {
         this.pageId = pageId;
     }
 
-    /** Stores the Page's current name and token, replacing whatever was there. The caller passes the encrypted token. */
+    /**
+     * Stores the Page's current name and token, replacing whatever was there, and clears an earlier invalid mark.
+     * The caller passes the encrypted token.
+     */
     public void replace(String pageName, String pageAccessTokenEncrypted, User grantedBy, Instant now) {
         this.pageName = pageName;
         this.pageAccessTokenEncrypted = pageAccessTokenEncrypted;
+        this.tokenInvalidAt = null;
         this.grantedBy = grantedBy;
         this.updatedAt = now;
         if (createdAt == null) {

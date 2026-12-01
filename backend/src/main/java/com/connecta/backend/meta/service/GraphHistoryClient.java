@@ -61,9 +61,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
     private static final DateTimeFormatter GRAPH_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssZ");
     private static final int HTTPS_PORT = 443;
     private static final int PERMISSION_CODE_DENIED = 10;
-    private static final int TOKEN_CODE = 190;
-    private static final int PERMISSION_CODE_FIRST = 200;
-    private static final int PERMISSION_CODE_LAST = 299;
 
     private final HistoryImportProperties limits;
     private final RestClient graph;
@@ -360,7 +357,7 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
     }
 
     private static RuntimeException mapError(RestClientResponseException e) {
-        Integer code = graphCode(e);
+        Integer code = GraphErrors.code(e);
         log.warn("Meta history rejected: status {}, graph code {}", e.getStatusCode().value(), code);
         if (code != null && isPermissionCode(code)) {
             return new HistoryPermissionException();
@@ -370,24 +367,13 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
 
     /** A 400 with Graph code 100: a field Graph does not know or support on this host. */
     private static boolean rejectsFields(RestClientResponseException e) {
-        Integer code = graphCode(e);
+        Integer code = GraphErrors.code(e);
         return e.getStatusCode().value() == HttpStatus.BAD_REQUEST.value() && code != null
                 && code == INVALID_FIELD_CODE;
     }
 
     private static boolean isPermissionCode(int code) {
-        return code == PERMISSION_CODE_DENIED || code == TOKEN_CODE
-                || code >= PERMISSION_CODE_FIRST && code <= PERMISSION_CODE_LAST;
-    }
-
-    private static Integer graphCode(RestClientResponseException e) {
-        try {
-            JsonNode error = e.getResponseBodyAs(JsonNode.class);
-            return error == null || !error.path("error").path("code").isNumber() ? null
-                    : error.path("error").path("code").asInt();
-        } catch (RestClientException unreadable) {
-            return null;
-        }
+        return code == PERMISSION_CODE_DENIED || GraphErrors.tokenRejected(code);
     }
 
     private Optional<HistoryConversation> parse(JsonNode conversation, String accountId, Pages pages) {

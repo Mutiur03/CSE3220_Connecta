@@ -135,7 +135,7 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
     private MetaConnectedAccount connectAccount(Organization organization, User by, String externalId, String token) {
         MetaConnectedAccount account = new MetaConnectedAccount(organization, MetaConnectedAccount.PLATFORM_INSTAGRAM,
                 externalId);
-        account.refresh("acme_shop", cipher.encrypt(token), by, TestClock.NOW);
+        account.refresh("acme_shop", cipher.encrypt(token), null, by, TestClock.NOW);
         return accounts.saveAndFlush(account);
     }
 

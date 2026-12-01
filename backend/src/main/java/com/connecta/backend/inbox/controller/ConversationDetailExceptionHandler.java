@@ -9,6 +9,7 @@ import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ConversationNotLinkedException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.ChannelTokenExpiredException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
@@ -30,7 +31,7 @@ class ConversationDetailExceptionHandler {
     }
 
     @ExceptionHandler({ChannelNotConnectedException.class, ConversationNotLinkedException.class,
-            MessagingWindowClosedException.class})
+            MessagingWindowClosedException.class, ChannelTokenExpiredException.class})
     ProblemDetail sendRefused(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
     }

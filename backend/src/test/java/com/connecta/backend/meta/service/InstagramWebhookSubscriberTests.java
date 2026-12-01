@@ -52,7 +52,7 @@ class InstagramWebhookSubscriberTests {
     private MetaConnectedAccount account(String externalId, String token) {
         MetaConnectedAccount account = new MetaConnectedAccount(new Organization("Acme", "acme"),
                 MetaConnectedAccount.PLATFORM_INSTAGRAM, externalId);
-        account.refresh(externalId + "_name", cipher.encrypt(token), null, TestClock.NOW);
+        account.refresh(externalId + "_name", cipher.encrypt(token), null, null, TestClock.NOW);
         return account;
     }
 

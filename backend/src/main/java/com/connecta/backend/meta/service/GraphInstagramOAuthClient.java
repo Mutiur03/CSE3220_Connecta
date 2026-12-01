@@ -4,6 +4,7 @@ import com.connecta.backend.config.InstagramProperties;
 import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
@@ -29,6 +31,8 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     private static final String LOGIN_HOST = "https://www.instagram.com/oauth/authorize";
     private static final String API_HOST = "https://api.instagram.com";
     private static final String GRAPH_HOST = "https://graph.instagram.com/";
+    /** Unversioned, as documented for Instagram API with Instagram Login. */
+    private static final String REFRESH_URL = "https://graph.instagram.com/refresh_access_token";
     private static final String SCOPES = "instagram_business_basic,instagram_business_manage_messages";
     private static final String SUBSCRIBED_APPS_PATH = "/{accountId}/subscribed_apps";
     /** Only messages: the webhook intake does not read reactions or edits. */
@@ -102,11 +106,40 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
                         .build())
                 .retrieve()
                 .body(GraphMetaOAuthClient.TokenResponse.class));
+        return longLived(body, "Instagram returned no long-lived token");
+    }
+
+    /** The token and its expiry (now plus expires_in) from a long-lived token response. */
+    private MetaOAuthClient.MetaUserToken longLived(GraphMetaOAuthClient.TokenResponse body, String missing) {
         if (body == null || body.accessToken() == null || body.accessToken().isBlank()) {
-            throw new MetaAuthorizationFailedException("Instagram returned no long-lived token");
+            throw new MetaAuthorizationFailedException(missing);
         }
         Instant expiresAt = body.expiresIn() == null ? null : clock.instant().plusSeconds(body.expiresIn());
         return new MetaOAuthClient.MetaUserToken(body.accessToken(), expiresAt);
+    }
+
+    @Override
+    public MetaOAuthClient.MetaUserToken refreshToken(String longLivedToken) {
+        URI uri = UriComponentsBuilder.fromUriString(REFRESH_URL)
+                .queryParam("grant_type", "ig_refresh_token")
+                .queryParam("access_token", longLivedToken)
+                .build()
+                .encode()
+                .toUri();
+        GraphMetaOAuthClient.TokenResponse body = request(() -> {
+            try {
+                return graph.get().uri(uri).retrieve().body(GraphMetaOAuthClient.TokenResponse.class);
+            } catch (RestClientResponseException e) {
+                Integer code = GraphErrors.code(e);
+                if (GraphErrors.tokenRejected(code)) {
+                    log.warn("Instagram refused to refresh a token: status {}, graph code {}",
+                            e.getStatusCode().value(), code);
+                    throw new ChannelTokenExpiredException();
+                }
+                throw e;
+            }
+        });
+        return longLived(body, "Instagram returned no refreshed token");
     }
 
     @Override

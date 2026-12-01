@@ -49,6 +49,7 @@ class HistoryImportServiceTests {
     private final UUID organizationId = UUID.randomUUID();
     private final UUID pageRowId = UUID.randomUUID();
     private HistoryAccountStore store;
+    private MetaTokenStore tokens;
     private ConversationHistoryClient client;
     private IncomingMessageService inbox;
     private ParticipantNameService names;
@@ -60,6 +61,7 @@ class HistoryImportServiceTests {
     @BeforeEach
     void setUp() {
         store = mock(HistoryAccountStore.class);
+        tokens = mock(MetaTokenStore.class);
         client = mock(ConversationHistoryClient.class);
         inbox = mock(IncomingMessageService.class);
         names = mock(ParticipantNameService.class);
@@ -75,7 +77,7 @@ class HistoryImportServiceTests {
     }
 
     private HistoryImportService service(HistoryImportProperties limits) {
-        return new HistoryImportService(store, new ConversationHistoryClientFactory(List.of(client)), cipher, inbox,
+        return new HistoryImportService(store, tokens, new ConversationHistoryClientFactory(List.of(client)), cipher, inbox,
                 names, publisher, limits, TestClock.FIXED);
     }
 
@@ -380,6 +382,37 @@ class HistoryImportServiceTests {
 
             verify(store).markFailed(Channel.MESSENGER, pageRowId, HistoryImportFailure.PERMISSION,
                     TestClock.FIXED.instant());
+        }
+
+        @Test
+        void aPermissionFailureMarksTheTokenItUsedInvalid() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryPermissionException());
+
+            assertThrows(HistoryPermissionException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            verify(tokens).markTokenInvalid(Channel.MESSENGER, pageRowId, source.encryptedToken());
+        }
+
+        @Test
+        void aPermissionFailureDuringTheSyncMarksTheTokenInvalidToo() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryPermissionException());
+
+            assertThrows(HistoryPermissionException.class, () -> service(limits(50, 1000))
+                    .syncRecent(Channel.MESSENGER, pageRowId, HistoryBounds.of(limits(50, 1000))));
+
+            verify(tokens).markTokenInvalid(Channel.MESSENGER, pageRowId, source.encryptedToken());
+            verify(store, never()).markSynced(any(), any(), any());
+        }
+
+        @Test
+        void aFetchFailureLeavesTheTokenValid() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryFetchException("x"));
+
+            assertThrows(HistoryFetchException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            verify(tokens, never()).markTokenInvalid(any(), any(), any());
         }
 
         @Test

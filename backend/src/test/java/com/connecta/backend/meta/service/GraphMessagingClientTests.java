@@ -87,7 +87,7 @@ class GraphMessagingClientTests {
         JdkClientHttpRequestFactory timed = MetaRestClients.requestFactory(http);
         ClientHttpRequestFactory local = (uri, method) -> timed.createRequest(
                 URI.create("http://127.0.0.1:" + port + uri.getRawPath()), method);
-        return new MessengerChannelClient(pages, cipher, PROPERTIES, RestClient.builder().requestFactory(local));
+        return new MessengerChannelClient(pages, cipher, mock(MetaTokenStore.class), PROPERTIES, RestClient.builder().requestFactory(local));
     }
 
     @Nested
@@ -133,7 +133,7 @@ class GraphMessagingClientTests {
             RestClient.Builder builder = RestClient.builder();
             MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
             server.expect(request -> { }).andRespond(withSuccess("not json", MediaType.APPLICATION_JSON));
-            MessengerChannelClient client = new MessengerChannelClient(pages, cipher, PROPERTIES, builder);
+            MessengerChannelClient client = new MessengerChannelClient(pages, cipher, mock(MetaTokenStore.class), PROPERTIES, builder);
 
             assertThrows(ChannelDeliveryUnknownException.class, () -> client.send(thread, "hello", STANDARD));
         }

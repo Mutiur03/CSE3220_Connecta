@@ -53,7 +53,7 @@ class InstagramCustomerProfileClientTests {
         TokenCipher cipher = new TokenCipher(properties);
         account = new MetaConnectedAccount(new Organization("Acme", "acme"), MetaConnectedAccount.PLATFORM_INSTAGRAM,
                 "ig-1");
-        account.refresh("shop", cipher.encrypt("ig-token"), null, Instant.EPOCH);
+        account.refresh("shop", cipher.encrypt("ig-token"), null, null, Instant.EPOCH);
         client = new InstagramCustomerProfileClient(accounts, cipher, properties, builder);
     }
 

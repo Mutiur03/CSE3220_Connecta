@@ -42,6 +42,7 @@ public class HistoryImportService {
     private static final int PROGRESS_EVERY = 10;
 
     private final HistoryAccountStore store;
+    private final MetaTokenStore tokens;
     private final ConversationHistoryClientFactory clients;
     private final TokenCipher cipher;
     private final IncomingMessageService inbox;
@@ -57,7 +58,8 @@ public class HistoryImportService {
      * @throws HistoryImportInProgressException when this account is already being imported
      * @throws HistoryFetchException when Meta fails; what was stored stays, the account is not marked
      *         imported and the failure code is recorded
-     * @throws HistoryPermissionException when Meta refuses to share conversations
+     * @throws HistoryPermissionException when Meta refuses to share conversations; the connection is then
+     *         marked invalid until it is reconnected
      */
     public Optional<HistoryImportResult> importHistory(Channel channel, UUID accountId) {
         return read(channel, accountId, HistoryBounds.of(limits), true);
@@ -86,6 +88,9 @@ public class HistoryImportService {
         }
         try {
             return Optional.of(full ? run(source.get(), bounds) : runSync(source.get(), bounds));
+        } catch (HistoryPermissionException e) {
+            markTokenInvalid(source.get());
+            throw e;
         } finally {
             running.remove(accountId);
         }
@@ -127,6 +132,14 @@ public class HistoryImportService {
         }
         store.markImported(source.channel(), source.accountId(), clock.instant());
         return tally.result();
+    }
+
+    /**
+     * Meta refused the token or a permission: the connection is marked invalid, so the startup import and the sync
+     * skip it until it is reconnected instead of failing the same way every run.
+     */
+    private void markTokenInvalid(HistorySource source) {
+        tokens.markTokenInvalid(source.channel(), source.accountId(), source.encryptedToken());
     }
 
     private void recordFailure(HistorySource source, HistoryImportFailure failure) {

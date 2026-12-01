@@ -128,6 +128,21 @@ The webhook is the fast path. It is not guaranteed: Meta stops retrying after a 
 - Log: one INFO line per run (accounts, stored, failed), never tokens or message text.
 - Settings (`application.yml`): `app.meta.sync.enabled` (true; false turns it off), `interval`, `overlap`, `first-window`, `max-conversations`, `messages-per-conversation`.
 
+## Token health (MSG-04, #447)
+
+Every Meta call depends on a stored token, and tokens stop working: an Instagram long-lived token expires after 60 days, and any token dies when the user changes their password, removes the app or revokes a permission.
+
+- Columns (`V202612011930__meta_token_health.sql`): `meta_connected_accounts.token_expires_at` (from the long-lived token's `expires_in`; null for rows connected before it was stored) and `token_invalid_at` on `meta_connected_pages` and `meta_connected_accounts` (set when Meta rejects the token; null while it works). Neither is in an API response yet (#454).
+- Refresh (Instagram only; Page tokens from a long-lived user token do not expire): `InstagramTokenRefreshJob` runs every `app.meta.token-refresh.interval` (12h; the first run waits one interval). It picks every valid Instagram token that expires within `refresh-before` (10d) or has no known expiry, and that is at least 24 hours old (`updated_at`, which only changes when a token is stored). It calls `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=...` (unversioned, as documented by Meta; checked against the Business Login for Instagram docs: the token must be at least 24 hours old, not expired, and the user must have granted `instagram_business_basic`; the refreshed token lasts another 60 days; a token not refreshed within 60 days expires for good) and stores the new encrypted token and `now + expires_in`.
+- Concurrency: no transaction is held during the Meta call. The write is a conditional update (`MetaConnectedAccountRepository.replaceToken`: `where id = ? and access_token_encrypted = <the token refreshed> and token_invalid_at is null`), so two runs refreshing the same token, or a refresh racing a reconnect, never both write: the loser changes no row. Both Meta calls succeeding is harmless (the old token stays valid until it expires).
+- Rejections: Graph code 190 or a permission error (200-299) means only a reconnect helps (`GraphErrors.tokenRejected`).
+  - Send: `GraphMessagingClient` maps it to `ChannelTokenExpiredException`, marks the conversation's Page or account invalid in its own short transaction (`MetaTokenStore`, after the non-transactional Meta call), and the API answers `422` "Meta no longer accepts this channel's access. Reconnect this channel." (text, attachment and product share). Code 10 and 551 stay a closed window.
+  - Import and sync: `HistoryImportService` marks the connection invalid when Meta answers with a `HistoryPermissionException` (190, 10 or 200-299 on the conversations edge). `HistoryAccountStore.pending()` (startup import) and `connected()` (sync) skip invalid connections, so a PERMISSION failure no longer retries on every restart and interval.
+  - Refresh: a rejected refresh marks the account invalid; any other failure is logged by class and retried next run. One account never stops the others.
+- Every mark is conditional on the token that was rejected (`where access_token_encrypted = ?`), so a reconnect that stored a new token in the meantime is never marked invalid by a late failure of the old one.
+- Reconnect: `MetaConnectedAccount.refresh` (Instagram connect) and `MetaConnectedPage.replace` (Messenger Page connect) store the new token and clear `token_invalid_at`.
+- Logs: ids, counts, Graph codes and error classes only, never a token (tests capture the log output).
+
 ## Disappearing (view-once) photos (#334)
 
 Instagram sends a view-once photo as two events with the identical millisecond `timestamp` (echo first, ids differ): the sender's echo (`is_echo: true`, attachment `type: "ephemeral"`, no url) and the receiver's event (a normal `image` with a signed CDN url). The Instagram messages API returns no attachments for it (`is_unsupported`).

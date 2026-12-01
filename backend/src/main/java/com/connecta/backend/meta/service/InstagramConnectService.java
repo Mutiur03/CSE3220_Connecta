@@ -97,7 +97,8 @@ public class InstagramConnectService {
                         organizationId, MetaConnectedAccount.PLATFORM_INSTAGRAM, account.userId())
                 .orElseGet(() -> new MetaConnectedAccount(membership.getOrganization(),
                         MetaConnectedAccount.PLATFORM_INSTAGRAM, account.userId()));
-        row.refresh(account.username(), cipher.encrypt(token.accessToken()), grantedBy, clock.instant());
+        row.refresh(account.username(), cipher.encrypt(token.accessToken()), token.expiresAt(), grantedBy,
+                clock.instant());
         MetaConnectedAccount saved = accounts.save(row);
         publisher.publishEvent(new ChannelConnectedEvent(Channel.INSTAGRAM, saved.getId()));
         return saved;

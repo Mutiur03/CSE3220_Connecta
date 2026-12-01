@@ -2,6 +2,7 @@ package com.connecta.backend.meta.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +33,7 @@ import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Role;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +41,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class InstagramConnectServiceTests {
+
+    private static final Instant EXPIRES_AT = TestClock.NOW.plusSeconds(5_184_000);
 
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String BASE = "https://api.example.com";
@@ -125,7 +129,7 @@ class InstagramConnectServiceTests {
             String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
             adminIsAMember();
             when(client.exchangeCode("code", REDIRECT)).thenReturn(new MetaUserToken("short", TestClock.NOW));
-            when(client.extendToken("short")).thenReturn(new MetaUserToken("long-token", null));
+            when(client.extendToken("short")).thenReturn(new MetaUserToken("long-token", EXPIRES_AT));
             when(client.fetchAccount("long-token")).thenReturn(new InstagramAccount("17841", "acme_shop"));
             when(accounts.findByOrganizationIdAndPlatformAndExternalAccountId(
                     acme.getId(), MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841")).thenReturn(Optional.empty());
@@ -140,6 +144,7 @@ class InstagramConnectServiceTests {
             assertEquals(admin, saved.getGrantedBy());
             assertEquals("long-token", cipher.decrypt(saved.getAccessTokenEncrypted()));
             assertFalse(saved.getAccessTokenEncrypted().contains("long-token"));
+            assertEquals(EXPIRES_AT, saved.getTokenExpiresAt());
         }
 
         @Test
@@ -180,7 +185,8 @@ class InstagramConnectServiceTests {
             String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
             MetaConnectedAccount existing = new MetaConnectedAccount(acme, MetaConnectedAccount.PLATFORM_INSTAGRAM,
                     "17841");
-            existing.refresh("old_name", cipher.encrypt("old"), admin, TestClock.NOW);
+            existing.refresh("old_name", cipher.encrypt("old"), null, admin, TestClock.NOW);
+            TestUsers.set(existing, "tokenInvalidAt", TestClock.NOW);
             adminIsAMember();
             when(client.exchangeCode(anyString(), anyString())).thenReturn(new MetaUserToken("short", TestClock.NOW));
             when(client.extendToken("short")).thenReturn(new MetaUserToken("fresh", null));
@@ -194,6 +200,7 @@ class InstagramConnectServiceTests {
             assertSame(existing, saved);
             assertEquals("new_name", saved.getUsername());
             assertEquals("fresh", cipher.decrypt(saved.getAccessTokenEncrypted()));
+            assertNull(saved.getTokenInvalidAt());
         }
 
         @Test

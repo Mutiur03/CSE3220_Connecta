@@ -10,6 +10,7 @@ import java.net.http.HttpConnectTimeoutException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.ResourceAccessException;
@@ -19,8 +20,10 @@ import org.springframework.web.client.RestClientResponseException;
 
 /**
  * Shared send step of the channel adapters (Template Method): builds the text or attachment body, posts it, reads
- * the provider message id and maps Graph errors to domain exceptions. Subclasses supply the request (URL, auth and
- * account) and the attachment kinds their channel delivers.
+ * the provider message id and maps Graph errors to domain exceptions. Subclasses supply the connection, the request
+ * (URL and auth) and the attachment kinds their channel delivers. When Meta rejects the token (Graph 190 or a
+ * revoked permission) the connection is marked invalid in its own short transaction and
+ * {@link ChannelTokenExpiredException} is thrown.
  */
 @Slf4j
 abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelClient {
@@ -34,13 +37,24 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
     private static final String TAG = "tag";
     private static final String TAG_HUMAN_AGENT = "HUMAN_AGENT";
 
-    /** The Send API request for the conversation: messages URL and the token of its connected account. */
-    protected abstract RestClient.RequestBodySpec messagesRequest(Conversation conversation);
+    private final TokenCipher cipher;
+    private final MetaTokenStore tokens;
+
+    protected GraphMessagingClient(TokenCipher cipher, MetaTokenStore tokens) {
+        this.cipher = cipher;
+        this.tokens = tokens;
+    }
+
+    /** The connected Page or account that sends for the conversation, with its encrypted token. */
+    protected abstract ConnectionToken connectionOf(Conversation conversation);
+
+    /** The Send API request (messages URL and Bearer auth) for the decrypted token. */
+    protected abstract RestClient.RequestBodySpec messagesRequest(String accessToken);
 
     @Override
     public final String send(Conversation conversation, String text, ReplyEligibility eligibility) {
         Map<String, Object> body = message(conversation, Map.of("text", text), eligibility);
-        return post(messagesRequest(conversation), body);
+        return post(conversation, body);
     }
 
     @Override
@@ -52,7 +66,7 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         Map<String, Object> attachment = Map.of("type", graphType(kind),
                 "payload", Map.of("url", url));
         Map<String, Object> body = message(conversation, Map.of("attachment", attachment), eligibility);
-        return post(messagesRequest(conversation), body);
+        return post(conversation, body);
     }
 
     /**
@@ -92,6 +106,28 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         return organizationAccounts.get(0);
     }
 
+    private String post(Conversation conversation, Map<String, Object> body) {
+        ConnectionToken connection = connectionOf(conversation);
+        String token = cipher.decrypt(connection.encryptedToken());
+        try {
+            return post(messagesRequest(token), body);
+        } catch (ChannelTokenExpiredException expired) {
+            markInvalid(connection, expired);
+            throw expired;
+        }
+    }
+
+    /** A failed mark is attached to the rejection; the agent still learns to reconnect. */
+    private void markInvalid(ConnectionToken connection, ChannelTokenExpiredException expired) {
+        try {
+            tokens.markTokenInvalid(channel(), connection.id(), connection.encryptedToken());
+        } catch (RuntimeException e) {
+            log.warn("Could not mark {} connection {} invalid: {}", channel(), connection.id(),
+                    e.getClass().getSimpleName());
+            expired.addSuppressed(e);
+        }
+    }
+
     private String post(RestClient.RequestBodySpec request, Map<String, Object> body) {
         SendResponse response;
         try {
@@ -128,29 +164,21 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
     }
 
     private static RuntimeException mapError(RestClientResponseException e) {
-        Integer code = graphCode(e);
+        Integer code = GraphErrors.code(e);
         log.warn("Meta send rejected: status {}, graph code {}", e.getStatusCode().value(), code);
         if (code != null && WINDOW_CLOSED_CODES.contains(code)) {
             return new MessagingWindowClosedException();
         }
-        return new ChannelSendFailedException("Meta rejected the message", e);
-    }
-
-    private static Integer graphCode(RestClientResponseException e) {
-        try {
-            GraphError error = e.getResponseBodyAs(GraphError.class);
-            return error == null || error.error() == null ? null : error.error().code();
-        } catch (RestClientException unreadable) {
-            return null;
+        if (GraphErrors.tokenRejected(code)) {
+            return new ChannelTokenExpiredException();
         }
+        return new ChannelSendFailedException("Meta rejected the message", e);
     }
 
     record SendResponse(@JsonProperty("message_id") String messageId) {
     }
 
-    record GraphError(ErrorBody error) {
-    }
-
-    record ErrorBody(Integer code) {
+    /** The connection a send uses: its id and its token as stored (encrypted). */
+    protected record ConnectionToken(UUID id, String encryptedToken) {
     }
 }

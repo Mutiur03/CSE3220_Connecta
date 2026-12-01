@@ -58,7 +58,7 @@ class ViewOnceIntegrationTests extends SharedPostgres {
                 "org-" + UUID.randomUUID()));
         MetaConnectedAccount account = new MetaConnectedAccount(org, MetaConnectedAccount.PLATFORM_INSTAGRAM,
                 accountId);
-        account.refresh("shop", cipher.encrypt("token"), null, Instant.now());
+        account.refresh("shop", cipher.encrypt("token"), null, null, Instant.now());
         accounts.saveAndFlush(account);
         return org.getId();
     }
