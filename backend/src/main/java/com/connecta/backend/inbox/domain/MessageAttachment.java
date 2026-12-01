@@ -21,10 +21,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * One image, video, voice note or file sent with a message, stored as the URL it is served from. It belongs to
- * the message's organization. A file name or content type longer than its column is cut (name) or dropped (type).
- * Media that came from Meta keeps its Meta link in {@code sourceUrl}; once our copy is stored ({@code storedFileId})
- * {@code url} is the copy's public URL, because Meta's links expire.
+ * One image, video, voice note or file sent with a message. It belongs to the message's organization. A file name
+ * or content type longer than its column is cut (name) or dropped (type). Media that came from Meta keeps its Meta
+ * link in {@code url} and {@code sourceUrl}. Once our own copy exists ({@code storedFileId}: a copy of a customer's
+ * media, or an agent's upload) members read that copy through the authenticated files route, because Meta's links
+ * expire and our files are never public. Rows written before that rule may still hold an unsigned
+ * {@code /api/files/{id}} link in {@code url}; the API maps it to the member route on read.
  */
 @Entity
 @Table(name = "message_attachments")
@@ -95,10 +97,9 @@ public class MessageAttachment {
         return storedFileId != null;
     }
 
-    /** Our copy is stored: serve it from now on. The Meta link stays in {@code sourceUrl}. */
-    public void mirrored(UUID storedFileId, String publicUrl) {
+    /** Our copy is stored: members are served it from now on. {@code url} keeps the link it was created with. */
+    public void storedAs(UUID storedFileId) {
         this.storedFileId = Objects.requireNonNull(storedFileId, "storedFileId");
-        this.url = Objects.requireNonNull(publicUrl, "publicUrl");
     }
 
     @PrePersist

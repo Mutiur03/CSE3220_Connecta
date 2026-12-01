@@ -174,7 +174,7 @@ class MessageReconcilerTests {
         void aCopiedAttachmentIsMatchedByItsSourceUrlAndNotAddedAgain() {
             Message message = stored("[Photo]");
             MessageAttachment copied = metaMedia(message, META_PHOTO);
-            copied.mirrored(UUID.randomUUID(), OUR_COPY);
+            copied.storedAs(UUID.randomUUID());
             holding(message, copied);
 
             assertFalse(reconciler.reconcile(message, fromMeta("[Photo]", META_PHOTO)));

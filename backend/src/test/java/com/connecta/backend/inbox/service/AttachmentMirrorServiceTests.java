@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +26,6 @@ class AttachmentMirrorServiceTests {
 
     private AttachmentMirrorStore store;
     private MediaDownloader downloader;
-    private StoredFileService files;
     private AttachmentMirrorService service;
     private MirrorCandidate image;
 
@@ -35,11 +33,9 @@ class AttachmentMirrorServiceTests {
     void setUp() {
         store = mock(AttachmentMirrorStore.class);
         downloader = mock(MediaDownloader.class);
-        files = mock(StoredFileService.class);
-        service = new AttachmentMirrorService(store, downloader, files);
+        service = new AttachmentMirrorService(store, downloader);
         image = new MirrorCandidate(UUID.randomUUID(), ORG, AttachmentKind.IMAGE,
                 "https://scontent.fbcdn.net/a.png", "a.png");
-        when(files.hasPublicBaseUrl()).thenReturn(true);
         when(store.pendingOfMessage(ORG, MESSAGE)).thenReturn(List.of(image));
         when(store.claim(any())).thenReturn(true);
         when(store.saveCopy(any(), any(), anyString())).thenReturn(true);
@@ -124,15 +120,6 @@ class AttachmentMirrorServiceTests {
             assertEquals(1, service.mirrorMessage(ORG, MESSAGE));
 
             verify(store).saveCopy(second, PNG, "image/png");
-        }
-
-        @Test
-        void withoutAPublicBaseUrlNothingIsLookedUpOrDownloaded() {
-            when(files.hasPublicBaseUrl()).thenReturn(false);
-
-            assertEquals(0, service.mirrorMessage(ORG, MESSAGE));
-
-            verifyNoInteractions(store, downloader);
         }
     }
 

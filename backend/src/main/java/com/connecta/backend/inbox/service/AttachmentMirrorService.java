@@ -1,6 +1,5 @@
 package com.connecta.backend.inbox.service;
 
-import com.connecta.backend.file.service.StoredFileService;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,8 +13,8 @@ import org.springframework.stereotype.Service;
  * attachment is claimed, downloaded outside any transaction through {@link MediaDownloader} (Adapter), checked
  * against the attachment allow-list (type by magic bytes, of the attachment's kind) and saved by
  * {@link AttachmentMirrorStore}. A failure keeps the Meta URL, is logged by reason only (never the URL, which
- * can carry a token) and is retried by the sweep. Without PUBLIC_BASE_URL nothing is copied, since the copy
- * could not be linked. Attachments our agents sent have no source URL and are never candidates.
+ * can carry a token) and is retried by the sweep. Attachments our agents sent have no source URL and are never
+ * candidates.
  */
 @Slf4j
 @Service
@@ -24,7 +23,6 @@ public class AttachmentMirrorService {
 
     private final AttachmentMirrorStore store;
     private final MediaDownloader downloader;
-    private final StoredFileService files;
 
     /** Copies the message's attachments (right after it was received). Returns how many were copied. */
     public int mirrorMessage(UUID organizationId, UUID messageId) {
@@ -42,10 +40,6 @@ public class AttachmentMirrorService {
     }
 
     private int mirrorAll(Supplier<List<MirrorCandidate>> candidates) {
-        if (!files.hasPublicBaseUrl()) {
-            log.debug("PUBLIC_BASE_URL is not set; incoming media is not copied");
-            return 0;
-        }
         int copied = 0;
         for (MirrorCandidate candidate : candidates.get()) {
             if (mirror(candidate)) {

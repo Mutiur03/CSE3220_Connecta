@@ -170,7 +170,7 @@ class ConversationDetailControllerIntegrationTests {
             UUID attachmentId = UUID.randomUUID();
             MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND, "[Attachment]",
                     now, null, null, List.of(new AttachmentResponse(attachmentId, AttachmentKind.FILE,
-                            "https://cdn.example/i.pdf", "invoice.pdf", "application/pdf")));
+                            "https://cdn.example/i.pdf", null, "invoice.pdf", "application/pdf")));
             when(history.list(any(), any(), any(), eq(0), eq(20))).thenReturn(new PageResponse<>(List.of(message), 0,
                     20, 1));
 
@@ -188,7 +188,7 @@ class ConversationDetailControllerIntegrationTests {
         void returnsASharedPostAsALinkWithItsTitleAndNoContentType() throws Exception {
             MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
                     "[Shared post]", now, null, null, List.of(new AttachmentResponse(UUID.randomUUID(),
-                            AttachmentKind.LINK, "https://www.instagram.com/p/abc/", "Shared post", null)));
+                            AttachmentKind.LINK, "https://www.instagram.com/p/abc/", null, "Shared post", null)));
             when(history.list(any(), any(), any(), eq(0), eq(20))).thenReturn(new PageResponse<>(List.of(message), 0,
                     20, 1));
 

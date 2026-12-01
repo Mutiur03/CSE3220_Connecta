@@ -121,8 +121,16 @@ public class OutgoingMessageRecorder {
         if (sent.isEmpty()) {
             return List.of();
         }
-        return attachments.saveAll(sent.stream().map(file -> new MessageAttachment(message, file.kind(), file.url(),
-                file.fileName(), file.contentType())).toList());
+        return attachments.saveAll(sent.stream().map(file -> stored(message, file)).toList());
+    }
+
+    private static MessageAttachment stored(Message message, OutgoingAttachment file) {
+        MessageAttachment attachment = new MessageAttachment(message, file.kind(), file.url(), file.fileName(),
+                file.contentType());
+        if (file.storedFileId() != null) {
+            attachment.storedAs(file.storedFileId());
+        }
+        return attachment;
     }
 
     private void publish(Message message) {

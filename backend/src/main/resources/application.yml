@@ -205,12 +205,15 @@ app:
   # fetches when an agent sends an attachment. Meta cannot reach localhost: use the deployed URL or a tunnel.
   # Blank means attachments cannot be sent (422).
   public-base-url: "${PUBLIC_BASE_URL:}"
+  # That link is signed (HMAC, key derived from JWT_SECRET) and expires after this long. Meta downloads the file
+  # while the send call runs, so an hour leaves plenty of margin. Members read files through an authenticated route.
+  signed-file-url-ttl: ${SIGNED_FILE_URL_TTL:1h}
 
   # Message attachments: largest file an agent may send (8 MB). Stored in PostgreSQL (stored_files).
   attachments:
     max-bytes: 8388608
     # Incoming media is copied from Meta's CDN into stored_files once the message is saved (Meta's links expire).
-    # Needs PUBLIC_BASE_URL. Downloads only over https from these host suffixes, up to mirror-max-bytes (25 MB).
+    # Downloads only over https from these host suffixes, up to mirror-max-bytes (25 MB).
     # A failed copy is retried every mirror-sweep-delay (mirror-batch-size at a time, each attachment at most
     # once per mirror-retry-after) until the attachment is older than mirror-max-age.
     mirror-max-bytes: 26214400

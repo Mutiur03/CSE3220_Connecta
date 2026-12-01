@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  browserFileUrl,
   countUnassigned,
+  fileUrl,
   getConversation,
   listConversations,
   updateReadState,
@@ -123,72 +123,103 @@ describe("sendAttachment", () => {
   });
 });
 
-describe("browserFileUrl", () => {
+describe("attachment urls", () => {
   const FILE = "11111111-2222-3333-4444-555555555555";
-  afterEach(() => vi.unstubAllEnvs());
 
-  it("loads our own files from the API address, whatever public address they were stored with", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:8080/");
-    expect(
-      browserFileUrl(`https://tunnel.ngrok-free.dev/api/files/${FILE}`),
-    ).toBe(`http://localhost:8080/api/files/${FILE}`);
+  const page = (attachments: unknown[]) => ({
+    content: [
+      {
+        id: "m1",
+        direction: "INBOUND",
+        text: "[Photo]",
+        sentAt: "2026-11-25T10:00:00Z",
+        senderId: null,
+        senderName: null,
+        attachments,
+      },
+    ],
+    page: 0,
+    size: 20,
+    totalElements: 1,
   });
 
-  it("falls back to localhost:8080 when no public API address is set", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", undefined);
-    expect(browserFileUrl(`https://x.example/api/files/${FILE}`)).toBe(
-      `http://localhost:8080/api/files/${FILE}`,
+  it("builds the same-origin member route for a stored file", () => {
+    expect(fileUrl("org 1", FILE)).toBe(
+      `/api/organizations/org%201/files/${FILE}`,
     );
   });
 
-  it("leaves Meta links and anything that is not one of our files alone", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:8080");
-    const meta = "https://scontent.xx.fbcdn.net/v/t1/photo.jpg?sig=abc";
-    expect(browserFileUrl(meta)).toBe(meta);
-    const other = `https://x.example/api/files/${FILE}/extra`;
-    expect(browserFileUrl(other)).toBe(other);
-    expect(browserFileUrl("not a url")).toBe("not a url");
-  });
-
-  it("leaves a shared Instagram post or story link untouched", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:8080");
-    for (const link of [
-      "https://www.instagram.com/p/C8xYz/",
-      "https://www.instagram.com/stories/nadia/3400000000000000000/",
-    ]) {
-      expect(browserFileUrl(link)).toBe(link);
-    }
-  });
-
-  it("is applied to the attachments of a message page", async () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:8080");
-    respond({
-      content: [
+  it("loads a file we hold through the member route of the organization, never a public link", async () => {
+    respond(
+      page([
         {
-          id: "m1",
-          direction: "INBOUND",
-          text: "[Photo]",
-          sentAt: "2026-11-25T10:00:00Z",
-          senderId: null,
-          senderName: null,
-          attachments: [
-            {
-              id: "a1",
-              kind: "IMAGE",
-              url: `https://tunnel.ngrok-free.dev/api/files/${FILE}`,
-              fileName: null,
-              contentType: "image/png",
-            },
-          ],
+          id: "a1",
+          kind: "IMAGE",
+          url: null,
+          fileId: FILE,
+          fileName: null,
+          contentType: "image/png",
+        },
+      ]),
+    );
+    const result = await listMessages("token", "org", "conv", 0, 20);
+    expect(result.content[0].attachments[0].url).toBe(
+      `/api/organizations/org/files/${FILE}`,
+    );
+    expect(result.content[0].attachments[0]).not.toHaveProperty("fileId");
+  });
+
+  it("keeps Meta links and shared Instagram posts as they are", async () => {
+    const meta = "https://scontent.xx.fbcdn.net/v/t1/photo.jpg?sig=abc";
+    const post = "https://www.instagram.com/p/C8xYz/";
+    respond(
+      page([
+        {
+          id: "a1",
+          kind: "IMAGE",
+          url: meta,
+          fileId: null,
+          fileName: null,
+          contentType: null,
+        },
+        {
+          id: "a2",
+          kind: "LINK",
+          url: post,
+          fileName: "Shared post",
+          contentType: null,
+        },
+      ]),
+    );
+    const result = await listMessages("token", "org", "conv", 0, 20);
+    expect(result.content[0].attachments.map((a) => a.url)).toEqual([
+      meta,
+      post,
+    ]);
+  });
+
+  it("maps the attachment of a sent file to the member route too", async () => {
+    respond({
+      ...page([]).content[0],
+      attachments: [
+        {
+          id: "a1",
+          kind: "IMAGE",
+          url: null,
+          fileId: FILE,
+          fileName: "cat.png",
+          contentType: "image/png",
         },
       ],
-      page: 0,
-      size: 20,
-      totalElements: 1,
     });
-    const page = await listMessages("token", "org", "conv", 0, 20);
-    expect(page.content[0].attachments[0].url).toBe(
-      `http://localhost:8080/api/files/${FILE}`,
+    const sent = await sendAttachment(
+      "tok",
+      "org",
+      "conv",
+      new File(["x"], "cat.png"),
+    );
+    expect(sent.attachments[0].url).toBe(
+      `/api/organizations/org/files/${FILE}`,
     );
   });
 

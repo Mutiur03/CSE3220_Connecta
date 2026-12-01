@@ -1,6 +1,7 @@
 package com.connecta.backend.inbox.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -213,8 +214,10 @@ class OutgoingMessageRecorderTests {
     @Nested
     class RecordAttachment {
 
+        private final UUID fileId = UUID.randomUUID();
         private final OutgoingAttachment photo = new OutgoingAttachment(AttachmentKind.IMAGE,
-                "https://api.example.com/api/files/1", "cat.png", "image/png");
+                "https://api.example.com/api/files/" + fileId + "?expires=1&signature=s", "cat.png", "image/png",
+                fileId);
 
         private void savesAttachments() {
             when(attachments.saveAll(anyList())).thenAnswer(call -> call.getArgument(0));
@@ -237,7 +240,8 @@ class OutgoingMessageRecorderTests {
 
             assertEquals("[Photo]", sent.text());
             assertEquals(1, sent.attachments().size());
-            assertEquals(photo.url(), sent.attachments().get(0).url());
+            assertEquals(fileId, sent.attachments().get(0).fileId());
+            assertNull(sent.attachments().get(0).url());
             assertEquals("cat.png", sent.attachments().get(0).fileName());
             assertEquals("image/png", sent.attachments().get(0).contentType());
             assertEquals(AttachmentKind.IMAGE, sent.attachments().get(0).kind());
@@ -273,7 +277,7 @@ class OutgoingMessageRecorderTests {
             Optional<MessageResponse> sent = recorder.attributeStored(subject, organizationId, "mid.1", photo);
 
             assertTrue(sent.isPresent());
-            assertEquals(List.of(photo.url()), sent.get().attachments().stream().map(file -> file.url()).toList());
+            assertEquals(List.of(fileId), sent.get().attachments().stream().map(file -> file.fileId()).toList());
             assertEquals(agent.getId(), sent.get().senderId());
         }
     }

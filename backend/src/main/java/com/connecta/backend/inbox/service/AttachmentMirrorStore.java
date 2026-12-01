@@ -73,7 +73,7 @@ public class AttachmentMirrorStore {
             return false;
         }
         UUID fileId = files.store(candidate.organizationId(), bytes, contentType, candidate.fileName());
-        attachment.mirrored(fileId, files.publicUrl(fileId));
+        attachment.storedAs(fileId);
         publisher.publishEvent(new AttachmentMirroredEvent(candidate.organizationId(),
                 attachment.getMessage().getConversation().getId()));
         return true;

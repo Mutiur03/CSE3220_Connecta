@@ -26,6 +26,31 @@ const html = (props: Omit<Parameters<typeof MessageList>[0], "now">) =>
 const NOW = new Date("2026-06-01T12:00:00Z");
 
 describe("MessageList", () => {
+  it("loads stored media and files from the organization's member route", () => {
+    const route = "/api/organizations/o1/files/f1";
+    const markup = html({
+      messages: [
+        msg({
+          attachments: [
+            file({ id: "1", kind: "IMAGE", url: `${route}?1` }),
+            file({ id: "2", kind: "VIDEO", url: `${route}?2` }),
+            file({ id: "3", kind: "AUDIO", url: `${route}?3` }),
+            file({
+              id: "4",
+              kind: "FILE",
+              url: `${route}?4`,
+              fileName: "invoice.pdf",
+            }),
+          ],
+        }),
+      ],
+    });
+    for (const n of [1, 2, 3, 4]) {
+      expect(markup).toContain(`"${route}?${n}"`);
+    }
+    expect(markup).not.toContain("/api/files/");
+  });
+
   it("shows the oldest message first although the page is newest first", () => {
     const markup = html({
       messages: [
@@ -265,7 +290,9 @@ describe("MessageList", () => {
         messages: [msg({ text: "[Disappearing photo]", attachments: [] })],
         appName: "Instagram",
       });
-      expect(markup).toContain("Disappearing photo. It isn’t kept or shown here.");
+      expect(markup).toContain(
+        "Disappearing photo. It isn’t kept or shown here.",
+      );
       expect(markup).not.toContain("[Disappearing photo]");
       expect(markup).not.toContain("Can’t show this attachment here");
     });

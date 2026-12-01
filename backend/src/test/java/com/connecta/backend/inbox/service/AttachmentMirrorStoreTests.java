@@ -112,19 +112,18 @@ class AttachmentMirrorStoreTests {
             when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
                     .thenReturn(Optional.of(attachment));
             when(files.store(acme.getId(), PNG, "image/png", "a.png")).thenReturn(fileId);
-            when(files.publicUrl(fileId)).thenReturn("https://api.example.com/api/files/" + fileId);
 
             assertTrue(store.saveCopy(candidate, PNG, "image/png"));
 
             assertEquals(fileId, attachment.getStoredFileId());
-            assertEquals("https://api.example.com/api/files/" + fileId, attachment.getUrl());
+            assertEquals(SOURCE, attachment.getUrl());
             assertEquals(SOURCE, attachment.getSourceUrl());
             verify(publisher).publishEvent(new AttachmentMirroredEvent(acme.getId(), conversation.getId()));
         }
 
         @Test
         void anAttachmentCopiedMeanwhileGetsNoSecondFile() {
-            attachment.mirrored(UUID.randomUUID(), "https://api.example.com/api/files/x");
+            attachment.storedAs(UUID.randomUUID());
             when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
                     .thenReturn(Optional.of(attachment));
 

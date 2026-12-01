@@ -79,9 +79,11 @@ class OutgoingAttachmentControllerIntegrationTests {
         return multipart(url).file(file).header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(props, user));
     }
 
+    private final UUID fileId = UUID.randomUUID();
+
     private MessageResponse sent(User by) {
-        AttachmentResponse file = new AttachmentResponse(UUID.randomUUID(), AttachmentKind.IMAGE,
-                "https://api.example.com/api/files/1", "cat.png", "image/png");
+        AttachmentResponse file = new AttachmentResponse(UUID.randomUUID(), AttachmentKind.IMAGE, null, fileId,
+                "cat.png", "image/png");
         return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, "[Photo]",
                 Instant.parse("2026-11-24T10:00:00Z"), by.getId(), by.getFullName(), List.of(file));
     }
@@ -104,7 +106,8 @@ class OutgoingAttachmentControllerIntegrationTests {
                 .andExpect(jsonPath("$.direction").value("OUTBOUND"))
                 .andExpect(jsonPath("$.senderId").value(agent.getId().toString()))
                 .andExpect(jsonPath("$.attachments[0].kind").value("IMAGE"))
-                .andExpect(jsonPath("$.attachments[0].url").value("https://api.example.com/api/files/1"))
+                .andExpect(jsonPath("$.attachments[0].url").doesNotExist())
+                .andExpect(jsonPath("$.attachments[0].fileId").value(fileId.toString()))
                 .andExpect(jsonPath("$.attachments[0].fileName").value("cat.png"))
                 .andExpect(jsonPath("$.attachments[0].contentType").value("image/png"));
     }

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import com.connecta.backend.config.JwtProperties;
+import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
@@ -153,6 +154,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.PUT, CONV + "/read-state", Access.MEMBER, 204, "{\"unread\":false}"),
             row(HttpMethod.POST, CONV + "/messages", Access.MEMBER, 201, "{\"text\":\"hi\"}"),
             row(HttpMethod.POST, CONV + "/messages/attachments", Access.MEMBER, PASSES, FILE),
+            row(HttpMethod.GET, ORG + "/files/{file}", Access.MEMBER, 200),
             row(HttpMethod.POST, CONV + "/assignment", Access.ADMIN, 200, "{\"membershipId\":\"{member}\"}"),
             row(HttpMethod.GET, CONV + "/assignments", Access.ADMIN, 200),
             row(HttpMethod.GET, CONV + "/product-search", Access.MEMBER, 200),
@@ -249,6 +251,9 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     ProductImageStorage storage;
 
     @Autowired
+    StoredFileService storedFiles;
+
+    @Autowired
     @Qualifier("requestMappingHandlerMapping")
     RequestMappingHandlerMapping handlerMapping;
 
@@ -267,6 +272,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     private String movement;
     private String invitation;
     private String member;
+    private String file;
 
     @BeforeEach
     void twoTenants() {
@@ -310,12 +316,14 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
         movement = received.getId().toString();
         invitation = pending.getId().toString();
         member = agentMembership.getId().toString();
+        file = storedFiles.store(orgA.getId(), ProductImageSamples.PNG, "image/png", "a.png").toString();
     }
 
     private String url(Row row, Organization organization) {
         return row.path().replace("{org}", organization.getId().toString()).replace("{conv}", conv)
                 .replace("{product}", product).replace("{category}", category).replace("{image}", image)
                 .replace("{movement}", movement).replace("{invitation}", invitation).replace("{member}", member)
+                .replace("{file}", file)
                 .replace("{user}", agentGlobal.getId().toString());
     }
 

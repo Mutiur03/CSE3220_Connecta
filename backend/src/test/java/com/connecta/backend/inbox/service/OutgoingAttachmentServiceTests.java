@@ -75,7 +75,7 @@ class OutgoingAttachmentServiceTests {
     private final Conversation thread = new Conversation(new Organization("Acme", "acme"), Channel.MESSENGER,
             "psid-1");
     private final OutgoingAttachment photo = new OutgoingAttachment(AttachmentKind.IMAGE, URL + fileId, "cat.png",
-            "image/png");
+            "image/png", fileId);
     private final MessageResponse stored = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
             "[Photo]", null, UUID.randomUUID(), "Agent", List.of());
 
