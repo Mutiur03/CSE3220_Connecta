@@ -169,6 +169,25 @@ describe("attachment urls", () => {
     expect(result.content[0].attachments[0]).not.toHaveProperty("fileId");
   });
 
+  it("passes the backend's availability and reads a missing one as available", async () => {
+    respond(
+      page([
+        {
+          id: "a1",
+          kind: "IMAGE",
+          url: "https://x.fbcdn.net/a.jpg",
+          available: false,
+        },
+        { id: "a2", kind: "IMAGE", url: "https://x.fbcdn.net/b.jpg" },
+      ]),
+    );
+    const result = await listMessages("token", "org", "conv", 0, 20);
+    expect(result.content[0].attachments.map((a) => a.available)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
   it("keeps Meta links and shared Instagram posts as they are", async () => {
     const meta = "https://scontent.xx.fbcdn.net/v/t1/photo.jpg?sig=abc";
     const post = "https://www.instagram.com/p/C8xYz/";

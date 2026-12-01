@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.connecta.backend.config.AttachmentMirrorProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
@@ -16,15 +17,16 @@ import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.org.domain.Organization;
+import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -37,8 +39,12 @@ class MessageLookupServiceTests {
     @Mock
     MessageAttachmentRepository attachments;
 
-    @InjectMocks
     MessageLookupService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new MessageLookupService(messages, attachments, new AttachmentMirrorProperties(null, null, null, null, null, null, null, null), TestClock.FIXED);
+    }
 
     private final UUID organizationId = UUID.randomUUID();
     private final Conversation thread = new Conversation(new Organization("Acme", "acme"), Channel.MESSENGER, "t");

@@ -18,7 +18,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface MessageAttachmentRepository extends JpaRepository<MessageAttachment, UUID> {
 
-    /** Mirror candidates: media from Meta without a copy. A LINK points at a web page, never at media. */
+    /**
+     * Mirror candidates: media from Meta without a copy. A LINK points at a web page, never at media. A copy that
+     * failed for good has no source left, so it is never a candidate again.
+     */
     String MIRROR_PENDING = " a.sourceUrl is not null and a.storedFileId is null"
             + " and a.kind <> com.connecta.backend.inbox.domain.AttachmentKind.LINK";
 
@@ -60,12 +63,12 @@ public interface MessageAttachmentRepository extends JpaRepository<MessageAttach
             @Param("since") Instant since, @Param("retryBefore") Instant retryBefore, Limit limit);
 
     /**
-     * Claims one copy attempt atomically: sets the attempt time only when there is no copy and nobody tried
-     * since {@code retryBefore}. Returns 1 for the one worker that may download, 0 for every other.
+     * Claims one copy attempt atomically: sets the attempt time only when there is no copy, the copy was not given
+     * up and nobody tried since {@code retryBefore}. Returns 1 for the one worker that may download, 0 for every other.
      */
     @Modifying
     @Query("update MessageAttachment a set a.mirrorAttemptedAt = :now where a.id = :id"
-            + " and a.organization.id = :organizationId and a.storedFileId is null"
+            + " and a.organization.id = :organizationId and a.sourceUrl is not null and a.storedFileId is null"
             + " and (a.mirrorAttemptedAt is null or a.mirrorAttemptedAt < :retryBefore)")
     int claimMirror(@Param("id") UUID id, @Param("organizationId") UUID organizationId, @Param("now") Instant now,
             @Param("retryBefore") Instant retryBefore);

@@ -1,11 +1,14 @@
 package com.connecta.backend.inbox.service;
 
 import com.connecta.backend.common.dto.PageResponse;
+import com.connecta.backend.config.AttachmentMirrorProperties;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,6 +33,8 @@ public class MessageHistoryService {
     private final ConversationDetailService conversations;
     private final MessageRepository messages;
     private final MessageAttachmentRepository attachments;
+    private final AttachmentMirrorProperties settings;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public PageResponse<MessageResponse> list(String subject, UUID organizationId, UUID conversationId, int page,
@@ -39,7 +44,8 @@ public class MessageHistoryService {
                 PageRequest.of(page, size, NEWEST_FIRST));
         Map<UUID, List<MessageAttachment>> files = attachments.findByMessage(organizationId,
                 found.getContent().stream().map(Message::getId).toList());
-        return PageResponse.from(found,
-                message -> MessageResponse.from(message, files.getOrDefault(message.getId(), List.of())));
+        Instant linksExpireBefore = clock.instant().minus(settings.mirrorMaxAge());
+        return PageResponse.from(found, message -> MessageResponse.from(message,
+                files.getOrDefault(message.getId(), List.of()), linksExpireBefore));
     }
 }

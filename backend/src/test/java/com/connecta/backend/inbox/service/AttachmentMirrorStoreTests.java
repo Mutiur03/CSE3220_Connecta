@@ -2,6 +2,7 @@ package com.connecta.backend.inbox.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -100,6 +101,45 @@ class AttachmentMirrorStoreTests {
 
             assertTrue(store.claim(candidate));
             assertFalse(store.claim(candidate));
+        }
+    }
+
+    @Nested
+    class GiveUp {
+
+        @Test
+        void dropsTheSourceSoItIsNoLongerACandidateAndKeepsTheMetaLink() {
+            when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
+                    .thenReturn(Optional.of(attachment));
+
+            store.giveUp(candidate);
+
+            assertNull(attachment.getSourceUrl());
+            assertEquals(SOURCE, attachment.getUrl());
+            assertNull(attachment.getStoredFileId());
+        }
+
+        @Test
+        void anAttachmentCopiedMeanwhileKeepsItsSource() {
+            attachment.storedAs(UUID.randomUUID());
+            when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
+                    .thenReturn(Optional.of(attachment));
+
+            store.giveUp(candidate);
+
+            assertEquals(SOURCE, attachment.getSourceUrl());
+        }
+
+        @Test
+        void isScopedToTheCandidatesOrganization() {
+            MirrorCandidate foreign = new MirrorCandidate(attachment.getId(), UUID.randomUUID(),
+                    AttachmentKind.IMAGE, SOURCE, null);
+            when(attachments.findForMirrorUpdate(any(), any())).thenReturn(Optional.empty());
+
+            store.giveUp(foreign);
+
+            verify(attachments).findForMirrorUpdate(attachment.getId(), foreign.organizationId());
+            assertEquals(SOURCE, attachment.getSourceUrl());
         }
     }
 

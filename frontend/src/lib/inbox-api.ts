@@ -122,12 +122,18 @@ export type Attachment = {
   url: string;
   fileName: string | null;
   contentType: string | null;
+  /** False for Meta media we never copied that is past the copy window: its link has expired. */
+  available: boolean;
 };
 
-/** An attachment as the backend sends it: `fileId` for a file it holds (then `url` is null), else `url`. */
-type AttachmentPayload = Omit<Attachment, "url"> & {
+/**
+ * An attachment as the backend sends it: `fileId` for a file it holds (then `url` is null), else `url`. An older
+ * backend sends no `available`; read that as available.
+ */
+type AttachmentPayload = Omit<Attachment, "url" | "available"> & {
   url: string | null;
   fileId?: string | null;
+  available?: boolean;
 };
 
 type MessagePayload = Omit<Message, "attachments"> & {
@@ -147,9 +153,10 @@ const withAttachments =
   (message: MessagePayload): Message => ({
     ...message,
     attachments: (message.attachments ?? []).map(
-      ({ fileId, url, ...attachment }) => ({
+      ({ fileId, url, available, ...attachment }) => ({
         ...attachment,
         url: fileId ? fileUrl(orgId, fileId) : (url ?? ""),
+        available: available ?? true,
       }),
     ),
   });

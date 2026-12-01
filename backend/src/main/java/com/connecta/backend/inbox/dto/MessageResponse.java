@@ -25,8 +25,11 @@ public record MessageResponse(
         attachments = attachments == null ? List.of() : List.copyOf(attachments);
     }
 
-    public static MessageResponse from(Message message, List<MessageAttachment> attachments) {
-        List<AttachmentResponse> files = attachments.stream().map(AttachmentResponse::from).toList();
+    /** {@code linksExpireBefore}: see {@link AttachmentResponse#from}. */
+    public static MessageResponse from(Message message, List<MessageAttachment> attachments,
+            Instant linksExpireBefore) {
+        List<AttachmentResponse> files = attachments.stream()
+                .map(attachment -> AttachmentResponse.from(attachment, linksExpireBefore)).toList();
         if (message.getDirection() == MessageDirection.OUTBOUND) {
             var agent = message.getSentByUser();
             return new MessageResponse(message.getId(), message.getDirection(), message.getBody(),

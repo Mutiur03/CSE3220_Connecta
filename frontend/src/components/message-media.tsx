@@ -9,6 +9,15 @@ type Props = {
   alt: string;
 };
 
+/** Stands in for media whose link has expired, in place of a broken image or player. */
+export function MediaUnavailable() {
+  return (
+    <span className="rounded-[6px] bg-hover px-3 py-2 text-caption text-secondary">
+      Media no longer available
+    </span>
+  );
+}
+
 // Natural size, capped: a small sticker stays small and a large photo shrinks to fit, never letterboxed. The thread
 // is anchored to its newest message, so media loading above does not move what the agent is reading.
 const IMAGE = "block h-auto max-h-80 w-auto max-w-70 rounded-[6px] bg-hover";
@@ -22,11 +31,7 @@ const VIDEO = "block max-h-80 w-70 max-w-full rounded-[6px] bg-hover";
 export default function MessageMedia({ attachment, alt }: Props) {
   const [failed, setFailed] = useState(false);
   if (failed) {
-    return (
-      <span className="rounded-[6px] bg-hover px-3 py-2 text-caption text-secondary">
-        Media no longer available
-      </span>
-    );
+    return <MediaUnavailable />;
   }
   if (attachment.kind === "VIDEO") {
     return (

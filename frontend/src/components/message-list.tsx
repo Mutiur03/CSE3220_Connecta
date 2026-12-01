@@ -3,7 +3,7 @@ import type { Attachment, Message } from "@/lib/inbox-api";
 import { groupThread, readingOrder } from "@/lib/inbox-view";
 import { FileIcon, InstagramIcon } from "./icons";
 import { LocalTime, LocalTitled } from "./local-time";
-import MessageMedia from "./message-media";
+import MessageMedia, { MediaUnavailable } from "./message-media";
 
 type Props = {
   /** One page as the backend sends it: newest first. */
@@ -120,6 +120,11 @@ function AttachmentView({
   attachment: Attachment;
   sender: string;
 }) {
+  // Meta media we never copied, past the copy window: its link has expired, so say so instead of a broken player
+  // or a dead download link. A shared post links to a page, which does not expire.
+  if (!attachment.available && attachment.kind !== "LINK") {
+    return <MediaUnavailable />;
+  }
   switch (attachment.kind) {
     case "IMAGE":
     case "VIDEO":

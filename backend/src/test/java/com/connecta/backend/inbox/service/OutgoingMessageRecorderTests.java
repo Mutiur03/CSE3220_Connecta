@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.connecta.backend.config.AttachmentMirrorProperties;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.AttachmentKind;
@@ -72,7 +73,7 @@ class OutgoingMessageRecorderTests {
         TestUsers.set(organization, "id", organizationId);
         TestUsers.set(thread, "id", conversationId);
         recorder = new OutgoingMessageRecorder(conversations, messages, attachments, activeCaller, publisher,
-                TestClock.FIXED);
+                TestClock.FIXED, new AttachmentMirrorProperties(null, null, null, null, null, null, null, null));
         when(activeCaller.load(subject)).thenReturn(agent);
     }
 

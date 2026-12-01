@@ -15,6 +15,7 @@ const attachment = (kind: Attachment["kind"]): Attachment => ({
   url: "https://cdn.example/expired",
   fileName: null,
   contentType: null,
+  available: true,
 });
 
 function mount(kind: Attachment["kind"]) {

@@ -1,5 +1,6 @@
 package com.connecta.backend.inbox.service;
 
+import com.connecta.backend.config.AttachmentMirrorProperties;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
@@ -37,6 +38,7 @@ public class OutgoingMessageRecorder {
     private final ActiveCaller activeCaller;
     private final ApplicationEventPublisher publisher;
     private final Clock clock;
+    private final AttachmentMirrorProperties settings;
 
     /**
      * Stores the sent text message. When the webhook echo stored it first, that row is attributed to the agent
@@ -92,7 +94,7 @@ public class OutgoingMessageRecorder {
         // A member who replies has read the thread.
         conversation.markRead();
         publish(saved);
-        return MessageResponse.from(saved, files);
+        return MessageResponse.from(saved, files, linksExpireBefore());
     }
 
     private Optional<MessageResponse> attributeExisting(String subject, UUID organizationId, String externalId,
@@ -114,7 +116,7 @@ public class OutgoingMessageRecorder {
             log.info("The webhook echo stored a sent message first; attributed it to the sender");
             publish(stored);
         }
-        return MessageResponse.from(stored, files);
+        return MessageResponse.from(stored, files, linksExpireBefore());
     }
 
     private List<MessageAttachment> saveAttachments(Message message, List<OutgoingAttachment> sent) {
@@ -131,6 +133,10 @@ public class OutgoingMessageRecorder {
             attachment.storedAs(file.storedFileId());
         }
         return attachment;
+    }
+
+    private Instant linksExpireBefore() {
+        return clock.instant().minus(settings.mirrorMaxAge());
     }
 
     private void publish(Message message) {

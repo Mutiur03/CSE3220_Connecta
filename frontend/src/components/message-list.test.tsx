@@ -19,6 +19,7 @@ const file = (over: Partial<Attachment>): Attachment => ({
   url: "https://cdn.example/media/1",
   fileName: null,
   contentType: null,
+  available: true,
   ...over,
 });
 const html = (props: Omit<Parameters<typeof MessageList>[0], "now">) =>
@@ -184,6 +185,48 @@ describe("MessageList", () => {
         /<a [^>]*rel="noopener noreferrer"[^>]*>.*invoice\.pdf/,
       );
       expect(markup).not.toContain("[Attachment]");
+    });
+
+    it("says media past the copy window is no longer available instead of loading its expired link", () => {
+      const markup = html({
+        messages: [
+          msg({
+            text: "[Attachment]",
+            attachments: [
+              file({ id: "i", kind: "IMAGE", available: false }),
+              file({ id: "s", kind: "AUDIO", available: false }),
+              file({
+                id: "f",
+                kind: "FILE",
+                fileName: "invoice.pdf",
+                available: false,
+              }),
+            ],
+          }),
+        ],
+      });
+      expect(markup.match(/Media no longer available/g)).toHaveLength(3);
+      expect(markup).not.toContain("https://cdn.example/media/1");
+      expect(markup).not.toContain("[Attachment]");
+    });
+
+    it("keeps a shared post link even when it is old", () => {
+      const markup = html({
+        messages: [
+          msg({
+            text: "[Shared post]",
+            attachments: [
+              file({
+                kind: "LINK",
+                url: "https://www.instagram.com/p/old/",
+                available: false,
+              }),
+            ],
+          }),
+        ],
+      });
+      expect(markup).toContain('href="https://www.instagram.com/p/old/"');
+      expect(markup).not.toContain("Media no longer available");
     });
 
     it("shows a shared post as one link card that opens Instagram in a new tab, without the label", () => {

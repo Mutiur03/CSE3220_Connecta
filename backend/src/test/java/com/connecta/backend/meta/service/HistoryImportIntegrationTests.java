@@ -15,6 +15,9 @@ import com.connecta.backend.inbox.domain.Participant;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
 import com.connecta.backend.inbox.service.IncomingMessageService;
+import com.connecta.backend.inbox.service.MediaDownloadException;
+import com.connecta.backend.inbox.service.MediaDownloadFailure;
+import com.connecta.backend.inbox.service.MediaDownloader;
 import com.connecta.backend.inbox.service.MessageReceivedEvent;
 import com.connecta.backend.meta.domain.HistoryImportFailure;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
@@ -36,6 +39,7 @@ import com.connecta.backend.support.TestClock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -81,6 +85,15 @@ class HistoryImportIntegrationTests {
 
     @MockitoBean
     ConversationHistoryClientFactory clients;
+
+    /** Media copies fail as a network error would, so attachments stay pending with their Meta source. */
+    @MockitoBean
+    MediaDownloader downloader;
+
+    @BeforeEach
+    void noMediaDownloads() {
+        when(downloader.download(any())).thenThrow(new MediaDownloadException(MediaDownloadFailure.NETWORK));
+    }
 
     @Autowired
     HistoryImportService imports;
