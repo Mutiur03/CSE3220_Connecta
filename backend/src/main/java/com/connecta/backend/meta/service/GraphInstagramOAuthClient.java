@@ -1,6 +1,7 @@
 package com.connecta.backend.meta.service;
 
 import com.connecta.backend.config.InstagramProperties;
+import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
@@ -39,11 +40,12 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     private final Clock clock;
 
     @Autowired
-    GraphInstagramOAuthClient(InstagramProperties instagram, MetaProperties meta, Clock clock) {
-        this(instagram, meta, RestClient.builder(), clock);
+    GraphInstagramOAuthClient(InstagramProperties instagram, MetaProperties meta, MetaHttpProperties http,
+            Clock clock) {
+        this(instagram, meta, MetaRestClients.timed(http), clock);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it; production uses the default builder. */
+    /** The builder is a parameter so tests can bind a mock server to it; production uses a timed builder. */
     GraphInstagramOAuthClient(InstagramProperties instagram, MetaProperties meta, RestClient.Builder restClients,
             Clock clock) {
         this.instagram = instagram;

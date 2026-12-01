@@ -33,7 +33,8 @@ import org.springframework.stereotype.Service;
  * over the existing outgoing pipeline, so validation, storage, the Meta call, recording and echo dedupe stay in
  * {@link OutgoingAttachmentService} and {@link OutgoingMessageService}. Not transactional, like those two: the
  * Meta calls hold no database connection. The image is best effort: a refusal or failure to send it is logged
- * and the text still goes. A failure of the text propagates.
+ * and the text still goes. An unknown outcome of the image (Meta may have it) propagates without sending the
+ * text, so the agent checks the conversation first. A failure of the text propagates.
  */
 @Slf4j
 @Service

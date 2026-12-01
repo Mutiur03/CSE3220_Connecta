@@ -22,11 +22,13 @@ import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.AttachmentChannelClient;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.service.NotAMemberException;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -240,6 +242,20 @@ class OutgoingAttachmentServiceTests {
             assertThrows(ChannelSendFailedException.class, () -> send(PNG, "image/png", "cat.png"));
 
             verify(files).delete(organizationId, fileId);
+            verifyNoInteractions(recorder);
+        }
+
+        @Test
+        void anUnknownOutcomeKeepsTheStoredFileBecauseMetaMayStillFetchIt() {
+            conversationFound();
+            channelSupports(AttachmentKind.IMAGE);
+            fileStored();
+            when(client.sendAttachment(any(), any(), any(), any()))
+                    .thenThrow(new ChannelDeliveryUnknownException(new IOException("read timed out")));
+
+            assertThrows(ChannelDeliveryUnknownException.class, () -> send(PNG, "image/png", "cat.png"));
+
+            verify(files, never()).delete(any(), any());
             verifyNoInteractions(recorder);
         }
 

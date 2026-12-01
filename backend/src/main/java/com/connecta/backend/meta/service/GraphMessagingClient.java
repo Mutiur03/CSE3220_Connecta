@@ -4,11 +4,15 @@ import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -95,14 +99,32 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
                     .body(body).retrieve().body(SendResponse.class);
         } catch (RestClientResponseException e) {
             throw mapError(e);
+        } catch (ResourceAccessException e) {
+            throw mapIoError(e);
         } catch (RestClientException e) {
-            log.warn("Meta send failed: {}", e.getClass().getSimpleName());
-            throw new ChannelSendFailedException("Meta send failed", e);
+            log.warn("Meta send outcome unknown, the response could not be read: {}", e.getClass().getSimpleName());
+            throw new ChannelDeliveryUnknownException(e);
         }
         if (response == null || response.messageId() == null || response.messageId().isBlank()) {
             throw new ChannelSendFailedException("Meta returned no message id");
         }
         return response.messageId();
+    }
+
+    /**
+     * An I/O failure is a certain failure only when the connection was never opened (refused, connect timeout,
+     * unknown host): then the request cannot have reached Meta. Anything later (read timeout, reset, broken
+     * response) may follow a request Meta accepted, so the outcome is unknown and a resend could duplicate it.
+     */
+    private static RuntimeException mapIoError(ResourceAccessException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException
+                || cause instanceof UnknownHostException) {
+            log.warn("Meta send failed, no connection: {}", cause.getClass().getSimpleName());
+            return new ChannelSendFailedException("Meta send failed", e);
+        }
+        log.warn("Meta send outcome unknown: {}", cause == null ? "none" : cause.getClass().getSimpleName());
+        return new ChannelDeliveryUnknownException(e);
     }
 
     private static RuntimeException mapError(RestClientResponseException e) {

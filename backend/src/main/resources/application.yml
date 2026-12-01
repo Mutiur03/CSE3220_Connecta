@@ -147,6 +147,11 @@ app:
     human-agent:
       messenger-approved: ${META_HUMAN_AGENT_MESSENGER_APPROVED:false}
       instagram-approved: ${META_HUMAN_AGENT_INSTAGRAM_APPROVED:false}
+    # Timeouts of the Meta send and login calls. A send that times out after the request went out answers 504
+    # "Delivery not confirmed" and is never retried automatically.
+    http:
+      connect-timeout: ${META_HTTP_CONNECT_TIMEOUT:5s}
+      read-timeout: ${META_HTTP_READ_TIMEOUT:20s}
     # Customer name lookup after a message commits: Graph call timeout and its bounded executor.
     profile-lookup:
       timeout: 3s

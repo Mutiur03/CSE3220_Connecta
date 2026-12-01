@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
@@ -26,8 +27,9 @@ class InstagramChannelClient extends GraphMessagingClient {
     private final RestClient graph;
 
     @Autowired
-    InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaProperties properties) {
-        this(accounts, cipher, properties, RestClient.builder());
+    InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaProperties properties,
+            MetaHttpProperties http) {
+        this(accounts, cipher, properties, MetaRestClients.timed(http));
     }
 
     /** The builder is a parameter so tests can bind a mock server to it. */

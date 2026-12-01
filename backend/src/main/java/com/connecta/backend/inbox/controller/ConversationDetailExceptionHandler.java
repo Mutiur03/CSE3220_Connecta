@@ -5,10 +5,12 @@ import com.connecta.backend.inbox.service.AttachmentTooLargeException;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.EmptyAttachmentException;
 import com.connecta.backend.inbox.service.UnsupportedAttachmentTypeException;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ConversationNotLinkedException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -57,5 +59,17 @@ class ConversationDetailExceptionHandler {
     ProblemDetail sendFailed(ChannelSendFailedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
                 "Meta could not deliver the message. Try again.");
+    }
+
+    @ExceptionHandler(ChannelDeliveryUnknownException.class)
+    ProblemDetail deliveryUnknown(ChannelDeliveryUnknownException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.GATEWAY_TIMEOUT,
+                "Delivery not confirmed. Check the conversation before sending again.");
+    }
+
+    @ExceptionHandler(TokenDecryptionException.class)
+    ProblemDetail tokenUnreadable(TokenDecryptionException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY,
+                "The channel's stored access could not be read. Reconnect the channel.");
     }
 }

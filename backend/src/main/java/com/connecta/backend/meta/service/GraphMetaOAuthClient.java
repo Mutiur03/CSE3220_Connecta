@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
@@ -37,11 +38,11 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
     private final Clock clock;
 
     @Autowired
-    GraphMetaOAuthClient(MetaProperties properties, Clock clock) {
-        this(properties, RestClient.builder(), clock);
+    GraphMetaOAuthClient(MetaProperties properties, MetaHttpProperties http, Clock clock) {
+        this(properties, MetaRestClients.timed(http), clock);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it; production uses the default builder. */
+    /** The builder is a parameter so tests can bind a mock server to it; production uses a timed builder. */
     GraphMetaOAuthClient(MetaProperties properties, RestClient.Builder restClients, Clock clock) {
         this.properties = properties;
         this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();

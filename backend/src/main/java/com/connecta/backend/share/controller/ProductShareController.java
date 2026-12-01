@@ -40,6 +40,7 @@ public class ProductShareController {
     @ApiResponse(responseCode = "404", description = "Not found, another organization's, or not a member")
     @ApiResponse(responseCode = "422", description = "Channel not connected, or Meta's reply window is closed")
     @ApiResponse(responseCode = "502", description = "Meta could not deliver the text")
+    @ApiResponse(responseCode = "504", description = "Delivery not confirmed: check the conversation before sending again")
     @PostMapping
     ResponseEntity<ProductShareResponse> share(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
             @PathVariable UUID conversationId, @Valid @RequestBody ProductShareRequest request) {

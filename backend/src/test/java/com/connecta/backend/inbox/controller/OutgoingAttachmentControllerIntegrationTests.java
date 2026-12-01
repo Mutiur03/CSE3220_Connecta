@@ -23,7 +23,9 @@ import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.EmptyAttachmentException;
 import com.connecta.backend.inbox.service.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.UnsupportedAttachmentTypeException;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import com.connecta.backend.org.service.NotAMemberException;
@@ -32,6 +34,7 @@ import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -209,6 +212,25 @@ class OutgoingAttachmentControllerIntegrationTests {
         mvc.perform(upload(agent, png))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.detail").value("Meta could not deliver the message. Try again."));
+    }
+
+    @Test
+    void anUnconfirmedDeliveryIs504AskingToCheckBeforeSendingAgain() throws Exception {
+        refuses(new ChannelDeliveryUnknownException(new IOException("secret detail")));
+
+        mvc.perform(upload(agent, png))
+                .andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.status").value(504))
+                .andExpect(jsonPath("$.detail").value("Delivery not confirmed. Check the conversation before sending again."));
+    }
+
+    @Test
+    void anUnreadableStoredTokenIs422AskingToReconnect() throws Exception {
+        refuses(new TokenDecryptionException(new IllegalStateException("secret detail")));
+
+        mvc.perform(upload(agent, png))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("The channel's stored access could not be read. Reconnect the channel."));
     }
 
     @Test

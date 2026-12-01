@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
@@ -23,8 +24,9 @@ class MessengerChannelClient extends GraphMessagingClient {
     private final RestClient graph;
 
     @Autowired
-    MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaProperties properties) {
-        this(pages, cipher, properties, RestClient.builder());
+    MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaProperties properties,
+            MetaHttpProperties http) {
+        this(pages, cipher, properties, MetaRestClients.timed(http));
     }
 
     /** The builder is a parameter so tests can bind a mock server to it. */

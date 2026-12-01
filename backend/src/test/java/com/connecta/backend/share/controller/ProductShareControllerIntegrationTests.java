@@ -12,7 +12,9 @@ import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.dto.SendMessageRequest;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.org.service.NotAMemberException;
 import com.connecta.backend.product.service.ProductNotFoundException;
 import com.connecta.backend.share.dto.ProductShareResponse;
@@ -22,6 +24,7 @@ import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -35,7 +38,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Sharing a product with the service mocked: 201 body, 401, ADMIN and AGENT allowed, 400, 404s, 422 and 502. */
+/** Sharing a product with the service mocked: 201 body, 401, ADMIN and AGENT allowed, 400, 404s, 422, 502 and 504. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
@@ -149,5 +152,25 @@ class ProductShareControllerIntegrationTests {
         when(shares.share(any(), any(), any(), any(), any())).thenThrow(new ChannelSendFailedException("meta"));
 
         mvc.perform(share(agent, body("Hi"))).andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void anUnconfirmedDeliveryIs504AskingToCheckBeforeSharingAgain() throws Exception {
+        when(shares.share(any(), any(), any(), any(), any()))
+                .thenThrow(new ChannelDeliveryUnknownException(new IOException("meta")));
+
+        mvc.perform(share(agent, body("Hi")))
+                .andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.detail").value("Delivery not confirmed. Check the conversation before sending again."));
+    }
+
+    @Test
+    void anUnreadableStoredTokenIs422AskingToReconnect() throws Exception {
+        when(shares.share(any(), any(), any(), any(), any()))
+                .thenThrow(new TokenDecryptionException(new IllegalStateException("key changed")));
+
+        mvc.perform(share(agent, body("Hi")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("The channel's stored access could not be read. Reconnect the channel."));
     }
 }

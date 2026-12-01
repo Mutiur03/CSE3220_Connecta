@@ -6,6 +6,7 @@ import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.AttachmentChannelClient;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -18,8 +19,9 @@ import org.springframework.stereotype.Service;
  * Same shape as {@link OutgoingMessageService}: not transactional, so the Meta call holds no database connection.
  * {@link MessagingEligibilityService} decides first whether Meta allows a reply now, so a refusal stores nothing.
  * The file is checked (size, type by declared type and magic bytes, channel support) before anything is stored,
- * then kept by {@link StoredFileService} so Meta can fetch it from a short-lived signed URL. If Meta refuses, the stored
- * file is deleted again. The message is recorded with a label ({@code [Photo]} ...) and its attachment, with the
+ * then kept by {@link StoredFileService} so Meta can fetch it from a short-lived signed URL. If the send certainly
+ * failed, the stored file is deleted again; if the outcome is unknown, the file is kept because Meta may still fetch
+ * it. The message is recorded with a label ({@code [Photo]} ...) and its attachment, with the
  * same webhook-echo dedupe as text. Any member (ADMIN or AGENT) may send.
  */
 @Slf4j
@@ -50,6 +52,8 @@ public class OutgoingAttachmentService {
             attachment = new OutgoingAttachment(type.kind(), files.publicUrl(fileId), fileName, type.contentType(),
                     fileId);
             externalId = channel.sendAttachment(conversation, type.kind(), attachment.url(), allowed);
+        } catch (ChannelDeliveryUnknownException unknown) {
+            throw unknown;
         } catch (RuntimeException notSent) {
             deleteUnsent(organizationId, fileId, notSent);
             throw notSent;
