@@ -21,6 +21,8 @@ const conversation: ConversationDetail = {
   lastMessageAt: "2026-06-01T10:00:00Z",
   createdAt: "2026-05-20T09:00:00Z",
   updatedAt: "2026-06-01T10:00:00Z",
+  replyEligibility: "CLOSED",
+  replyWindowEndsAt: null,
 };
 
 describe("ContactDetailsPane", () => {

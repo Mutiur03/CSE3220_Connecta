@@ -223,6 +223,8 @@ export default async function ConversationPage({
               preview: previewProductShareAction.bind(null, id, conversationId),
               send: sendProductShareAction.bind(null, id, conversationId),
             }}
+            eligibility={conversation.replyEligibility}
+            windowEndsAt={conversation.replyWindowEndsAt}
             recipient={`${participantsLabel(conversation.participants)} on ${INBOX_CHANNEL_LABELS[conversation.channel]}`}
           />
         </div>

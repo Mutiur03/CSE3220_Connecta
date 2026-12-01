@@ -91,7 +91,14 @@ export type ConversationDetail = {
   lastMessageAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Whether Meta lets the team reply now: within 24 hours, with the Human Agent tag, or not at all. */
+  replyEligibility: ReplyEligibility;
+  /** ISO instant the current reply window ends; null when no reply is allowed. */
+  replyWindowEndsAt: string | null;
 };
+
+export type ReplyEligibility =
+  "STANDARD" | "HUMAN_AGENT" | "CLOSED" | "NO_CUSTOMER_MESSAGE";
 
 export type Message = {
   id: string;
