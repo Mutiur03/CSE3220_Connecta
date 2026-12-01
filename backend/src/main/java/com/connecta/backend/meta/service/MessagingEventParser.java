@@ -1,6 +1,7 @@
 package com.connecta.backend.meta.service;
 
 import com.connecta.backend.inbox.domain.AttachmentKind;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.service.NormalizedMessage.Direction;
 import java.time.Instant;
@@ -20,7 +21,7 @@ import tools.jackson.databind.JsonNode;
  * ({@code share}, {@code ig_reel}, {@code reel}) or {@code story_mention} as a LINK titled for what it is.
  * Any other attachment only contributes the label used as text when the message has none. An edit
  * ({@code message_edit}) or an unsent message ({@code message.is_deleted}) is not a new message: it is read by
- * {@link #parseChanges} instead.
+ * {@link #parseChanges} instead. Delivery and read receipts are read by {@link #parseReceipts}.
  */
 @Component
 public class MessagingEventParser {
@@ -74,6 +75,37 @@ public class MessagingEventParser {
             changeOf(object, event).ifPresent(changes::add);
         }
         return changes;
+    }
+
+    /**
+     * The delivery and read receipts in one payload entry, in Meta's order. Messenger sends {@code delivery} and
+     * {@code read} with a {@code watermark} (epoch milliseconds); Instagram sends {@code read} with the {@code mid}
+     * of the message seen. The customer is the sender. Events without a customer or a usable point are skipped.
+     */
+    public List<StatusReceipt> parseReceipts(WebhookObject object, JsonNode entry) {
+        List<StatusReceipt> receipts = new ArrayList<>();
+        for (JsonNode event : entry.path(MESSAGING)) {
+            String peerId = event.path("sender").path("id").asText("");
+            if (peerId.isBlank()) {
+                continue;
+            }
+            receiptOf(object, peerId, event.path("delivery"), MessageStatus.DELIVERED).ifPresent(receipts::add);
+            receiptOf(object, peerId, event.path("read"), MessageStatus.READ).ifPresent(receipts::add);
+        }
+        return receipts;
+    }
+
+    private static Optional<StatusReceipt> receiptOf(WebhookObject object, String peerId, JsonNode receipt,
+            MessageStatus status) {
+        long watermark = receipt.path("watermark").asLong(0);
+        if (watermark > 0) {
+            return Optional.of(StatusReceipt.upTo(status, object, peerId, Instant.ofEpochMilli(watermark)));
+        }
+        String mid = receipt.path(MID).asText("");
+        if (!mid.isBlank()) {
+            return Optional.of(StatusReceipt.upToMessage(status, object, peerId, mid));
+        }
+        return Optional.empty();
     }
 
     private static Optional<MessageChange> changeOf(WebhookObject object, JsonNode event) {

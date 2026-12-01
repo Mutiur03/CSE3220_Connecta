@@ -4,6 +4,8 @@ import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.ChannelClientFactory;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +20,9 @@ import org.springframework.stereotype.Service;
  * the webhook echo of the same message is skipped by {@link IncomingMessageService}. If the echo committed
  * first, its row is attributed to the sending agent instead of saving a duplicate. Any member (ADMIN or AGENT)
  * may send. {@link MessagingEligibilityService} decides first whether Meta allows a reply now; a refusal makes no
- * Meta call.
+ * Meta call and stores nothing. A send Meta refused is stored as FAILED and one with an unknown outcome as PENDING
+ * (see {@link OutgoingMessageRecorder}); the original exception is rethrown either way, so the API answer is the
+ * same as without the record.
  */
 @Slf4j
 @Service
@@ -33,8 +37,18 @@ public class OutgoingMessageService {
     public MessageResponse send(String subject, UUID organizationId, UUID conversationId, String text) {
         Conversation conversation = conversations.find(subject, organizationId, conversationId);
         ReplyEligibility allowed = eligibility.requireReplyAllowed(conversation);
-        String externalId = channels.forChannel(conversation.getChannel())
-                .send(conversation, text, allowed);
+        String externalId;
+        try {
+            externalId = channels.forChannel(conversation.getChannel()).send(conversation, text, allowed);
+        } catch (ChannelDeliveryUnknownException unknown) {
+            OutgoingMessageRecorder.recordQuietly(() -> recorder.recordPending(subject, organizationId,
+                    conversationId, text, List.of()), unknown);
+            throw unknown;
+        } catch (RuntimeException notSent) {
+            OutgoingMessageRecorder.recordQuietly(() -> recorder.recordRefused(subject, organizationId,
+                    conversationId, text, notSent), notSent);
+            throw notSent;
+        }
         try {
             return recorder.record(subject, organizationId, conversationId, externalId, text);
         } catch (DataIntegrityViolationException duplicate) {

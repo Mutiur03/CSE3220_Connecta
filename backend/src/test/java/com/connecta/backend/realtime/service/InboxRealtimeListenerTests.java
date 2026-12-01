@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.MessageLookupService;
 import com.connecta.backend.inbox.service.MessageReceivedEvent;
@@ -35,7 +36,8 @@ class InboxRealtimeListenerTests {
     private final UUID messageId = UUID.randomUUID();
     private final MessageReceivedEvent event = new MessageReceivedEvent(orgId, conversationId, messageId,
             Channel.MESSENGER, MessageDirection.INBOUND, true);
-    private final MessageResponse message = new MessageResponse(messageId, MessageDirection.INBOUND, "hello",
+    private final MessageResponse message = new MessageResponse(messageId, MessageDirection.INBOUND,
+            MessageStatus.SENT, null, "hello",
             Instant.parse("2026-11-24T10:00:00Z"), UUID.randomUUID(), "Rina", List.of());
 
     @Mock

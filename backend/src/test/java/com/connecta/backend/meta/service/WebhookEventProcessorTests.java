@@ -15,7 +15,9 @@ import static org.mockito.Mockito.when;
 import com.connecta.backend.config.ViewOnceProperties;
 import com.connecta.backend.inbox.service.DisappearingPhotoService;
 import com.connecta.backend.inbox.service.IncomingMessageService;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.service.MessageChangeService;
+import com.connecta.backend.inbox.service.MessageStatusService;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.meta.domain.MetaProcessedMessage;
@@ -47,6 +49,7 @@ class WebhookEventProcessorTests {
     private MetaProcessedMessageRepository processed;
     private IncomingMessageService inbox;
     private MessageChangeService changes;
+    private MessageStatusService statuses;
     private MetaViewOnceMarkRepository marks;
     private DisappearingPhotoService storedPhotos;
     private WebhookEventProcessor processor;
@@ -63,6 +66,7 @@ class WebhookEventProcessorTests {
         processed = mock(MetaProcessedMessageRepository.class);
         inbox = mock(IncomingMessageService.class);
         changes = mock(MessageChangeService.class);
+        statuses = mock(MessageStatusService.class);
         marks = mock(MetaViewOnceMarkRepository.class);
         storedPhotos = mock(DisappearingPhotoService.class);
         processor = processorWith(false);
@@ -76,7 +80,7 @@ class WebhookEventProcessorTests {
         ViewOnceService viewOnce = new ViewOnceService(marks, storedPhotos,
                 new ViewOnceProperties(hide, null, null), TestClock.FIXED);
         return new WebhookEventProcessor(pages, accounts, processed, new MessagingEventParser(), inbox, changes,
-                viewOnce,
+                statuses, viewOnce,
                 TestClock.FIXED);
     }
 
@@ -247,6 +251,30 @@ class WebhookEventProcessorTests {
             verify(inbox).receive(any(), any());
         }
 
+        @Test
+        void aReadReceiptIsAppliedForEachOrganizationThatConnectedThePageAndNoMessageIsStored() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage, otherPage));
+            String payload = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
+                    + "{\"sender\":{\"id\":\"customer-1\"},\"read\":{\"watermark\":1700000000000}}]}]}";
+
+            process(WebhookObject.PAGE, payload);
+
+            StatusReceipt read = StatusReceipt.upTo(MessageStatus.READ, WebhookObject.PAGE, "customer-1", SENT_AT);
+            verify(statuses).apply(acme.getId(), read);
+            verify(statuses).apply(other.getId(), read);
+            verify(inbox, never()).receive(any(), any());
+        }
+
+        @Test
+        void aReceiptForAPageNoOrganizationConnectedIsIgnored() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of());
+            String payload = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
+                    + "{\"sender\":{\"id\":\"customer-1\"},\"delivery\":{\"watermark\":1700000000000}}]}]}";
+
+            process(WebhookObject.PAGE, payload);
+
+            verify(statuses, never()).apply(any(), any());
+        }
     }
 
     @Nested

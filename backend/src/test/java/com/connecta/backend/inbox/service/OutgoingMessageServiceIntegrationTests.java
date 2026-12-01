@@ -7,11 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.domain.Message;
+import com.connecta.backend.inbox.domain.MessageFailureReason;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
+import com.connecta.backend.meta.domain.MetaConnectedPage;
+import com.connecta.backend.meta.domain.WebhookObject;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.NormalizedMessage;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
@@ -94,6 +101,9 @@ class OutgoingMessageServiceIntegrationTests extends SharedPostgres {
     @Autowired
     MessageRepository messages;
 
+    @Autowired
+    IncomingMessageService incoming;
+
     @BeforeEach
     void clean() {
         meta.reset();
@@ -132,5 +142,42 @@ class OutgoingMessageServiceIntegrationTests extends SharedPostgres {
 
         assertEquals(0, meta.sends());
         assertEquals(messagesBefore, messages.count());
+    }
+
+    @Test
+    void aRefusalFromMetaIsStoredAsFailedAndAnUnknownOutcomeAsPendingThenConfirmedByTheEcho() {
+        InboxFixtures fixtures = new InboxFixtures(users, roles, organizations, memberships, participants,
+                conversations, links, messages);
+        User agent = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi", TestClock.NOW);
+        String subject = agent.getId().toString();
+
+        meta.failNextWith(new MessagingWindowClosedException());
+        assertThrows(MessagingWindowClosedException.class,
+                () -> service.send(subject, acme.getId(), conversation.getId(), "refused"));
+        meta.failNextWith(new ChannelDeliveryUnknownException(new java.io.IOException("read timed out")));
+        assertThrows(ChannelDeliveryUnknownException.class,
+                () -> service.send(subject, acme.getId(), conversation.getId(), "maybe"));
+
+        List<Message> stored = messages.findByConversationIdAndOrganizationId(conversation.getId(), acme.getId(),
+                org.springframework.data.domain.Pageable.unpaged()).getContent();
+        Message failed = stored.stream().filter(m -> m.getBody().equals("refused")).findFirst().orElseThrow();
+        assertEquals(MessageStatus.FAILED, failed.getStatus());
+        assertEquals(MessageFailureReason.WINDOW_CLOSED, failed.getFailureReason());
+        Message pending = stored.stream().filter(m -> m.getBody().equals("maybe")).findFirst().orElseThrow();
+        assertEquals(MessageStatus.PENDING, pending.getStatus());
+
+        incoming.receive(new MetaConnectedPage(acme, "page-1"), new NormalizedMessage(WebhookObject.PAGE, "mid.echo.maybe",
+                conversation.getExternalThreadId(), NormalizedMessage.Direction.OUTBOUND, "maybe", TestClock.NOW,
+                List.of()));
+
+        Message confirmed = messages.findById(pending.getId()).orElseThrow();
+        assertEquals(MessageStatus.SENT, confirmed.getStatus());
+        assertEquals("mid.echo.maybe", confirmed.getExternalMessageId());
+        assertEquals(1, messages.findByConversationIdAndOrganizationId(conversation.getId(), acme.getId(),
+                org.springframework.data.domain.Pageable.unpaged()).getContent().stream()
+                .filter(m -> m.getBody().equals("maybe")).count());
     }
 }

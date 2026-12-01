@@ -8,6 +8,7 @@ import com.connecta.backend.meta.service.AttachmentChannelClient;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
 import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +22,8 @@ import org.springframework.stereotype.Service;
  * The file is checked (size, type by declared type and magic bytes, channel support) before anything is stored,
  * then kept by {@link StoredFileService} so Meta can fetch it from a short-lived signed URL. If the send certainly
  * failed, the stored file is deleted again; if the outcome is unknown, the file is kept because Meta may still fetch
- * it. The message is recorded with a label ({@code [Photo]} ...) and its attachment, with the
+ * it. A send Meta refused is stored as FAILED (without the deleted file) and one with an unknown outcome as PENDING
+ * (with the kept file), see {@link OutgoingMessageRecorder}. The message is recorded with a label ({@code [Photo]} ...) and its attachment, with the
  * same webhook-echo dedupe as text. Any member (ADMIN or AGENT) may send.
  */
 @Slf4j
@@ -47,15 +49,24 @@ public class OutgoingAttachmentService {
         String fileName = StoredFileService.safeFileName(upload.fileName());
         UUID fileId = files.store(organizationId, upload.bytes(), type.contentType(), fileName);
         OutgoingAttachment attachment;
-        String externalId;
         try {
             attachment = new OutgoingAttachment(type.kind(), files.publicUrl(fileId), fileName, type.contentType(),
                     fileId);
+        } catch (RuntimeException notSent) {
+            deleteUnsent(organizationId, fileId, notSent);
+            throw notSent;
+        }
+        String externalId;
+        try {
             externalId = channel.sendAttachment(conversation, type.kind(), attachment.url(), allowed);
         } catch (ChannelDeliveryUnknownException unknown) {
+            OutgoingMessageRecorder.recordQuietly(() -> recorder.recordPending(subject, organizationId,
+                    conversationId, type.kind().label(), List.of(attachment)), unknown);
             throw unknown;
         } catch (RuntimeException notSent) {
             deleteUnsent(organizationId, fileId, notSent);
+            OutgoingMessageRecorder.recordQuietly(() -> recorder.recordRefused(subject, organizationId,
+                    conversationId, type.kind().label(), notSent), notSent);
             throw notSent;
         }
         return record(subject, organizationId, conversationId, externalId, attachment);

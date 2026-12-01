@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
 import com.connecta.backend.inbox.service.MessageLookupService;
@@ -125,7 +126,8 @@ class InboxWebSocketIntegrationTests {
         WebSocketSession sessionB = connect(ticketFor(orgB), ORIGIN, b);
         UUID messageId = UUID.randomUUID();
         when(messages.find(orgA, messageId)).thenReturn(Optional.of(new MessageResponse(messageId,
-                MessageDirection.INBOUND, "hi", Instant.parse("2026-11-24T10:00:00Z"), null, null, List.of())));
+                MessageDirection.INBOUND,
+                        MessageStatus.SENT, null, "hi", Instant.parse("2026-11-24T10:00:00Z"), null, null, List.of())));
 
         events.publishEvent(new MessageReceivedEvent(orgA, UUID.randomUUID(), messageId, Channel.INSTAGRAM,
                 MessageDirection.INBOUND, false));

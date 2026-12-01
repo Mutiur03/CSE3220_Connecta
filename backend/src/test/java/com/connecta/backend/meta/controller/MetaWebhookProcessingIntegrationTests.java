@@ -17,6 +17,7 @@ import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
 import com.connecta.backend.meta.repository.MetaProcessedMessageRepository;
 import com.connecta.backend.meta.repository.MetaWebhookEventRepository;
 import com.connecta.backend.inbox.service.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.MessageStatusChangedEvent;
 import com.connecta.backend.meta.service.TokenCipher;
 import com.connecta.backend.meta.service.WebhookEventProcessor;
 import com.connecta.backend.meta.service.WebhookEventQueue;
@@ -507,6 +508,63 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
 
             assertEquals("Changed", body(acme.getId(), mid));
             assertEquals("Hello", body(other.getId(), mid));
+        }
+    }
+
+    @Nested
+    class StatusReceipts {
+
+        private static final long SENT_FIRST = 1_700_000_000_000L;
+        private static final long SENT_LATER = SENT_FIRST + 3_600_000L;
+
+        private String echoPayload(String pageId, String mid, long timestamp) {
+            return "{\"object\":\"page\",\"entry\":[{\"id\":\"" + pageId + "\",\"messaging\":[{\"sender\":"
+                    + "{\"id\":\"" + pageId + "\"},\"recipient\":{\"id\":\"customer\"},\"timestamp\":" + timestamp
+                    + ",\"message\":{\"mid\":\"" + mid + "\",\"text\":\"Reply\",\"is_echo\":true}}]}]}";
+        }
+
+        private String receiptPayload(String pageId, String kind, long watermark) {
+            return "{\"object\":\"page\",\"entry\":[{\"id\":\"" + pageId + "\",\"messaging\":[{\"sender\":"
+                    + "{\"id\":\"customer\"},\"recipient\":{\"id\":\"" + pageId + "\"},\"" + kind
+                    + "\":{\"watermark\":" + watermark + "}}]}]}";
+        }
+
+        private String status(UUID organizationId, String mid) {
+            return jdbc.queryForObject("select status from messages where organization_id = ?"
+                    + " and external_message_id = ?", String.class, organizationId, mid);
+        }
+
+        @Test
+        void watermarksMoveRepliesForwardOnlyWhateverOrderTheyArriveInAndOnlyForTheOwningOrganization()
+                throws Exception {
+            Organization acme = organization();
+            Organization other = organization();
+            String acmePage = "p" + UUID.randomUUID();
+            String otherPage = "p" + UUID.randomUUID();
+            connectPage(acme, acmePage);
+            connectPage(other, otherPage);
+            String first = "mid-" + UUID.randomUUID();
+            String later = "mid-" + UUID.randomUUID();
+            String othersReply = "mid-" + UUID.randomUUID();
+            deliver(echoPayload(acmePage, first, SENT_FIRST));
+            deliver(echoPayload(acmePage, later, SENT_LATER));
+            deliver(echoPayload(otherPage, othersReply, SENT_FIRST));
+            drain();
+            assertEquals("SENT", status(acme.getId(), first));
+
+            // The read of the first reply arrives before the delivery that covers both.
+            deliver(receiptPayload(acmePage, "read", SENT_FIRST));
+            drain();
+            String lateDelivery = receiptPayload(acmePage, "delivery", SENT_LATER);
+            deliver(lateDelivery);
+            drain();
+
+            assertEquals("READ", status(acme.getId(), first));
+            assertEquals("DELIVERED", status(acme.getId(), later));
+            assertEquals("SENT", status(other.getId(), othersReply));
+            assertNotNull(storedEvent(lateDelivery).getProcessedAt());
+            assertTrue(published.stream(MessageStatusChangedEvent.class)
+                    .noneMatch(e -> e.organizationId().equals(other.getId())));
         }
     }
 }

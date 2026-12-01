@@ -16,6 +16,7 @@ import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.file.service.PublicBaseUrlMissingException;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.AttachmentResponse;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.AttachmentTooLargeException;
@@ -87,7 +88,7 @@ class OutgoingAttachmentControllerIntegrationTests {
     private MessageResponse sent(User by) {
         AttachmentResponse file = new AttachmentResponse(UUID.randomUUID(), AttachmentKind.IMAGE, null, fileId,
                 "cat.png", "image/png");
-        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, "[Photo]",
+        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, MessageStatus.SENT, null, "[Photo]",
                 Instant.parse("2026-11-24T10:00:00Z"), by.getId(), by.getFullName(), List.of(file));
     }
 

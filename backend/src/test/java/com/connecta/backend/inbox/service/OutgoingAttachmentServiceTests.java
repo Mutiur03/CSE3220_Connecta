@@ -18,6 +18,7 @@ import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.AttachmentChannelClient;
@@ -79,6 +80,7 @@ class OutgoingAttachmentServiceTests {
     private final OutgoingAttachment photo = new OutgoingAttachment(AttachmentKind.IMAGE, URL + fileId, "cat.png",
             "image/png", fileId);
     private final MessageResponse stored = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
+            MessageStatus.SENT, null,
             "[Photo]", null, UUID.randomUUID(), "Agent", List.of());
 
     @BeforeEach
@@ -233,16 +235,18 @@ class OutgoingAttachmentServiceTests {
     class Cleanup {
 
         @Test
-        void aMetaFailureDeletesTheStoredFileAndRecordsNothing() {
+        void aMetaFailureDeletesTheStoredFileAndRecordsAFailedLabelWithoutTheFile() {
             conversationFound();
             channelSupports(AttachmentKind.IMAGE);
             fileStored();
-            when(client.sendAttachment(any(), any(), any(), any())).thenThrow(new ChannelSendFailedException("boom"));
+            ChannelSendFailedException failure = new ChannelSendFailedException("boom");
+            when(client.sendAttachment(any(), any(), any(), any())).thenThrow(failure);
 
             assertThrows(ChannelSendFailedException.class, () -> send(PNG, "image/png", "cat.png"));
 
             verify(files).delete(organizationId, fileId);
-            verifyNoInteractions(recorder);
+            verify(recorder).recordRefused(subject, organizationId, conversationId, "[Photo]", failure);
+            verify(recorder, never()).recordAttachment(any(), any(), any(), any(), any());
         }
 
         @Test
@@ -256,7 +260,10 @@ class OutgoingAttachmentServiceTests {
             assertThrows(ChannelDeliveryUnknownException.class, () -> send(PNG, "image/png", "cat.png"));
 
             verify(files, never()).delete(any(), any());
-            verifyNoInteractions(recorder);
+            verify(recorder).recordPending(subject, organizationId, conversationId, "[Photo]",
+                    List.of(new OutgoingAttachment(AttachmentKind.IMAGE, URL + fileId, "cat.png", "image/png",
+                            fileId)));
+            verify(recorder, never()).recordRefused(any(), any(), any(), any(), any());
         }
 
         @Test

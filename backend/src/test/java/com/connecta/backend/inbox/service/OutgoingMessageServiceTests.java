@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,10 +15,12 @@ import static org.mockito.Mockito.when;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.ChannelClient;
 import com.connecta.backend.meta.service.ChannelClientFactory;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
@@ -62,7 +65,7 @@ class OutgoingMessageServiceTests {
     private final String subject = UUID.randomUUID().toString();
     private final Conversation thread = new Conversation(organization, Channel.MESSENGER, "psid-1");
     private final MessageResponse stored = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
-            "hello", null, UUID.randomUUID(), "Agent", List.of());
+            MessageStatus.SENT, null, "hello", null, UUID.randomUUID(), "Agent", List.of());
 
     @BeforeEach
     void setUp() {
@@ -172,26 +175,58 @@ class OutgoingMessageServiceTests {
         }
 
         @Test
-        void aMetaFailureStoresNothing() {
+        void aMetaFailureIsRecordedAsRefusedAndTheSameExceptionIsThrown() {
             conversationFound();
-            when(client.send(any(), any(), any())).thenThrow(new ChannelSendFailedException("boom"));
+            ChannelSendFailedException failure = new ChannelSendFailedException("boom");
+            when(client.send(any(), any(), any())).thenThrow(failure);
 
-            assertThrows(ChannelSendFailedException.class,
-                    () -> service.send(subject, organizationId, conversationId, "hi"));
+            assertSame(failure, assertThrows(ChannelSendFailedException.class,
+                    () -> service.send(subject, organizationId, conversationId, "hi")));
 
+            verify(recorder).recordRefused(subject, organizationId, conversationId, "hi", failure);
             verify(recorder, never()).record(any(), any(), any(), any(), any());
             verify(recorder, never()).attributeStored(any(), any(), any());
         }
 
         @Test
-        void aClosedReplyWindowStoresNothing() {
+        void aClosedReplyWindowFromMetaIsRecordedAsRefused() {
             conversationFound();
-            when(client.send(any(), any(), any())).thenThrow(new MessagingWindowClosedException());
+            MessagingWindowClosedException refused = new MessagingWindowClosedException();
+            when(client.send(any(), any(), any())).thenThrow(refused);
 
             assertThrows(MessagingWindowClosedException.class,
                     () -> service.send(subject, organizationId, conversationId, "hi"));
 
+            verify(recorder).recordRefused(subject, organizationId, conversationId, "hi", refused);
             verify(recorder, never()).record(any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void anUnknownOutcomeIsRecordedAsPendingAndTheSameExceptionIsThrown() {
+            conversationFound();
+            ChannelDeliveryUnknownException unknown = new ChannelDeliveryUnknownException(new RuntimeException());
+            when(client.send(any(), any(), any())).thenThrow(unknown);
+
+            assertSame(unknown, assertThrows(ChannelDeliveryUnknownException.class,
+                    () -> service.send(subject, organizationId, conversationId, "hi")));
+
+            verify(recorder).recordPending(subject, organizationId, conversationId, "hi", List.of());
+            verify(recorder, never()).recordRefused(any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void aFailedRecordNeverReplacesTheSendFailure() {
+            conversationFound();
+            ChannelSendFailedException failure = new ChannelSendFailedException("boom");
+            when(client.send(any(), any(), any())).thenThrow(failure);
+            IllegalStateException databaseDown = new IllegalStateException("db");
+            doThrow(databaseDown).when(recorder).recordRefused(any(), any(), any(), any(), any());
+
+            ChannelSendFailedException thrown = assertThrows(ChannelSendFailedException.class,
+                    () -> service.send(subject, organizationId, conversationId, "hi"));
+
+            assertSame(failure, thrown);
+            assertSame(databaseDown, thrown.getSuppressed()[0]);
         }
     }
 

@@ -5,6 +5,7 @@ import com.connecta.backend.inbox.service.AttachmentMirroredEvent;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
 import com.connecta.backend.inbox.service.MessageLookupService;
 import com.connecta.backend.inbox.service.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.MessageStatusChangedEvent;
 import com.connecta.backend.realtime.dto.RealtimeEnvelope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +50,17 @@ public class InboxRealtimeListener {
     /** Our copy of an attachment is stored: open threads of that conversation reload and show the copy. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAttachmentMirrored(AttachmentMirroredEvent event) {
+        try {
+            registry.broadcast(event.organizationId(),
+                    json.writeValueAsString(RealtimeEnvelope.conversationChanged(event.conversationId())));
+        } catch (RuntimeException e) {
+            log.warn("Realtime push failed for conversation {}", event.conversationId(), e);
+        }
+    }
+
+    /** A receipt moved message statuses: open threads of that conversation reload and show them. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onMessageStatusChanged(MessageStatusChangedEvent event) {
         try {
             registry.broadcast(event.organizationId(),
                     json.writeValueAsString(RealtimeEnvelope.conversationChanged(event.conversationId())));

@@ -125,7 +125,8 @@ class GraphMetaOAuthClientTests {
         void subscribePageAsksForMessagesAndEchoesWithThePageToken() {
             graph.expect(requestTo(startsWith("https://graph.facebook.com/v27.0/p1/subscribed_apps")))
                     .andExpect(method(HttpMethod.POST))
-                    .andExpect(queryParam("subscribed_fields", "messages,message_echoes,message_reactions,message_edits"))
+                    .andExpect(queryParam("subscribed_fields",
+                            "messages,message_echoes,message_reactions,message_edits,message_deliveries,message_reads"))
                     .andExpect(queryParam("access_token", "t1"))
                     .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
 

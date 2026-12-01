@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.dto.SendMessageRequest;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
@@ -73,7 +74,8 @@ class ProductShareControllerIntegrationTests {
 
     private ProductShareResponse sent(String... texts) {
         return new ProductShareResponse(java.util.Arrays.stream(texts).map(text -> new MessageResponse(
-                UUID.randomUUID(), MessageDirection.OUTBOUND, text, Instant.now(), null, null, List.of())).toList());
+                UUID.randomUUID(), MessageDirection.OUTBOUND,
+                        MessageStatus.SENT, null, text, Instant.now(), null, null, List.of())).toList());
     }
 
     @Test

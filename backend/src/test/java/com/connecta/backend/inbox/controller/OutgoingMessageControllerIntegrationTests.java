@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.OutgoingMessageService;
@@ -71,7 +72,7 @@ class OutgoingMessageControllerIntegrationTests {
     }
 
     private MessageResponse sent(User by) {
-        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, "hello",
+        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, MessageStatus.SENT, null, "hello",
                 Instant.parse("2026-11-24T10:00:00Z"), by.getId(), by.getFullName(), List.of());
     }
 

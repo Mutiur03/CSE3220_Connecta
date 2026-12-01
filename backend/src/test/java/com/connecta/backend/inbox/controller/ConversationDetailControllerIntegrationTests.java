@@ -19,6 +19,8 @@ import com.connecta.backend.inbox.domain.ConversationStatus;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageFailureReason;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.ConversationAssignmentResponse;
 import com.connecta.backend.inbox.dto.ConversationDetailResponse;
 import com.connecta.backend.inbox.dto.AttachmentResponse;
@@ -148,7 +150,8 @@ class ConversationDetailControllerIntegrationTests {
 
         @Test
         void returnsOnePageWithTheDefaultPaging() throws Exception {
-            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND, "hello",
+            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
+                    MessageStatus.SENT, null, "hello",
                     now, UUID.randomUUID(), "Rina", List.of());
             when(history.list(agent.getId().toString(), orgId, conversationId, 0, 20))
                     .thenReturn(new PageResponse<>(List.of(message), 0, 20, 1));
@@ -166,9 +169,28 @@ class ConversationDetailControllerIntegrationTests {
         }
 
         @Test
+        void returnsTheDeliveryStatusAndTheFailureReason() throws Exception {
+            MessageResponse failed = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
+                    MessageStatus.FAILED, MessageFailureReason.WINDOW_CLOSED, "late reply", now, null, null,
+                    List.of());
+            MessageResponse read = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
+                    MessageStatus.READ, null, "seen", now, null, null, List.of());
+            when(history.list(any(), any(), any(), eq(0), eq(20)))
+                    .thenReturn(new PageResponse<>(List.of(failed, read), 0, 20, 2));
+
+            mvc.perform(get(base + "/messages").header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].status").value("FAILED"))
+                    .andExpect(jsonPath("$.content[0].failureReason").value("WINDOW_CLOSED"))
+                    .andExpect(jsonPath("$.content[1].status").value("READ"))
+                    .andExpect(jsonPath("$.content[1].failureReason").doesNotExist());
+        }
+
+        @Test
         void returnsEachAttachmentWithItsKindUrlNameAndType() throws Exception {
             UUID attachmentId = UUID.randomUUID();
-            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND, "[Attachment]",
+            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
+                    MessageStatus.SENT, null, "[Attachment]",
                     now, null, null, List.of(new AttachmentResponse(attachmentId, AttachmentKind.FILE,
                             "https://cdn.example/i.pdf", null, "invoice.pdf", "application/pdf")));
             when(history.list(any(), any(), any(), eq(0), eq(20))).thenReturn(new PageResponse<>(List.of(message), 0,
@@ -187,6 +209,7 @@ class ConversationDetailControllerIntegrationTests {
         @Test
         void returnsASharedPostAsALinkWithItsTitleAndNoContentType() throws Exception {
             MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
+                    MessageStatus.SENT, null,
                     "[Shared post]", now, null, null, List.of(new AttachmentResponse(UUID.randomUUID(),
                             AttachmentKind.LINK, "https://www.instagram.com/p/abc/", null, "Shared post", null)));
             when(history.list(any(), any(), any(), eq(0), eq(20))).thenReturn(new PageResponse<>(List.of(message), 0,

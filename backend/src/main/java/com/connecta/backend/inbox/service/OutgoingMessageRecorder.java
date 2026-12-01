@@ -4,13 +4,18 @@ import com.connecta.backend.config.AttachmentMirrorProperties;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
+import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageFailureReason;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
+import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.org.service.ActiveCaller;
 import com.connecta.backend.user.domain.User;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code @Transactional} proxy applies when {@link OutgoingMessageService} or {@link OutgoingAttachmentService}
  * calls it, and each call is one short transaction. Entities are loaded here, never passed in, so nothing is used
  * lazily outside a transaction.
+ *
+ * <p>A send that did not end with Meta's message id is recorded too: a refusal from Meta as FAILED with its reason
+ * ({@link #recordRefused}), an unknown outcome as PENDING ({@link #recordPending}). A refusal before Meta was asked
+ * (reply window checked by {@link MessagingEligibilityService}, no connected account) records nothing.
  */
 @Slf4j
 @Service
@@ -39,6 +48,12 @@ public class OutgoingMessageRecorder {
     private final ApplicationEventPublisher publisher;
     private final Clock clock;
     private final AttachmentMirrorProperties settings;
+
+    /**
+     * How far apart in time an unconfirmed send and Meta's copy of it (echo or sync) may be to count as the same
+     * message. Covers the Meta read timeout (20s by default) with room for clock skew.
+     */
+    static final Duration ECHO_MATCH_WINDOW = Duration.ofMinutes(5);
 
     /**
      * Stores the sent text message. When the webhook echo stored it first, that row is attributed to the agent
@@ -76,6 +91,65 @@ public class OutgoingMessageRecorder {
     public Optional<MessageResponse> attributeStored(String subject, UUID organizationId, String externalId,
             OutgoingAttachment attachment) {
         return attributeExisting(subject, organizationId, externalId, List.of(attachment));
+    }
+
+    /**
+     * Stores a send Meta refused as FAILED, with the reason: the reply window or policy
+     * ({@link MessagingWindowClosedException}) or any other rejection ({@link ChannelSendFailedException}). Any
+     * other failure means Meta was never asked, so nothing is stored. The row has no Meta id and no attachment
+     * (the file of a refused attachment is deleted).
+     */
+    @Transactional
+    public void recordRefused(String subject, UUID organizationId, UUID conversationId, String body,
+            RuntimeException failure) {
+        MessageFailureReason reason;
+        if (failure instanceof MessagingWindowClosedException) {
+            reason = MessageFailureReason.WINDOW_CLOSED;
+        } else if (failure instanceof ChannelSendFailedException) {
+            reason = MessageFailureReason.SEND_FAILED;
+        } else {
+            return;
+        }
+        User agent = activeCaller.load(subject);
+        Conversation conversation = conversations.findByIdAndOrganizationId(conversationId, organizationId)
+                .orElseThrow(ConversationNotFoundException::new);
+        publish(messages.save(Message.failedOutbound(conversation, agent, body, clock.instant(), reason)));
+    }
+
+    /**
+     * Stores a send whose outcome is unknown as PENDING, so the agent sees it was attempted. When Meta's echo of
+     * the same text already arrived (an agent-less outbound row in this conversation within
+     * {@link #ECHO_MATCH_WINDOW}), that row is attributed to the agent instead, so no duplicate shows. Otherwise
+     * {@link IncomingMessageService} confirms this row when the echo or the sync arrives later.
+     */
+    @Transactional
+    public void recordPending(String subject, UUID organizationId, UUID conversationId, String body,
+            List<OutgoingAttachment> sent) {
+        User agent = activeCaller.load(subject);
+        Conversation conversation = conversations.findByIdAndOrganizationId(conversationId, organizationId)
+                .orElseThrow(ConversationNotFoundException::new);
+        Instant now = clock.instant();
+        Optional<Message> echoed = messages
+                .findFirstByOrganizationIdAndConversationIdAndDirectionAndSentByUserIsNullAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                        organizationId, conversationId, MessageDirection.OUTBOUND, body,
+                        now.minus(ECHO_MATCH_WINDOW), now.plus(ECHO_MATCH_WINDOW));
+        if (echoed.isPresent()) {
+            attribute(echoed.get(), agent, sent);
+            return;
+        }
+        Message saved = messages.save(Message.pendingOutbound(conversation, agent, body, now));
+        saveAttachments(saved, sent);
+        publish(saved);
+    }
+
+    /** A failed record never replaces the send failure: it is logged and attached to it. */
+    static void recordQuietly(Runnable record, RuntimeException sendFailure) {
+        try {
+            record.run();
+        } catch (RuntimeException e) {
+            log.warn("Could not record the unsent message: {}", e.getClass().getSimpleName());
+            sendFailure.addSuppressed(e);
+        }
     }
 
     private MessageResponse store(String subject, UUID organizationId, UUID conversationId, String externalId,

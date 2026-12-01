@@ -28,6 +28,7 @@ public class StubChannelClients {
     private final List<Boolean> transactionActive = new ArrayList<>();
     private final List<String> attachmentUrls = new ArrayList<>();
     private final AtomicInteger counter = new AtomicInteger();
+    private RuntimeException nextFailure;
     private final List<RecordingClient> clients = List.of(new RecordingClient(Channel.INSTAGRAM),
             new RecordingClient(Channel.MESSENGER));
 
@@ -47,6 +48,12 @@ public class StubChannelClients {
         sentOn.clear();
         transactionActive.clear();
         attachmentUrls.clear();
+        nextFailure = null;
+    }
+
+    /** The next send throws this instead of answering, as Meta's refusal or a lost answer would. */
+    public synchronized void failNextWith(RuntimeException failure) {
+        nextFailure = failure;
     }
 
     public synchronized int sends() {
@@ -99,6 +106,11 @@ public class StubChannelClients {
             synchronized (StubChannelClients.this) {
                 sentOn.add(channel);
                 transactionActive.add(TransactionSynchronizationManager.isActualTransactionActive());
+                if (nextFailure != null) {
+                    RuntimeException failure = nextFailure;
+                    nextFailure = null;
+                    throw failure;
+                }
             }
             return "mid.stub." + counter.incrementAndGet();
         }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,6 +18,11 @@ import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageFailureReason;
+import com.connecta.backend.inbox.domain.MessageStatus;
+import com.connecta.backend.meta.service.ChannelNotConnectedException;
+import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
@@ -74,7 +80,7 @@ class OutgoingMessageRecorderTests {
         TestUsers.set(thread, "id", conversationId);
         recorder = new OutgoingMessageRecorder(conversations, messages, attachments, activeCaller, publisher,
                 TestClock.FIXED, new AttachmentMirrorProperties(null, null, null, null, null, null, null, null));
-        when(activeCaller.load(subject)).thenReturn(agent);
+        lenient().when(activeCaller.load(subject)).thenReturn(agent);
     }
 
     private Message echoed() {
@@ -280,6 +286,94 @@ class OutgoingMessageRecorderTests {
             assertTrue(sent.isPresent());
             assertEquals(List.of(fileId), sent.get().attachments().stream().map(file -> file.fileId()).toList());
             assertEquals(agent.getId(), sent.get().senderId());
+        }
+    }
+
+    @Nested
+    class RecordRefused {
+
+        private Message savedFailure(RuntimeException failure) {
+            when(conversations.findByIdAndOrganizationId(conversationId, organizationId))
+                    .thenReturn(Optional.of(thread));
+            when(messages.save(any(Message.class))).thenAnswer(call -> call.getArgument(0));
+
+            recorder.recordRefused(subject, organizationId, conversationId, "hello", failure);
+
+            ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
+            verify(messages).save(saved.capture());
+            return saved.getValue();
+        }
+
+        @Test
+        void aClosedWindowFromMetaIsStoredAsFailedForTheAgentWithoutAMetaId() {
+            Message failed = savedFailure(new MessagingWindowClosedException());
+
+            assertEquals(MessageStatus.FAILED, failed.getStatus());
+            assertEquals(MessageFailureReason.WINDOW_CLOSED, failed.getFailureReason());
+            assertEquals(agent, failed.getSentByUser());
+            assertEquals("hello", failed.getBody());
+            assertNull(failed.getExternalMessageId());
+            verify(publisher).publishEvent(any(MessageReceivedEvent.class));
+        }
+
+        @Test
+        void anyOtherMetaRejectionIsASendFailure() {
+            Message failed = savedFailure(new ChannelSendFailedException("boom"));
+
+            assertEquals(MessageFailureReason.SEND_FAILED, failed.getFailureReason());
+        }
+
+        @Test
+        void aFailureBeforeMetaWasAskedStoresNothing() {
+            recorder.recordRefused(subject, organizationId, conversationId, "hello",
+                    new ChannelNotConnectedException());
+
+            verify(messages, never()).save(any());
+            verify(publisher, never()).publishEvent(any());
+        }
+    }
+
+    @Nested
+    class RecordPending {
+
+        private void noEcho() {
+            when(messages.findFirstByOrganizationIdAndConversationIdAndDirectionAndSentByUserIsNullAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                    organizationId, conversationId, MessageDirection.OUTBOUND, "hello",
+                    TestClock.NOW.minus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW),
+                    TestClock.NOW.plus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW))).thenReturn(Optional.empty());
+        }
+
+        @Test
+        void anUnknownOutcomeIsStoredAsPendingForTheAgent() {
+            when(conversations.findByIdAndOrganizationId(conversationId, organizationId))
+                    .thenReturn(Optional.of(thread));
+            noEcho();
+            when(messages.save(any(Message.class))).thenAnswer(call -> call.getArgument(0));
+
+            recorder.recordPending(subject, organizationId, conversationId, "hello", List.of());
+
+            ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
+            verify(messages).save(saved.capture());
+            assertEquals(MessageStatus.PENDING, saved.getValue().getStatus());
+            assertEquals(agent, saved.getValue().getSentByUser());
+            assertNull(saved.getValue().getExternalMessageId());
+            assertNull(saved.getValue().getFailureReason());
+        }
+
+        @Test
+        void anEchoThatAlreadyArrivedIsAttributedInsteadOfAddingAPendingRow() {
+            when(conversations.findByIdAndOrganizationId(conversationId, organizationId))
+                    .thenReturn(Optional.of(thread));
+            Message echo = echoed();
+            when(messages.findFirstByOrganizationIdAndConversationIdAndDirectionAndSentByUserIsNullAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                    any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(echo));
+            when(attachments.findByMessage(any(), any())).thenReturn(Map.of());
+
+            recorder.recordPending(subject, organizationId, conversationId, "hello", List.of());
+
+            verify(messages, never()).save(any());
+            assertEquals(agent, echo.getSentByUser());
+            assertEquals(MessageStatus.SENT, echo.getStatus());
         }
     }
 }

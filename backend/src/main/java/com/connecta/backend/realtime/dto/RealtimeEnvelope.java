@@ -28,7 +28,7 @@ public record RealtimeEnvelope(
     }
 
     /**
-     * Something shown in the conversation changed (an attachment copy is ready). Sent as {@code participant.updated},
+     * Something shown in the conversation changed (an attachment copy is ready, a message status moved). Sent as {@code participant.updated},
      * which clients already treat as "reload this conversation", so no client change is needed.
      */
     public static RealtimeEnvelope conversationChanged(UUID conversationId) {
