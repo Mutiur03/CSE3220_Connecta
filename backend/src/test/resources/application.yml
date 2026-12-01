@@ -56,3 +56,6 @@ app:
       app-secret: test-instagram-app-secret
     webhook:
       verify-token: test-webhook-verify-token
+      # Tests run the webhook worker by hand (WebhookEventWorker.processPending); the schedule waits an hour.
+      worker:
+        delay: 1h

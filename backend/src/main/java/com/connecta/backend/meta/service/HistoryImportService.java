@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -157,12 +158,26 @@ public class HistoryImportService {
                 tally.stop();
                 return;
             }
-            tally.count(inbox.importHistorical(source.account(), message));
+            tally.count(storeMessage(source, message));
         }
         names.nameIfAbsent(source.organizationId(), source.channel(), conversation.peerId(), conversation.peerName());
         if (conversation.moreMessages()) {
             // Only this chat has more history than the per-conversation cap; the other chats are still imported.
             tally.truncated = true;
+        }
+    }
+
+    /**
+     * Stores one message in its own transaction. A unique-key violation means the webhook stored the same message
+     * (or its customer or conversation) at the same moment; PostgreSQL raises it only after that write committed,
+     * so one more run in a fresh transaction finds the rows and reconciles instead of failing the import.
+     */
+    private HistoryMessageOutcome storeMessage(HistorySource source, NormalizedMessage message) {
+        try {
+            return inbox.importHistorical(source.account(), message);
+        } catch (DataIntegrityViolationException e) {
+            log.debug("History import raced the webhook on one message; storing it again");
+            return inbox.importHistorical(source.account(), message);
         }
     }
 

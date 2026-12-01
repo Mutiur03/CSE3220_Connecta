@@ -4,7 +4,6 @@ import com.connecta.backend.support.SharedPostgres;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
-import com.connecta.backend.meta.domain.MetaWebhookEvent;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.repository.MetaConnectedAccountRepository;
 import com.connecta.backend.org.domain.Organization;
@@ -19,6 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * View-once photos end to end on real PostgreSQL with the switch on (Flyway creates meta_view_once_marks): the echo
@@ -36,6 +37,9 @@ class ViewOnceIntegrationTests extends SharedPostgres {
 
     @Autowired
     WebhookEventProcessor processor;
+
+    @Autowired
+    ObjectMapper json;
 
     @Autowired
     OrganizationRepository organizations;
@@ -62,7 +66,9 @@ class ViewOnceIntegrationTests extends SharedPostgres {
     private void deliver(String accountId, String messaging) {
         String payload = "{\"object\":\"instagram\",\"entry\":[{\"id\":\"" + accountId + "\",\"messaging\":["
                 + messaging + "]}]}";
-        processor.process(new MetaWebhookEvent(WebhookObject.INSTAGRAM, payload, TestClock.NOW));
+        for (JsonNode entry : json.readTree(payload).path("entry")) {
+            processor.processEntry(WebhookObject.INSTAGRAM, entry);
+        }
     }
 
     private static String echo(long ts, String mid) {

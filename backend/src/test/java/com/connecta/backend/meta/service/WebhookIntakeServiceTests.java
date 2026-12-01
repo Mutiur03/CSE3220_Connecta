@@ -35,19 +35,17 @@ class WebhookIntakeServiceTests {
     private static final String INSTAGRAM_BODY = "{\"object\":\"instagram\",\"entry\":[{\"id\":\"2\"}]}";
 
     private MetaWebhookEventRepository events;
-    private WebhookEventProcessor processor;
     private WebhookIntakeService service;
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
         events = mock(MetaWebhookEventRepository.class);
-        processor = mock(WebhookEventProcessor.class);
         when(events.save(any(MetaWebhookEvent.class))).thenAnswer(call -> call.getArgument(0));
         WebhookSignatureVerifier verifier = new WebhookSignatureVerifier(
                 new MetaProperties("app", PAGE_SECRET, null, "config", "https://api.example.com", "unused"),
                 new InstagramProperties("ig-app", INSTAGRAM_SECRET));
-        service = new WebhookIntakeService(verifier, new MetaWebhookProperties(VERIFY_TOKEN), events, processor,
+        service = new WebhookIntakeService(verifier, new MetaWebhookProperties(VERIFY_TOKEN), events,
                 new ObjectMapper(), TestClock.FIXED, meters);
     }
 
@@ -77,7 +75,6 @@ class WebhookIntakeServiceTests {
             assertEquals(WebhookObject.PAGE, captor.getValue().getObject());
             assertEquals(PAGE_BODY, captor.getValue().getPayload());
             assertEquals(TestClock.NOW, captor.getValue().getReceivedAt());
-            verify(processor).process(captor.getValue());
         }
 
         @Test
@@ -95,7 +92,6 @@ class WebhookIntakeServiceTests {
                     () -> service.receive(PAGE_BODY, sign(INSTAGRAM_SECRET, PAGE_BODY)));
 
             verify(events, never()).save(any());
-            verify(processor, never()).process(any());
         }
 
         @Test
@@ -146,7 +142,6 @@ class WebhookIntakeServiceTests {
             service.receive("{\"object\":\"whatsapp_business_account\"}", null);
 
             verify(events, never()).save(any());
-            verify(processor, never()).process(any());
         }
     }
 
@@ -175,7 +170,7 @@ class WebhookIntakeServiceTests {
             WebhookIntakeService unconfigured = new WebhookIntakeService(
                     new WebhookSignatureVerifier(
                             new MetaProperties("", "", null, "", "", "unused"), new InstagramProperties("", "")),
-                    new MetaWebhookProperties(""), events, processor, new ObjectMapper(), TestClock.FIXED,
+                    new MetaWebhookProperties(""), events, new ObjectMapper(), TestClock.FIXED,
                     meters);
 
             assertThrows(WebhookVerificationFailedException.class,

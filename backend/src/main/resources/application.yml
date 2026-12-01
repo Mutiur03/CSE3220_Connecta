@@ -186,6 +186,15 @@ app:
     webhook:
       # Verify token Meta sends back when it subscribes the webhook. Blank refuses every subscription.
       verify-token: "${META_WEBHOOK_VERIFY_TOKEN:}"
+      # A delivery is stored and acknowledged at once; this worker processes stored events every delay, batch-size
+      # at a time, each entry in its own transaction. A failing event is retried after retry-backoff and marked
+      # failed after max-attempts, or once it is older than max-age.
+      worker:
+        delay: 2s
+        batch-size: 20
+        max-attempts: 10
+        retry-backoff: 1m
+        max-age: 24h
 
   # This backend's public address, used to build the absolute link of a stored file (/api/files/{id}) that Meta
   # fetches when an agent sends an attachment. Meta cannot reach localhost: use the deployed URL or a tunnel.

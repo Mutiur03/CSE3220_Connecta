@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 
 class HistoryImportServiceTests {
 
@@ -115,6 +116,35 @@ class HistoryImportServiceTests {
             order.verify(inbox).importHistorical(eq(page), eq(message("m1", "c1")));
             order.verify(inbox).importHistorical(eq(page), eq(message("m2", "c1")));
             order.verify(inbox).importHistorical(eq(page), eq(message("m3", "c2")));
+        }
+
+        @Test
+        void aMessageTheWebhookStoredAtTheSameMomentIsStoredAgainAndTheImportCompletes() {
+            history(conversation("c1", "Rina", false, "m1", "m2"));
+            when(inbox.importHistorical(any(), eq(message("m1", "c1"))))
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"))
+                    .thenReturn(HistoryMessageOutcome.UNCHANGED);
+            when(inbox.importHistorical(any(), eq(message("m2", "c1")))).thenReturn(HistoryMessageOutcome.INSERTED);
+
+            HistoryImportResult result = service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId)
+                    .orElseThrow();
+
+            assertEquals(new HistoryImportResult(1, 1, 0, 1, false), result);
+            verify(inbox, times(2)).importHistorical(any(), eq(message("m1", "c1")));
+            verify(store).markImported(Channel.MESSENGER, pageRowId, TestClock.NOW);
+        }
+
+        @Test
+        void aSecondViolationOnTheSameMessageStopsTheImport() {
+            history(conversation("c1", "Rina", false, "m1"));
+            when(inbox.importHistorical(any(), any()))
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+            HistoryImportService service = service(limits(50, 1000));
+
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> service.importHistory(Channel.MESSENGER, pageRowId));
+            verify(store, never()).markImported(any(), any(), any());
         }
 
         @Test
