@@ -186,6 +186,16 @@ app:
       messages-per-conversation: 200
       overlap: 15m
       first-window: 1d
+      # Accounts synced at once (round-robin across organizations), and most time one account's read may take.
+      parallelism: 4
+      account-budget: 2m
+    # Graph rate limits (docs/meta-webhooks.md): reads stop when any X-App-Usage or X-Business-Use-Case-Usage
+    # figure reaches the threshold or Meta answers a throttle code; the account or the whole app then waits for
+    # Meta's regain time, else base-backoff doubling up to max-backoff, with full jitter. Sends are never retried.
+    rate-limit:
+      app-usage-threshold: 90
+      base-backoff: 5m
+      max-backoff: 1h
     # Instagram long-lived tokens last 60 days. Every interval, each valid token that expires within refresh-before
     # (and is at least 24h old, as Meta requires) is refreshed for another 60 days. A token Meta rejects marks the
     # connection invalid until it is reconnected.

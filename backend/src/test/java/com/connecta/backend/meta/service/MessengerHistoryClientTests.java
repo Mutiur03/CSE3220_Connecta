@@ -14,16 +14,20 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.connecta.backend.config.HistoryImportProperties;
 import com.connecta.backend.config.MetaProperties;
+import com.connecta.backend.config.MetaRateLimitProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.service.NormalizedMessage.Direction;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,10 +35,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class MessengerHistoryClientTests {
+
+    private static final GraphRateLimiter LIMITER = new GraphRateLimiter(MetaRateLimitProperties.defaults(),
+            Clock.systemUTC());
 
     private static final String BASE = "https://graph.facebook.com/v27.0/page-1/conversations";
     private static final MetaProperties META = new MetaProperties("app", "secret", "v27.0", "config",
@@ -47,7 +55,7 @@ class MessengerHistoryClientTests {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new MessengerHistoryClient(META, HistoryImportProperties.defaults(), builder);
+        client = new MessengerHistoryClient(META, HistoryImportProperties.defaults(), builder, LIMITER);
     }
 
     private static List<HistoryConversation> drain(Iterator<HistoryConversation> it) {
@@ -322,7 +330,7 @@ class MessengerHistoryClientTests {
             server = MockRestServiceServer.bindTo(builder).build();
             client = new MessengerHistoryClient(META,
                     new HistoryImportProperties(true, 50, perConversation, total, 25, null, 1, 1, graphPages),
-                    builder);
+                    builder, LIMITER);
         }
 
         @Test
@@ -526,6 +534,76 @@ class MessengerHistoryClientTests {
         @Test
         void reportsTheMessengerChannel() {
             assertEquals(Channel.MESSENGER, client.channel());
+        }
+    }
+
+    @Nested
+    class Throttling {
+
+        private void refuse(int code, String bucUsage) {
+            var answer = withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                    .body("{\"error\":{\"code\":" + code + ",\"message\":\"x\"}}");
+            if (bucUsage != null) {
+                answer = answer.header("X-Business-Use-Case-Usage", bucUsage);
+            }
+            server.expect(ExpectedCount.once(), requestTo(org.hamcrest.Matchers.startsWith(BASE)))
+                    .andRespond(answer);
+        }
+
+        @Test
+        void codeFourThrottlesTheWholeApp() {
+            refuse(4, null);
+
+            GraphThrottledException e = assertThrows(GraphThrottledException.class,
+                    () -> client.conversations("page-1", "t").hasNext());
+
+            assertEquals(GraphThrottledException.Scope.APP, e.scope());
+            server.verify();
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {17, 32, 613, 80001, 80006})
+        void aUserPageCustomOrBusinessUseCaseCodeThrottlesTheAccount(int code) {
+            refuse(code, null);
+
+            GraphThrottledException e = assertThrows(GraphThrottledException.class,
+                    () -> client.conversations("page-1", "t").hasNext());
+
+            assertEquals(GraphThrottledException.Scope.ACCOUNT, e.scope());
+            assertTrue(e.retryAfter().isEmpty());
+        }
+
+        @Test
+        void theRegainTimeOfTheBusinessUseCaseHeaderIsCarried() {
+            refuse(80006, "{\"page-1\":[{\"type\":\"messenger\",\"call_count\":100,"
+                    + "\"estimated_time_to_regain_access\":12}]}");
+
+            GraphThrottledException e = assertThrows(GraphThrottledException.class,
+                    () -> client.conversations("page-1", "t").hasNext());
+
+            assertEquals(Optional.of(Duration.ofMinutes(12)), e.retryAfter());
+        }
+
+        @Test
+        void aSuccessfulAnswerWithAppUsageAtTheThresholdStopsBeforeTheNextRequest() {
+            server.expect(ExpectedCount.once(), requestTo(org.hamcrest.Matchers.startsWith(BASE)))
+                    .andRespond(withSuccess(ONE_CONVERSATION, MediaType.APPLICATION_JSON)
+                            .header("X-App-Usage", "{\"call_count\":95,\"total_time\":10,\"total_cputime\":5}"));
+
+            GraphThrottledException e = assertThrows(GraphThrottledException.class,
+                    () -> client.conversations("page-1", "t").hasNext());
+
+            assertEquals(GraphThrottledException.Scope.APP, e.scope());
+            server.verify();
+        }
+
+        @Test
+        void usageBelowTheThresholdReadsNormally() {
+            server.expect(requestTo(org.hamcrest.Matchers.startsWith(BASE)))
+                    .andRespond(withSuccess(ONE_CONVERSATION, MediaType.APPLICATION_JSON)
+                            .header("X-App-Usage", "{\"call_count\":40,\"total_time\":10,\"total_cputime\":5}"));
+
+            assertEquals(1, drain(client.conversations("page-1", "t")).size());
         }
     }
 }

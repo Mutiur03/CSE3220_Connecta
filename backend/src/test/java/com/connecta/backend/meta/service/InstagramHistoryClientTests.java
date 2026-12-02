@@ -10,11 +10,13 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.connecta.backend.config.HistoryImportProperties;
 import com.connecta.backend.config.MetaProperties;
+import com.connecta.backend.config.MetaRateLimitProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.service.NormalizedMessage.Direction;
 import java.net.SocketTimeoutException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,9 @@ import org.springframework.web.client.RestClient;
 
 class InstagramHistoryClientTests {
 
+    private static final GraphRateLimiter LIMITER = new GraphRateLimiter(MetaRateLimitProperties.defaults(),
+            Clock.systemUTC());
+
     private static final MetaProperties META = new MetaProperties("app", "secret", "v27.0", "config",
             "https://x", "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=");
 
@@ -37,7 +42,8 @@ class InstagramHistoryClientTests {
     void readsTheInstagramHostWithTheAccountTokenAndUsesTheUsernameAsName() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        InstagramHistoryClient client = new InstagramHistoryClient(META, HistoryImportProperties.defaults(), builder);
+        InstagramHistoryClient client = new InstagramHistoryClient(META, HistoryImportProperties.defaults(), builder,
+                LIMITER);
         server.expect(requestTo(org.hamcrest.Matchers.startsWith("https://graph.instagram.com/v27.0/ig-1/conversations")))
                 .andExpect(request -> org.junit.jupiter.api.Assertions.assertTrue(
                         java.net.URLDecoder.decode(request.getURI().getRawQuery(),
@@ -71,7 +77,7 @@ class InstagramHistoryClientTests {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         InstagramHistoryClient client = new InstagramHistoryClient(META,
-                new HistoryImportProperties(true, 0, 500, 0, 5, null, 1, 1, 1), builder);
+                new HistoryImportProperties(true, 0, 500, 0, 5, null, 1, 1, 1), builder, LIMITER);
         server.expect(requestTo(org.hamcrest.Matchers.startsWith("https://graph.instagram.com/v27.0/ig-1/conversations")))
                 .andExpect(request -> {
                     String query = java.net.URLDecoder.decode(request.getURI().getRawQuery(),
@@ -106,7 +112,7 @@ class InstagramHistoryClientTests {
         private void connect(HistoryImportProperties limits) {
             RestClient.Builder builder = RestClient.builder();
             server = MockRestServiceServer.bindTo(builder).build();
-            client = new InstagramHistoryClient(META, limits, builder);
+            client = new InstagramHistoryClient(META, limits, builder, LIMITER);
         }
 
         private void conversations(String body) {
@@ -250,7 +256,7 @@ class InstagramHistoryClientTests {
         private void connect() {
             RestClient.Builder builder = RestClient.builder();
             server = MockRestServiceServer.bindTo(builder).build();
-            client = new InstagramHistoryClient(META, HistoryImportProperties.defaults(), builder);
+            client = new InstagramHistoryClient(META, HistoryImportProperties.defaults(), builder, LIMITER);
         }
 
         private void page(String body) {
@@ -353,7 +359,7 @@ class InstagramHistoryClientTests {
         private void connect() {
             RestClient.Builder builder = RestClient.builder();
             server = MockRestServiceServer.bindTo(builder).build();
-            client = new InstagramHistoryClient(META, HistoryImportProperties.defaults(), builder);
+            client = new InstagramHistoryClient(META, HistoryImportProperties.defaults(), builder, LIMITER);
         }
 
         private void page(String body) {

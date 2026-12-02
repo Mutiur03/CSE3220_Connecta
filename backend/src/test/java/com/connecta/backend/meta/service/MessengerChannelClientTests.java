@@ -27,6 +27,7 @@ import java.util.Optional;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
 import com.connecta.backend.org.domain.Organization;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -35,10 +36,12 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -121,6 +124,33 @@ class MessengerChannelClientTests {
                 .body("{\"error\":{\"message\":\"x\",\"code\":100}}"));
 
         assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
+    }
+
+    @Test
+    void aRateLimitIsAThrottleCarryingMetasRegainTimeAndIsSentOnce() {
+        server.expect(ExpectedCount.once(), requestTo(URL)).andRespond(withBadRequest()
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("X-Business-Use-Case-Usage",
+                        "{\"page-1\":[{\"type\":\"messenger\",\"call_count\":100,\"estimated_time_to_regain_access\":7}]}")
+                .body("{\"error\":{\"message\":\"x\",\"code\":80006}}"));
+
+        ChannelThrottledException thrown = assertThrows(ChannelThrottledException.class,
+                () -> client.send(thread, "hello", STANDARD));
+
+        assertEquals(Optional.of(Duration.ofMinutes(7)), thrown.retryAfter());
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {4, 17, 32, 613, 80001})
+    void everyThrottleCodeIsAThrottle(int code) {
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"x\",\"code\":" + code + "}}"));
+
+        ChannelThrottledException thrown = assertThrows(ChannelThrottledException.class,
+                () -> client.send(thread, "hello", STANDARD));
+
+        assertEquals(Optional.empty(), thrown.retryAfter());
     }
 
     @Test

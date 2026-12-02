@@ -81,14 +81,16 @@ class HistoryAccountStore {
                 .toList();
     }
 
-    /** Every connected Page and Instagram account whose token still works, for the recent-message sync. */
+    /** Every connected Page and Instagram account whose token still works, with its organization, for the sync. */
     @Transactional(readOnly = true)
     List<PendingHistoryImport> connected() {
         return Stream.concat(
                 pages.findAllByTokenInvalidAtIsNull().stream()
-                        .map(page -> new PendingHistoryImport(Channel.MESSENGER, page.getId())),
+                        .map(page -> new PendingHistoryImport(Channel.MESSENGER, page.getId(),
+                                page.getOrganization().getId())),
                 accounts.findAllByTokenInvalidAtIsNull().stream()
-                        .map(account -> new PendingHistoryImport(Channel.INSTAGRAM, account.getId())))
+                        .map(account -> new PendingHistoryImport(Channel.INSTAGRAM, account.getId(),
+                                account.getOrganization().getId())))
                 .toList();
     }
 

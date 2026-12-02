@@ -20,6 +20,7 @@ import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ConversationNotLinkedException;
 import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.ChannelThrottledException;
 import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.org.service.NotAMemberException;
@@ -29,6 +30,7 @@ import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -185,6 +187,28 @@ class OutgoingMessageControllerIntegrationTests {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.status").value(502))
                 .andExpect(jsonPath("$.detail").value("Meta could not deliver the message. Try again."));
+    }
+
+    @Test
+    void aMetaRateLimitIs503WithRetryAfterAndNoMetaDetail() throws Exception {
+        when(outgoing.send(any(), any(), any(), any()))
+                .thenThrow(new ChannelThrottledException(Duration.ofMinutes(3), new IOException("secret detail")));
+
+        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "180"))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.detail").value(
+                        "Meta is limiting messages right now. The message was not sent; try again later."));
+    }
+
+    @Test
+    void aMetaRateLimitWithoutARegainTimeIs503WithoutRetryAfter() throws Exception {
+        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ChannelThrottledException(null, null));
+
+        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().doesNotExist(HttpHeaders.RETRY_AFTER));
     }
 
     @Test

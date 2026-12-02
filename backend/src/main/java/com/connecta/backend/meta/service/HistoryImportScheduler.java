@@ -1,23 +1,18 @@
 package com.connecta.backend.meta.service;
 
-import com.connecta.backend.config.HistoryImportProperties;
+import com.connecta.backend.config.HistoryImportConfig;
 import com.connecta.backend.inbox.domain.Channel;
-import jakarta.annotation.PreDestroy;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
- * Runs history imports off the request thread on a small bounded pool. A full queue drops the job (the startup
+ * Runs history imports off the request thread on the bounded history import executor, one job per account, so a
+ * large account never holds up the others behind it in one long job. A full queue drops the job (the startup
  * catch-up retries it, since the account stays unmarked); a failed import is logged by type only, never with a
  * token, a Meta error text or customer data. Nothing here ever throws to the caller.
  */
@@ -28,15 +23,8 @@ class HistoryImportScheduler {
     private final HistoryImportService imports;
     private final Executor executor;
 
-    @Autowired
-    HistoryImportScheduler(HistoryImportService imports, HistoryImportProperties limits) {
-        this(imports, new ThreadPoolExecutor(limits.workerThreads(), limits.workerThreads(), 0L,
-                TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(limits.queueCapacity()), daemonThreads(),
-                new ThreadPoolExecutor.AbortPolicy()));
-    }
-
-    /** The executor is a parameter so tests can run jobs inline. */
-    HistoryImportScheduler(HistoryImportService imports, Executor executor) {
+    HistoryImportScheduler(HistoryImportService imports,
+            @Qualifier(HistoryImportConfig.EXECUTOR) Executor executor) {
         this.imports = imports;
         this.executor = executor;
     }
@@ -46,15 +34,18 @@ class HistoryImportScheduler {
         submitAll(List.of(new PendingHistoryImport(channel, accountId)));
     }
 
-    /** Imports the accounts one after another in one background job. */
+    /** Imports the accounts in the background, one job each; those the queue cannot take wait for the next start. */
     void submitAll(List<PendingHistoryImport> pending) {
-        if (pending.isEmpty()) {
-            return;
+        int dropped = 0;
+        for (PendingHistoryImport job : pending) {
+            try {
+                executor.execute(() -> runOne(job));
+            } catch (RejectedExecutionException e) {
+                dropped++;
+            }
         }
-        try {
-            executor.execute(() -> pending.forEach(this::runOne));
-        } catch (RejectedExecutionException e) {
-            log.warn("History import queue is full; {} import(s) wait for the next start", pending.size());
+        if (dropped > 0) {
+            log.warn("History import queue is full; {} import(s) wait for the next start", dropped);
         }
     }
 
@@ -69,20 +60,5 @@ class HistoryImportScheduler {
             log.warn("History import of {} account {} did not finish: {}", job.channel(), job.accountId(),
                     e.getClass().getSimpleName());
         }
-    }
-
-    @PreDestroy
-    void shutdown() {
-        if (executor instanceof ExecutorService service) {
-            service.shutdownNow();
-        }
-    }
-
-    private static ThreadFactory daemonThreads() {
-        return runnable -> {
-            Thread thread = new Thread(runnable, "history-import");
-            thread.setDaemon(true);
-            return thread;
-        };
     }
 }

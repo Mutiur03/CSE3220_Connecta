@@ -23,7 +23,8 @@ import org.springframework.web.client.RestClientResponseException;
  * the provider message id and maps Graph errors to domain exceptions. Subclasses supply the connection, the request
  * (URL and auth) and the attachment kinds their channel delivers. When Meta rejects the token (Graph 190 or a
  * revoked permission) the connection is marked invalid in its own short transaction and
- * {@link ChannelTokenExpiredException} is thrown.
+ * {@link ChannelTokenExpiredException} is thrown. A rate limit (Graph code 4, 17, 32, 613 or a business use case
+ * code) is {@link ChannelThrottledException}. A send is never retried here, whatever the failure.
  */
 @Slf4j
 abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelClient {
@@ -171,6 +172,9 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         }
         if (GraphErrors.tokenRejected(code)) {
             return new ChannelTokenExpiredException();
+        }
+        if (GraphErrors.appThrottled(code) || GraphErrors.accountThrottled(code)) {
+            return new ChannelThrottledException(GraphUsage.regainTime(e.getResponseHeaders()), e);
         }
         return new ChannelSendFailedException("Meta rejected the message", e);
     }
