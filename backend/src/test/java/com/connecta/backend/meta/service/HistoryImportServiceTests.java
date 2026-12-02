@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.InMemoryLocks;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +47,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 class HistoryImportServiceTests {
 
+    private final InMemoryLocks locks = new InMemoryLocks();
+
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final Duration BUDGET = Duration.ofMinutes(2);
 
@@ -84,7 +87,7 @@ class HistoryImportServiceTests {
 
     private HistoryImportService service(HistoryImportProperties limits) {
         return new HistoryImportService(store, tokens, new ConversationHistoryClientFactory(List.of(client)), cipher, inbox,
-                names, publisher, limits, TestClock.FIXED, rateLimiter, new MessagingMetrics(meters));
+                names, publisher, limits, TestClock.FIXED, rateLimiter, new MessagingMetrics(meters), locks);
     }
 
     private static HistoryImportProperties limits(int conversations, int messages) {
@@ -638,6 +641,47 @@ class HistoryImportServiceTests {
             service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId);
 
             assertEquals(1, imports("full", "missing"));
+        }
+    }
+
+    @Nested
+    class AcrossInstances {
+
+        @Test
+        void aSecondInstanceRefusesAnAccountThatTheFirstIsImporting() {
+            HistoryImportService first = service(limits(50, 1000));
+            HistoryImportService second = service(limits(50, 1000));
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenAnswer(call -> {
+                assertThrows(HistoryImportInProgressException.class,
+                        () -> second.importHistory(Channel.MESSENGER, pageRowId));
+                assertThrows(HistoryImportInProgressException.class,
+                        () -> second.syncRecent(Channel.MESSENGER, pageRowId, HistoryBounds.of(limits(50, 1000)),
+                                Duration.ofSeconds(5)));
+                return List.<HistoryConversation>of().iterator();
+            });
+
+            first.importHistory(Channel.MESSENGER, pageRowId);
+
+            assertFalse(second.importHistory(Channel.MESSENGER, pageRowId).isEmpty());
+        }
+
+        @Test
+        void anotherAccountBeingImportedElsewhereDoesNotBlockThisOne() {
+            locks.holdElsewhere(HistoryImportService.LOCK_PREFIX + UUID.randomUUID());
+            when(client.conversations(eq("page-1"), eq("page-token"), any()))
+                    .thenReturn(List.<HistoryConversation>of().iterator());
+
+            assertFalse(service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId).isEmpty());
+        }
+
+        @Test
+        void theLockIsReleasedAfterAFailure() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryFetchException("x"));
+
+            assertThrows(HistoryFetchException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            org.junit.jupiter.api.Assertions.assertFalse(locks.isHeld(HistoryImportService.LOCK_PREFIX + pageRowId));
         }
     }
 }

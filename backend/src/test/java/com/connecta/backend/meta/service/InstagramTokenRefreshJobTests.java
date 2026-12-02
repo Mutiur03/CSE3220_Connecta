@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.InMemoryLocks;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,6 +33,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 @ExtendWith(OutputCaptureExtension.class)
 class InstagramTokenRefreshJobTests {
 
+    private final InMemoryLocks locks = new InMemoryLocks();
+
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final Instant NOW = TestClock.NOW;
 
@@ -41,7 +44,7 @@ class InstagramTokenRefreshJobTests {
     private final TokenCipher cipher = new TokenCipher(new MetaProperties("a", "s", "v27.0", "c", "https://x", KEY));
 
     private InstagramTokenRefreshJob job(InstagramTokenRefreshProperties properties) {
-        return new InstagramTokenRefreshJob(client, tokens, cipher, properties, TestClock.FIXED, new MessagingMetrics(meters));
+        return new InstagramTokenRefreshJob(client, tokens, cipher, properties, TestClock.FIXED, new MessagingMetrics(meters), locks);
     }
 
     private MetaConnectedAccount account(String token) {
@@ -106,5 +109,23 @@ class InstagramTokenRefreshJobTests {
         for (String token : List.of("rejected-token", "broken-token", "good-token", "fresh-token")) {
             assertFalse(output.getAll().contains(token), "the log never carries a token");
         }
+    }
+
+    @Test
+    void skipsTheRunWhenAnotherInstanceHoldsTheLock() {
+        locks.holdElsewhere(InstagramTokenRefreshJob.LOCK);
+
+        job(InstagramTokenRefreshProperties.defaults()).refreshDue();
+
+        verifyNoInteractions(tokens, client);
+    }
+
+    @Test
+    void releasesTheLockAfterARunAndAfterAFailure() {
+        when(tokens.dueForRefresh(any(), any())).thenThrow(new IllegalStateException("db down"));
+
+        job(InstagramTokenRefreshProperties.defaults()).refreshDue();
+
+        org.junit.jupiter.api.Assertions.assertFalse(locks.isHeld(InstagramTokenRefreshJob.LOCK));
     }
 }

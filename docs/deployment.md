@@ -106,3 +106,32 @@ Logs rotate (3 files of 10 MB per container). `/actuator/*` is not reachable fro
   To feed production and a local instance at the same time, use the Cloudflare Worker in [`ops/cf-webhook-fanout`](../ops/cf-webhook-fanout/README.md) as the callback URL instead.
 - OAuth redirect URI: `https://<API_DOMAIN>/api/meta/oauth/callback`.
 - Behind Caddy the backend trusts `X-Forwarded-*` (`forward-headers-strategy: framework`), so sessions record the client IP.
+
+## 8. Running more than one backend instance
+The backend can run as several instances behind one load balancer with these limits.
+
+Safe (nothing to configure):
+- **Scheduled jobs take a PostgreSQL advisory lock** (`common.service.AdvisoryLockService`, no table, no extra
+  dependency), so the second instance skips a run the first one holds: the message sync (including its startup run),
+  the Instagram token refresh, the webhook subscription check, the attachment mirror sweep and the view-once mark
+  cleanup. A lock is held on one database connection for the run and PostgreSQL frees it if the instance dies, so a
+  crash never leaves a stuck lock. While a job runs it keeps one pooled connection checked out; the sync also holds
+  one per account being read (up to `app.meta.sync.parallelism`, default 4), so the Hikari pool must be larger than the concurrent lock-holding jobs plus the request threads. It is set with
+  `DB_POOL_SIZE` (default 20, up to about 6 held by a sync, the rest for requests). PostgreSQL allows 100 connections
+  by default (no override in the compose files), so instances x `DB_POOL_SIZE` must stay below that: up to 4 instances
+  at 20.
+- **One history import per account across instances**: a lock named after the account id; a second import of the same
+  account gets `HistoryImportInProgressException` (the sync skips the account), on any instance. The startup catch-up is not locked as a
+  whole: each instance submits the unfinished accounts and this per-account lock lets only one of them run.
+- **The webhook queue** (`WebhookEventWorker`) needs no job lock: it claims rows with `FOR UPDATE SKIP LOCKED`, so
+  instances share the backlog without taking the same event.
+
+Not yet safe (run a single instance, or route realtime traffic to one):
+- **Realtime (WebSocket)**: the session registry and the one-time connection tickets are in the memory of one
+  instance, and an event is pushed only to the sessions of the instance that handled it. Use sticky sessions (a ticket
+  is redeemed on the instance that issued it) or one instance; a shared ticket store and a message broker are out of
+  scope. Presence (online state) is per instance for the same reason.
+- **Graph rate-limit back-off** (`GraphRateLimiter`) is in memory per instance, so each instance learns a throttle on
+  its own.
+- Per-instance in-memory sweeps (realtime session and ticket expiry, presence heartbeat) are meant to run on every
+  instance.

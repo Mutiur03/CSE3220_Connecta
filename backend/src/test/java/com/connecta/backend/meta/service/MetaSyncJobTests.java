@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.InMemoryLocks;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,6 +32,8 @@ import org.mockito.InOrder;
 
 class MetaSyncJobTests {
 
+    private final InMemoryLocks locks = new InMemoryLocks();
+
     private static final MetaSyncProperties ON = MetaSyncProperties.defaults();
     private static final MetaSyncProperties OFF = new MetaSyncProperties(false, null, 0, 0, null, null, 0, null);
     private static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
@@ -47,7 +50,7 @@ class MetaSyncJobTests {
     private final PendingHistoryImport otherPage = new PendingHistoryImport(Channel.MESSENGER, UUID.randomUUID());
 
     private MetaSyncJob job(MetaSyncProperties properties, Executor executor) {
-        return new MetaSyncJob(imports, store, properties, executor, rateLimiter, Clock.fixed(NOW, ZoneOffset.UTC), new MessagingMetrics(meters));
+        return new MetaSyncJob(imports, store, properties, executor, rateLimiter, Clock.fixed(NOW, ZoneOffset.UTC), new MessagingMetrics(meters), locks);
     }
 
     private static Optional<HistoryImportResult> stored(int inserted) {
@@ -361,6 +364,34 @@ class MetaSyncJobTests {
 
             assertEquals(1, MeterCounts.of(meters, "meta.sync.accounts", "result", "backed_off"));
             assertEquals(1, MeterCounts.of(meters, "meta.sync.runs", "result", "paused"));
+        }
+    }
+
+    @Nested
+    class ClusterLock {
+
+        @Test
+        void aRunIsSkippedWhileAnotherInstanceHoldsTheLock() {
+            locks.holdElsewhere(MetaSyncJob.LOCK);
+
+            job(ON, Runnable::run).sync();
+
+            verifyNoInteractions(imports, store);
+        }
+
+        @Test
+        void aSkippedRunDoesNotBlockTheNextOneAndTheLockIsReleasedAfterARun() {
+            MetaSyncJob job = job(ON, Runnable::run);
+            when(store.connected()).thenReturn(List.of());
+            locks.holdElsewhere(MetaSyncJob.LOCK);
+            job.sync();
+            verifyNoInteractions(store);
+
+            locks.release(MetaSyncJob.LOCK);
+            job.sync();
+
+            verify(store).connected();
+            org.junit.jupiter.api.Assertions.assertFalse(locks.isHeld(MetaSyncJob.LOCK));
         }
     }
 }

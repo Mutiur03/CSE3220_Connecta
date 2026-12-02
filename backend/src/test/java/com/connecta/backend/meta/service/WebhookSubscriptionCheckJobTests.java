@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.InMemoryLocks;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -28,6 +29,8 @@ import org.junit.jupiter.api.Test;
 
 class WebhookSubscriptionCheckJobTests {
 
+    private final InMemoryLocks locks = new InMemoryLocks();
+
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final Instant NOW = TestClock.NOW;
 
@@ -40,7 +43,7 @@ class WebhookSubscriptionCheckJobTests {
 
     private WebhookSubscriptionCheckJob job(WebhookSubscriptionCheckProperties properties) {
         return new WebhookSubscriptionCheckJob(pagesClient, instagramClient, store, cipher, properties,
-                TestClock.FIXED, new MessagingMetrics(meters));
+                TestClock.FIXED, new MessagingMetrics(meters), locks);
     }
 
     private MetaConnectedPage page(String pageId, String token) {
@@ -213,5 +216,14 @@ class WebhookSubscriptionCheckJobTests {
         for (String result : List.of("healthy", "resubscribed", "invalid", "failed")) {
             assertEquals(1, MeterCounts.of(meters, "meta.subscription.check", "result", result), result);
         }
+    }
+
+    @Test
+    void skipsTheRunWhenAnotherInstanceHoldsTheLock() {
+        locks.holdElsewhere(WebhookSubscriptionCheckJob.LOCK);
+
+        job.checkAll();
+
+        verifyNoInteractions(pagesClient, instagramClient, store);
     }
 }

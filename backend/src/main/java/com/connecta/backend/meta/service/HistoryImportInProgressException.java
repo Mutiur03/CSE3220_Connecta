@@ -1,6 +1,6 @@
 package com.connecta.backend.meta.service;
 
-/** An import for this account is already running on this server. */
+/** An import for this account is already running. */
 public class HistoryImportInProgressException extends RuntimeException {
 
     public HistoryImportInProgressException() {

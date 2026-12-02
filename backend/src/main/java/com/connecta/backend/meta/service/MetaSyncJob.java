@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.AdvisoryLockService;
 import com.connecta.backend.config.MetaSyncConfig;
 import com.connecta.backend.config.MetaSyncProperties;
 import java.time.Clock;
@@ -45,6 +46,9 @@ import org.springframework.stereotype.Component;
 @Component
 class MetaSyncJob {
 
+    /** Cluster-wide lock name: one instance runs a sync at a time. */
+    static final String LOCK = "job:meta-sync";
+
     private final HistoryImportService imports;
     private final HistoryAccountStore store;
     private final MetaSyncProperties properties;
@@ -52,11 +56,12 @@ class MetaSyncJob {
     private final GraphRateLimiter rateLimiter;
     private final Clock clock;
     private final MessagingMetrics metrics;
+    private final AdvisoryLockService locks;
     private final AtomicBoolean running = new AtomicBoolean();
 
     MetaSyncJob(HistoryImportService imports, HistoryAccountStore store, MetaSyncProperties properties,
             @Qualifier(MetaSyncConfig.EXECUTOR) Executor executor, GraphRateLimiter rateLimiter, Clock clock,
-            MessagingMetrics metrics) {
+            MessagingMetrics metrics, AdvisoryLockService locks) {
         this.imports = imports;
         this.store = store;
         this.properties = properties;
@@ -64,6 +69,7 @@ class MetaSyncJob {
         this.rateLimiter = rateLimiter;
         this.clock = clock;
         this.metrics = metrics;
+        this.locks = locks;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -94,6 +100,18 @@ class MetaSyncJob {
      * when every worker is done, so a run is one unit: the next one starts only after it.
      */
     void syncAll() {
+        try {
+            if (!locks.runExclusively(LOCK, this::syncLocked)) {
+                log.info("Message sync skipped: another instance is running it");
+            }
+        } catch (RuntimeException e) {
+            log.warn("Message sync could not take its lock: {}", e.getClass().getSimpleName());
+        } finally {
+            running.set(false);
+        }
+    }
+
+    private void syncLocked() {
         long started = System.nanoTime();
         MessagingMetrics.SyncRun result = MessagingMetrics.SyncRun.FAILED;
         try {
@@ -115,7 +133,6 @@ class MetaSyncJob {
             log.warn("Message sync could not run: {}", e.getClass().getSimpleName());
         } finally {
             metrics.syncRun(result, Duration.ofNanos(System.nanoTime() - started));
-            running.set(false);
         }
     }
 

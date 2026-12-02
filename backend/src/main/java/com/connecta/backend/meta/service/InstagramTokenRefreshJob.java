@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.AdvisoryLockService;
 import com.connecta.backend.config.InstagramTokenRefreshProperties;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
@@ -26,6 +27,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class InstagramTokenRefreshJob {
 
+    /** Cluster-wide lock name: one instance refreshes at a time. */
+    static final String LOCK = "job:instagram-token-refresh";
+
     /** Meta refreshes a long-lived token only once it is at least this old. */
     static final Duration MIN_TOKEN_AGE = Duration.ofHours(24);
 
@@ -35,13 +39,17 @@ class InstagramTokenRefreshJob {
     private final InstagramTokenRefreshProperties properties;
     private final Clock clock;
     private final MessagingMetrics metrics;
+    private final AdvisoryLockService locks;
 
     @Scheduled(fixedDelayString = "${app.meta.token-refresh.interval:12h}",
             initialDelayString = "${app.meta.token-refresh.interval:12h}")
     void refreshDue() {
-        if (!properties.enabled()) {
-            return;
+        if (properties.enabled()) {
+            locks.runExclusively(LOCK, this::refreshLocked);
         }
+    }
+
+    private void refreshLocked() {
         Instant now = clock.instant();
         List<MetaConnectedAccount> due;
         try {

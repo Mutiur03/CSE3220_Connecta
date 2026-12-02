@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.AdvisoryLockService;
 import com.connecta.backend.config.HistoryImportProperties;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
@@ -12,9 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Iterator;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,8 +31,8 @@ import org.springframework.stereotype.Service;
  * customers still without a picture get looked up on a reconnect; a failed run publishes it only when it inserted
  * or updated something.
  *
- * <p>Only one import per account runs at a time: the guard is in memory, so it holds for a single server
- * instance. A second instance would only repeat work, since storing is idempotent.
+ * <p>Only one import per account runs at a time across all server instances: the guard is a PostgreSQL advisory
+ * lock per account (see {@link AdvisoryLockService}), held on one pooled connection for the run.
  *
  * <p>Rate limits: an account, or the whole app, that {@link GraphRateLimiter} has backed off is not read (a
  * {@link GraphThrottledException} is thrown before any request), and a throttle met during a read is recorded there.
@@ -46,6 +45,9 @@ public class HistoryImportService {
     /** A progress line is logged after this many conversations, so a long import is never silent. */
     private static final int PROGRESS_EVERY = 10;
 
+    /** Lock name prefix; the account id follows, so each account has its own cluster-wide lock. */
+    static final String LOCK_PREFIX = "history-import:";
+
     private final HistoryAccountStore store;
     private final MetaTokenStore tokens;
     private final ConversationHistoryClientFactory clients;
@@ -57,7 +59,7 @@ public class HistoryImportService {
     private final Clock clock;
     private final GraphRateLimiter rateLimiter;
     private final MessagingMetrics metrics;
-    private final Set<UUID> running = ConcurrentHashMap.newKeySet();
+    private final AdvisoryLockService locks;
 
     /**
      * Imports the account history. Empty when the account no longer exists.
@@ -126,9 +128,8 @@ public class HistoryImportService {
         if (source.isEmpty()) {
             return Optional.empty();
         }
-        if (!running.add(accountId)) {
-            throw new HistoryImportInProgressException();
-        }
+        AdvisoryLockService.Lease lease = locks.tryLock(LOCK_PREFIX + accountId)
+                .orElseThrow(HistoryImportInProgressException::new);
         try {
             HistoryImportResult result = full ? run(source.get(), bounds)
                     : runSync(source.get(), bounds, deadline);
@@ -141,7 +142,7 @@ public class HistoryImportService {
             markTokenInvalid(source.get());
             throw e;
         } finally {
-            running.remove(accountId);
+            lease.close();
         }
     }
 

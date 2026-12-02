@@ -1,5 +1,6 @@
 package com.connecta.backend.inbox.service;
 
+import com.connecta.backend.common.service.InMemoryLocks;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.Test;
 
 class AttachmentMirrorSweepJobTests {
 
+    private final InMemoryLocks locks = new InMemoryLocks();
+
     private final List<Runnable> queued = new ArrayList<>();
     private AttachmentMirrorService mirror;
     private AttachmentMirrorSweepJob job;
@@ -20,7 +23,7 @@ class AttachmentMirrorSweepJobTests {
     @BeforeEach
     void setUp() {
         mirror = mock(AttachmentMirrorService.class);
-        job = new AttachmentMirrorSweepJob(mirror, queued::add);
+        job = new AttachmentMirrorSweepJob(mirror, queued::add, locks);
     }
 
     @Test
@@ -39,5 +42,15 @@ class AttachmentMirrorSweepJobTests {
         job.sweep();
 
         assertDoesNotThrow(() -> queued.forEach(Runnable::run));
+    }
+
+    @Test
+    void theBatchIsSkippedWhileAnotherInstanceHoldsTheLock() {
+        locks.holdElsewhere(AttachmentMirrorSweepJob.LOCK);
+
+        job.sweep();
+        queued.forEach(Runnable::run);
+
+        verifyNoInteractions(mirror);
     }
 }

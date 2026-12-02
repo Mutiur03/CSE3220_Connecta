@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.AdvisoryLockService;
 import com.connecta.backend.config.ProfileLookupConfig;
 import com.connecta.backend.config.WebhookSubscriptionCheckProperties;
 import com.connecta.backend.inbox.domain.Channel;
@@ -31,6 +32,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class WebhookSubscriptionCheckJob {
 
+    static final String LOCK = "job:webhook-subscription-check";
+
     private final MetaOAuthClient pagesClient;
     private final InstagramOAuthClient instagramClient;
     private final MetaTokenStore store;
@@ -38,6 +41,7 @@ public class WebhookSubscriptionCheckJob {
     private final WebhookSubscriptionCheckProperties properties;
     private final Clock clock;
     private final MessagingMetrics metrics;
+    private final AdvisoryLockService locks;
 
     /** The startup run, so a connection that lost its subscription while the app was down is fixed right away. */
     @Async(ProfileLookupConfig.EXECUTOR)
@@ -49,9 +53,12 @@ public class WebhookSubscriptionCheckJob {
     @Scheduled(fixedDelayString = "${app.meta.subscription-check.interval:6h}",
             initialDelayString = "${app.meta.subscription-check.interval:6h}")
     public void checkAll() {
-        if (!properties.enabled()) {
-            return;
+        if (properties.enabled()) {
+            locks.runExclusively(LOCK, this::checkLocked);
         }
+    }
+
+    private void checkLocked() {
         List<Connection> connections;
         try {
             connections = Stream.concat(store.validPages().stream().map(Connection::of),
