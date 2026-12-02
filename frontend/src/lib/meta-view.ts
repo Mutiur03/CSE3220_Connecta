@@ -73,6 +73,43 @@ export function webhookLine(lastWebhookAt: string | null, now: Date): string {
     : "No webhook received yet";
 }
 
+type ConnectionHealth = {
+  tokenInvalidAt?: string | null;
+  webhookSubscriptionFailedAt?: string | null;
+};
+
+/** The warning for a Page or account whose token Meta rejected or whose webhook subscription failed. */
+export function connectionHealthNotice(
+  health: ConnectionHealth,
+): string | null {
+  if (health.tokenInvalidAt) {
+    return "Meta rejected this connection's access. Reconnect it to send and receive messages.";
+  }
+  if (health.webhookSubscriptionFailedAt) {
+    return "Live message delivery is not set up for this connection. It retries automatically; reconnecting also fixes it.";
+  }
+  return null;
+}
+
+/** When a connection last synced, in words. */
+export function lastSyncLine(lastSyncedAt: string | null, now: Date): string {
+  return lastSyncedAt
+    ? `Last synced ${formatRelative(lastSyncedAt, now)}`
+    : "Not synced yet";
+}
+
+/** The Instagram token's expiry in one line, or null when Meta gave none. */
+export function instagramExpiryLine(
+  tokenExpiresAt: string | null,
+  now: Date,
+  formatDate: (iso: string) => string,
+): string | null {
+  if (!tokenExpiresAt) return null;
+  return new Date(tokenExpiresAt) <= now
+    ? `Access ended on ${formatDate(tokenExpiresAt)}. Reconnect to keep receiving messages.`
+    : `Access lasts until ${formatDate(tokenExpiresAt)}.`;
+}
+
 /** The query parameters the Meta callbacks send the browser back with. */
 export type ConnectionResultParams = {
   facebook?: string;

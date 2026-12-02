@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.inbox.domain.Channel;
+import com.connecta.backend.inbox.domain.ChannelHealth;
 import com.connecta.backend.inbox.domain.ConversationStatus;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.domain.AttachmentKind;
@@ -87,7 +88,7 @@ class ConversationDetailControllerIntegrationTests {
         return new ConversationDetailResponse(conversationId, orgId, Channel.MESSENGER, status, false,
                 List.of(new ParticipantResponse(UUID.randomUUID(), "psid", "Rina", "https://cdn.example/r.jpg")),
                 new ConversationAssignmentResponse.Person(UUID.randomUUID(), UUID.randomUUID(), "Mira Das"), now, now, now,
-                ReplyEligibility.HUMAN_AGENT, Instant.parse("2026-11-30T10:00:00Z"));
+                ReplyEligibility.HUMAN_AGENT, Instant.parse("2026-11-30T10:00:00Z"), ChannelHealth.SUBSCRIPTION_FAILED);
     }
 
     @Nested
@@ -104,6 +105,7 @@ class ConversationDetailControllerIntegrationTests {
                     .andExpect(jsonPath("$.channel").value("MESSENGER"))
                     .andExpect(jsonPath("$.status").value("OPEN"))
                     .andExpect(jsonPath("$.participants[0].displayName").value("Rina"))
+                    .andExpect(jsonPath("$.channelHealth").value("SUBSCRIPTION_FAILED"))
                     .andExpect(jsonPath("$.participants[0].avatarUrl").value("https://cdn.example/r.jpg"))
                     .andExpect(jsonPath("$.assignee.name").value("Mira Das"))
                     .andExpect(jsonPath("$.assignee.membershipId").exists())

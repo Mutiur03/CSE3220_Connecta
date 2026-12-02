@@ -95,7 +95,11 @@ export type ConversationDetail = {
   replyEligibility: ReplyEligibility;
   /** ISO instant the current reply window ends; null when no reply is allowed. */
   replyWindowEndsAt: string | null;
+  /** Whether the connection behind the conversation works; OK also when it is unknown. */
+  channelHealth: ChannelHealth;
 };
+
+export type ChannelHealth = "OK" | "RECONNECT_NEEDED" | "SUBSCRIPTION_FAILED";
 
 export type ReplyEligibility =
   "STANDARD" | "HUMAN_AGENT" | "CLOSED" | "NO_CUSTOMER_MESSAGE";

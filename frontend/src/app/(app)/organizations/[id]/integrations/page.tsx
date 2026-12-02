@@ -34,7 +34,10 @@ import {
   connectionFlash,
   facebookDetailLine,
   facebookStatus,
+  connectionHealthNotice,
   historyImportNotice,
+  instagramExpiryLine,
+  lastSyncLine,
   STATUS_LABELS,
   webhookLine,
   type ChannelStatus,
@@ -258,14 +261,19 @@ function PagesBody({
     ? Object.fromEntries(
         connectedPages.value.content.map((page) => [
           page.pageId,
-          webhookLine(page.lastWebhookAt, now),
+          `${webhookLine(page.lastWebhookAt, now)}. ${lastSyncLine(page.lastSyncedAt, now)}`,
         ]),
       )
     : {};
   const notices = connectedPages.ok
     ? Object.fromEntries(
         connectedPages.value.content.flatMap((page) => {
-          const notice = historyImportNotice(page.historyImportError);
+          const notice = [
+            connectionHealthNotice(page),
+            historyImportNotice(page.historyImportError),
+          ]
+            .filter(Boolean)
+            .join(" ");
           return notice ? [[page.pageId, notice]] : [];
         }),
       )
@@ -348,8 +356,27 @@ function InstagramSection({
                     Account {account.externalAccountId}
                   </span>
                   <span className="text-caption text-secondary">
-                    {webhookLine(account.lastWebhookAt, new Date())}
+                    {webhookLine(account.lastWebhookAt, new Date())}.{" "}
+                    {lastSyncLine(account.lastSyncedAt, new Date())}
                   </span>
+                  {instagramExpiryLine(
+                    account.tokenExpiresAt,
+                    new Date(),
+                    formatDate,
+                  ) && (
+                    <span className="text-caption text-secondary">
+                      {instagramExpiryLine(
+                        account.tokenExpiresAt,
+                        new Date(),
+                        formatDate,
+                      )}
+                    </span>
+                  )}
+                  {connectionHealthNotice(account) && (
+                    <span className="text-caption text-danger">
+                      {connectionHealthNotice(account)}
+                    </span>
+                  )}
                   {historyImportNotice(account.historyImportError) && (
                     <span className="text-caption text-danger">
                       {historyImportNotice(account.historyImportError)}

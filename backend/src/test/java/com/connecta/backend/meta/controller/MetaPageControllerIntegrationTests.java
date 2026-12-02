@@ -241,6 +241,20 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
         }
 
         @Test
+        void healthFieldsAreExposed() throws Exception {
+            Seeded s = seedAcmeWithGrant();
+            MetaConnectedPage page = new MetaConnectedPage(s.acme(), "p1");
+            page.replace("Page One", cipher.encrypt("page-token-1"), s.admin(), TestClock.NOW);
+            page.markSynced(TestClock.NOW);
+            pages.saveAndFlush(page);
+
+            mvc.perform(get(path(s.acme())).header(AUTH, bearer(s.admin())))
+                    .andExpect(jsonPath("$.content[0].lastSyncedAt").value(TestClock.NOW.toString()))
+                    .andExpect(jsonPath("$.content[0].tokenInvalidAt").value(nullValue()))
+                    .andExpect(jsonPath("$.content[0].webhookSubscriptionFailedAt").value(nullValue()));
+        }
+
+        @Test
         void lastWebhookAtIsNullUntilAWebhookArrivesThenShowsWhen() throws Exception {
             Seeded s = seedAcmeWithGrant();
             MetaConnectedPage page = new MetaConnectedPage(s.acme(), "p1");

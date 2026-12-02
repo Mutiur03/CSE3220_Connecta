@@ -14,7 +14,7 @@ type Props = {
   connectedOn?: Record<string, string>;
   /** A warning per Page id, shown under the Page (a failed import of past conversations). */
   notices?: Record<string, string>;
-  /** The "last webhook" line per connected Page id. */
+  /** The "last webhook / last synced" line per connected Page id. */
   webhookLines?: Record<string, string>;
   action: (
     previous: OrgActionState,

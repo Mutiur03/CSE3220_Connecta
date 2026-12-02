@@ -23,6 +23,7 @@ const conversation: ConversationDetail = {
   updatedAt: "2026-06-01T10:00:00Z",
   replyEligibility: "CLOSED",
   replyWindowEndsAt: null,
+  channelHealth: "OK",
 };
 
 describe("ContactDetailsPane", () => {

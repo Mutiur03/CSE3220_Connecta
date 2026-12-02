@@ -1,3 +1,5 @@
+import type { ChannelHealth } from "./inbox-api";
+
 export const INBOX_QUERY_MAX_LENGTH = 100;
 
 export const INBOX_CHANNELS = ["INSTAGRAM", "MESSENGER"] as const;
@@ -250,3 +252,13 @@ export function groupThread<T extends Groupable>(
   }
   return days;
 }
+
+const CHANNEL_HEALTH_TEXT: Record<Exclude<ChannelHealth, "OK">, string> = {
+  RECONNECT_NEEDED:
+    "This channel needs to be reconnected. Replies may fail until an admin reconnects it.",
+  SUBSCRIPTION_FAILED: "Live message delivery may be delayed on this channel.",
+};
+
+/** The banner copy for a broken channel, or null when it is fine (or unknown). */
+export const channelHealthText = (health: ChannelHealth): string | null =>
+  health === "OK" ? null : (CHANNEL_HEALTH_TEXT[health] ?? null);

@@ -206,6 +206,20 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
         }
 
         @Test
+        void healthFieldsAreExposed() throws Exception {
+            Seeded s = seedAcme();
+            MetaConnectedAccount account = connectAccount(s.acme(), s.admin(), "17841", "ig-secret-token");
+            account.markSynced(TestClock.NOW);
+            accounts.saveAndFlush(account);
+
+            mvc.perform(get(path(s.acme())).header(AUTH, bearer(s.admin())))
+                    .andExpect(jsonPath("$.content[0].lastSyncedAt").value(TestClock.NOW.toString()))
+                    .andExpect(jsonPath("$.content[0].tokenExpiresAt").value(nullValue()))
+                    .andExpect(jsonPath("$.content[0].tokenInvalidAt").value(nullValue()))
+                    .andExpect(jsonPath("$.content[0].webhookSubscriptionFailedAt").value(nullValue()));
+        }
+
+        @Test
         void lastWebhookAtIsNullUntilAWebhookArrivesThenShowsWhen() throws Exception {
             Seeded s = seedAcme();
             MetaConnectedAccount account = connectAccount(s.acme(), s.admin(), "17841", "ig-secret-token");

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { MetaAvailablePage } from "@/lib/meta-api";
+import { connectionHealthNotice } from "@/lib/meta-view";
 import MetaPagePicker from "./meta-page-picker";
 
 const noop = async () => ({});
@@ -79,5 +80,21 @@ describe("MetaPagePicker", () => {
     expect(markup).not.toMatch(
       /<button[^>]*disabled=""[^>]*type="submit"|<button[^>]*type="submit"[^>]*disabled=""/,
     );
+  });
+
+  it("shows the reconnect warning under a Page whose token was rejected", () => {
+    const markup = renderToStaticMarkup(
+      <MetaPagePicker
+        pages={pages}
+        notices={{
+          p1: connectionHealthNotice({
+            tokenInvalidAt: "2026-11-01T00:00:00Z",
+          })!,
+        }}
+        action={noop}
+      />,
+    );
+
+    expect(markup.match(/Reconnect it to send and receive/g)).toHaveLength(1);
   });
 });

@@ -26,6 +26,10 @@ export type MetaConnectedPage = {
   historyImportError: HistoryImportError | null;
   historyImportFailedAt: string | null;
   lastWebhookAt: string | null;
+  webhookSubscriptionFailedAt: string | null;
+  lastSyncedAt: string | null;
+  /** Set while Meta rejects the Page token: the Page must be reconnected. */
+  tokenInvalidAt: string | null;
 };
 
 /** An Instagram professional account this organization has connected. */
@@ -37,6 +41,11 @@ export type MetaInstagramAccount = {
   historyImportError: HistoryImportError | null;
   historyImportFailedAt: string | null;
   lastWebhookAt: string | null;
+  webhookSubscriptionFailedAt: string | null;
+  lastSyncedAt: string | null;
+  /** When the Instagram token expires; null when unknown. */
+  tokenExpiresAt: string | null;
+  tokenInvalidAt: string | null;
 };
 
 const metaPath = (orgId: string) =>
