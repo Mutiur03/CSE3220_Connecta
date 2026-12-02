@@ -28,9 +28,6 @@ public interface MetaConnectedAccountRepository extends JpaRepository<MetaConnec
      */
     List<MetaConnectedAccount> findAllByPlatformAndExternalAccountId(String platform, String externalAccountId);
 
-    /** Every account of the platform, across organizations: only the startup webhook catch-up reads it. */
-    List<MetaConnectedAccount> findAllByPlatform(String platform);
-
     /** Valid connections never imported to the end; an invalid one waits for a reconnect instead of retrying. */
     List<MetaConnectedAccount> findAllByHistoryImportedAtIsNullAndTokenInvalidAtIsNull();
 
@@ -73,4 +70,15 @@ public interface MetaConnectedAccountRepository extends JpaRepository<MetaConnec
             update MetaConnectedAccount a set a.tokenInvalidAt = :at
             where a.id = :id and a.accessTokenEncrypted = :token and a.tokenInvalidAt is null""")
     int markTokenInvalid(@Param("id") UUID id, @Param("token") String rejectedToken, @Param("at") Instant at);
+
+    /**
+     * Records a webhook subscription outcome ({@code failedAt} null when subscribed), only while the row still holds
+     * the token that was used, so a reconnect in the meantime keeps its own outcome. Returns the rows changed.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update MetaConnectedAccount a set a.webhookSubscriptionFailedAt = :failedAt
+            where a.id = :id and a.accessTokenEncrypted = :token""")
+    int recordWebhookSubscription(@Param("id") UUID id, @Param("token") String token,
+            @Param("failedAt") Instant failedAt);
 }

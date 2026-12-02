@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
@@ -19,8 +20,10 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -148,6 +151,104 @@ class GraphMetaOAuthClientTests {
             graph.expect(requestTo(startsWith(PAGES_URL))).andRespond(withBadRequest());
 
             assertThrows(MetaAuthorizationFailedException.class, () -> client.listPages("bad-token"));
+        }
+
+        @Test
+        void listPagesFollowsPagingWithTheTokenAsBearerOnly() {
+            graph.expect(requestTo(startsWith(PAGES_URL)))
+                    .andRespond(withSuccess("{\"data\":[{\"id\":\"p1\",\"name\":\"Page One\",\"access_token\":\"t1\"}],"
+                            + "\"paging\":{\"next\":\"" + PAGES_URL + "?after=c1&access_token=user-token\"}}",
+                            MediaType.APPLICATION_JSON));
+            graph.expect(requestTo(PAGES_URL + "?after=c1"))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                    .andRespond(withSuccess("{\"data\":[{\"id\":\"p2\",\"name\":\"Page Two\",\"access_token\":\"t2\"}],"
+                            + "\"paging\":{}}", MediaType.APPLICATION_JSON));
+
+            List<MetaPage> pages = client.listPages("user-token");
+
+            assertEquals(List.of(new MetaPage("p1", "Page One", "t1"), new MetaPage("p2", "Page Two", "t2")), pages);
+            graph.verify();
+        }
+
+        @Test
+        void aPagingLinkToAnotherHostIsRefusedWithoutFollowingIt() {
+            graph.expect(requestTo(startsWith(PAGES_URL)))
+                    .andRespond(withSuccess("{\"data\":[{\"id\":\"p1\",\"name\":\"Page One\",\"access_token\":\"t1\"}],"
+                            + "\"paging\":{\"next\":\"https://evil.example.com/me/accounts?after=c1\"}}",
+                            MediaType.APPLICATION_JSON));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.listPages("user-token"));
+            graph.verify();
+        }
+
+        @Test
+        void listPagesStopsAfterTheMaximumNumberOfPages() {
+            String page = "{\"data\":[{\"id\":\"p\",\"name\":\"P\",\"access_token\":\"t\"}],"
+                    + "\"paging\":{\"next\":\"" + PAGES_URL + "?after=more\"}}";
+            graph.expect(ExpectedCount.times(GraphMetaOAuthClient.MAX_PAGE_LIST_PAGES), requestTo(startsWith(PAGES_URL)))
+                    .andRespond(withSuccess(page, MediaType.APPLICATION_JSON));
+
+            assertEquals(GraphMetaOAuthClient.MAX_PAGE_LIST_PAGES, client.listPages("user-token").size());
+            graph.verify();
+        }
+
+        @Test
+        void unsubscribePageDeletesTheAppWithTheTokenAsBearer() {
+            graph.expect(requestTo("https://graph.facebook.com/v27.0/p1/subscribed_apps"))
+                    .andExpect(method(HttpMethod.DELETE))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer t1"))
+                    .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
+
+            client.unsubscribePage("p1", "t1");
+
+            graph.verify();
+        }
+
+        @Test
+        void aPageIsSubscribedOnlyWhenOurAppHasEveryMessageField() {
+            graph.expect(requestTo("https://graph.facebook.com/v27.0/p1/subscribed_apps"))
+                    .andExpect(method(HttpMethod.GET))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer t1"))
+                    .andRespond(withSuccess("{\"data\":[{\"id\":\"test-app-id\",\"subscribed_fields\":"
+                            + "[\"messages\",\"message_echoes\",\"message_reactions\",\"message_edits\","
+                            + "\"message_deliveries\",\"message_reads\"]}]}",
+                            MediaType.APPLICATION_JSON));
+            graph.expect(requestTo("https://graph.facebook.com/v27.0/p2/subscribed_apps"))
+                    .andRespond(withSuccess("{\"data\":[{\"id\":\"test-app-id\",\"subscribed_fields\":[\"feed\"]},"
+                            + "{\"id\":\"other-app\",\"subscribed_fields\":[\"messages\",\"message_echoes\","
+                            + "\"message_reactions\",\"message_edits\",\"message_deliveries\","
+                            + "\"message_reads\"]}]}", MediaType.APPLICATION_JSON));
+
+            assertTrue(client.isPageSubscribed("p1", "t1"));
+            assertFalse(client.isPageSubscribed("p2", "t2"));
+        }
+
+        @Test
+        void aPageSubscribedBeforeReceiptsWereAddedCountsAsNotSubscribed() {
+            graph.expect(requestTo("https://graph.facebook.com/v27.0/p1/subscribed_apps"))
+                    .andRespond(withSuccess("{\"data\":[{\"id\":\"test-app-id\",\"subscribed_fields\":"
+                            + "[\"messages\",\"message_echoes\",\"message_reactions\",\"message_edits\"]}]}",
+                            MediaType.APPLICATION_JSON));
+
+            assertFalse(client.isPageSubscribed("p1", "t1"));
+        }
+
+        @Test
+        void aRejectedPageTokenOnTheCheckIsAnExpiredToken() {
+            graph.expect(requestTo("https://graph.facebook.com/v27.0/p1/subscribed_apps"))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"code\":190,\"message\":\"expired\"}}"));
+
+            assertThrows(ChannelTokenExpiredException.class, () -> client.isPageSubscribed("p1", "t1"));
+        }
+
+        @Test
+        void anotherCheckFailureIsAGenericFailure() {
+            graph.expect(requestTo("https://graph.facebook.com/v27.0/p1/subscribed_apps"))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"code\":2,\"message\":\"temporary\"}}"));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.isPageSubscribed("p1", "t1"));
         }
     }
 

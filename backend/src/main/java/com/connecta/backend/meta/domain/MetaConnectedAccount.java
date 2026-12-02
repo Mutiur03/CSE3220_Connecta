@@ -82,6 +82,10 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
     @Column(name = "last_webhook_at")
     private Instant lastWebhookAt;
 
+    /** When subscribing the app to this connection's message webhooks last failed; null while it is subscribed. */
+    @Column(name = "webhook_subscription_failed_at")
+    private Instant webhookSubscriptionFailedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -109,6 +113,11 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
         if (createdAt == null) {
             this.createdAt = now;
         }
+    }
+
+    /** Records the outcome of a webhook subscription: null when it succeeded, else when it failed. */
+    public void recordWebhookSubscription(Instant failedAt) {
+        this.webhookSubscriptionFailedAt = failedAt;
     }
 
     public void markSynced(Instant at) {

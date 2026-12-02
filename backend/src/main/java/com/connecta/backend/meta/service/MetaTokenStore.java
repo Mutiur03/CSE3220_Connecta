@@ -2,6 +2,7 @@ package com.connecta.backend.meta.service;
 
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
+import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.meta.repository.MetaConnectedAccountRepository;
 import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
 import java.time.Clock;
@@ -14,8 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The short database steps of token health, each its own transaction so no Meta call ever runs inside one: mark
- * a connection whose token Meta rejected, list the Instagram tokens due for a refresh and store a refreshed one.
+ * The short database steps of token and webhook subscription health, each its own transaction so no Meta call ever
+ * runs inside one: mark a connection whose token Meta rejected, list the Instagram tokens due for a refresh and
+ * store a refreshed one, list the valid connections and record their webhook subscription outcome.
  * Every write is conditional on the token that was used, so a reconnect in the meantime always wins. Logs ids
  * only, never a token.
  */
@@ -53,5 +55,29 @@ class MetaTokenStore {
     @Transactional
     boolean storeRefreshed(UUID accountId, String oldToken, String newToken, Instant expiresAt) {
         return accounts.replaceToken(accountId, oldToken, newToken, expiresAt, clock.instant()) > 0;
+    }
+
+    /** Every Page whose token still works, across organizations: only the subscription check reads it. */
+    @Transactional(readOnly = true)
+    List<MetaConnectedPage> validPages() {
+        return pages.findAllByTokenInvalidAtIsNull();
+    }
+
+    /** Every Instagram account whose token still works, across organizations: only the subscription check reads it. */
+    @Transactional(readOnly = true)
+    List<MetaConnectedAccount> validAccounts() {
+        return accounts.findAllByTokenInvalidAtIsNull();
+    }
+
+    /**
+     * Records a webhook subscription outcome, {@code failedAt} null when subscribed, if the connection still holds
+     * {@code usedToken} (encrypted, as stored).
+     */
+    @Transactional
+    void recordWebhookSubscription(Channel channel, UUID connectionId, String usedToken, Instant failedAt) {
+        switch (channel) {
+            case MESSENGER -> pages.recordWebhookSubscription(connectionId, usedToken, failedAt);
+            case INSTAGRAM -> accounts.recordWebhookSubscription(connectionId, usedToken, failedAt);
+        }
     }
 }

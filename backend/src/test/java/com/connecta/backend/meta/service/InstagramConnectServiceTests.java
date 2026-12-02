@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import org.springframework.context.ApplicationEventPublisher;
 import static org.mockito.Mockito.times;
@@ -39,6 +40,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 class InstagramConnectServiceTests {
 
@@ -73,7 +75,7 @@ class InstagramConnectServiceTests {
         publisher = mock(ApplicationEventPublisher.class);
         service = new InstagramConnectService(meta, new InstagramProperties("ig-app", "ig-secret"), states, client,
                 cipher, tenants, callers, accounts, TestClock.FIXED, publisher,
-                new InstagramWebhookSubscriber(client, accounts, cipher));
+                new InstagramWebhookSubscriber(client));
 
         acme = new Organization("Acme", "acme");
         TestUsers.set(acme, "id", UUID.randomUUID());
@@ -168,6 +170,37 @@ class InstagramConnectServiceTests {
 
             assertEquals("17841", saved.getExternalAccountId());
             verify(accounts).save(saved);
+            assertEquals(TestClock.NOW, saved.getWebhookSubscriptionFailedAt());
+        }
+
+        @Test
+        void subscribesBeforeSavingSoTheImportStartsSubscribed() {
+            String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
+            connectsAccount17841();
+
+            MetaConnectedAccount saved = service.completeConnection("code", state);
+
+            InOrder order = inOrder(client, accounts, publisher);
+            order.verify(client).subscribeToWebhooks("17841", "long-token");
+            order.verify(accounts).save(saved);
+            order.verify(publisher).publishEvent(any(ChannelConnectedEvent.class));
+            assertNull(saved.getWebhookSubscriptionFailedAt());
+        }
+
+        @Test
+        void aSuccessfulReconnectClearsAnEarlierSubscriptionFailure() {
+            String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
+            connectsAccount17841();
+            MetaConnectedAccount existing = new MetaConnectedAccount(acme, MetaConnectedAccount.PLATFORM_INSTAGRAM,
+                    "17841");
+            existing.refresh("acme_shop", cipher.encrypt("old"), null, admin, TestClock.NOW);
+            existing.recordWebhookSubscription(TestClock.NOW.minusSeconds(60));
+            when(accounts.findByOrganizationIdAndPlatformAndExternalAccountId(
+                    acme.getId(), MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841")).thenReturn(Optional.of(existing));
+
+            MetaConnectedAccount saved = service.completeConnection("code", state);
+
+            assertNull(saved.getWebhookSubscriptionFailedAt());
         }
 
         private void connectsAccount17841() {

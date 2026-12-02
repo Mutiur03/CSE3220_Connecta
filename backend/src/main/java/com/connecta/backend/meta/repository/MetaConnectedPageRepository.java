@@ -42,4 +42,15 @@ public interface MetaConnectedPageRepository extends JpaRepository<MetaConnected
             update MetaConnectedPage p set p.tokenInvalidAt = :at
             where p.id = :id and p.pageAccessTokenEncrypted = :token and p.tokenInvalidAt is null""")
     int markTokenInvalid(@Param("id") UUID id, @Param("token") String rejectedToken, @Param("at") Instant at);
+
+    /**
+     * Records a webhook subscription outcome ({@code failedAt} null when subscribed), only while the row still holds
+     * the token that was used, so a reconnect in the meantime keeps its own outcome. Returns the rows changed.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update MetaConnectedPage p set p.webhookSubscriptionFailedAt = :failedAt
+            where p.id = :id and p.pageAccessTokenEncrypted = :token""")
+    int recordWebhookSubscription(@Param("id") UUID id, @Param("token") String token,
+            @Param("failedAt") Instant failedAt);
 }

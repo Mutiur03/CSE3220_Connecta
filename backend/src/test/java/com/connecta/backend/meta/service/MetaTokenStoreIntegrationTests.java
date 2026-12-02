@@ -151,6 +151,31 @@ class MetaTokenStoreIntegrationTests extends SharedPostgres {
 
             assertNull(pages.findById(page.getId()).orElseThrow().getTokenInvalidAt());
         }
+
+        @Test
+        void aSubscriptionOutcomeIsRecordedAndClearedOnlyForTheTokenThatWasUsed() {
+            MetaConnectedPage page = page("page-token");
+            String token = page.getPageAccessTokenEncrypted();
+
+            tokens.recordWebhookSubscription(Channel.MESSENGER, page.getId(), token, NOW);
+            assertEquals(NOW, pages.findById(page.getId()).orElseThrow().getWebhookSubscriptionFailedAt());
+
+            tokens.recordWebhookSubscription(Channel.MESSENGER, page.getId(), cipher.encrypt("other"), null);
+            assertEquals(NOW, pages.findById(page.getId()).orElseThrow().getWebhookSubscriptionFailedAt());
+
+            tokens.recordWebhookSubscription(Channel.MESSENGER, page.getId(), token, null);
+            assertNull(pages.findById(page.getId()).orElseThrow().getWebhookSubscriptionFailedAt());
+        }
+
+        @Test
+        void anInstagramSubscriptionFailureIsRecorded() {
+            MetaConnectedAccount account = account("t", null, NOW);
+
+            tokens.recordWebhookSubscription(Channel.INSTAGRAM, account.getId(), account.getAccessTokenEncrypted(),
+                    NOW);
+
+            assertEquals(NOW, reload(account).getWebhookSubscriptionFailedAt());
+        }
     }
 
     @Nested

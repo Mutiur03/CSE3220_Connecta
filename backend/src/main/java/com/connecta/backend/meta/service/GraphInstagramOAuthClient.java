@@ -130,12 +130,7 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
             try {
                 return graph.get().uri(uri).retrieve().body(GraphMetaOAuthClient.TokenResponse.class);
             } catch (RestClientResponseException e) {
-                Integer code = GraphErrors.code(e);
-                if (GraphErrors.tokenRejected(code)) {
-                    log.warn("Instagram refused to refresh a token: status {}, graph code {}",
-                            e.getStatusCode().value(), code);
-                    throw new ChannelTokenExpiredException();
-                }
+                rejectToken(e, "token refresh");
                 throw e;
             }
         });
@@ -173,14 +168,31 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
 
     @Override
     public boolean isSubscribedToWebhooks(String accountId, String accessToken) {
-        SubscribedAppsResponse body = request(() -> graph.get()
-                .uri(SUBSCRIBED_APPS_PATH, accountId)
-                .headers(GraphAuth.bearer(accessToken))
-                .retrieve()
-                .body(SubscribedAppsResponse.class));
+        SubscribedAppsResponse body = request(() -> {
+            try {
+                return graph.get()
+                        .uri(SUBSCRIBED_APPS_PATH, accountId)
+                        .headers(GraphAuth.bearer(accessToken))
+                        .retrieve()
+                        .body(SubscribedAppsResponse.class);
+            } catch (RestClientResponseException e) {
+                rejectToken(e, "webhook subscription check");
+                throw e;
+            }
+        });
         return body != null && body.data() != null && body.data().stream()
                 .anyMatch(app -> app.subscribedFields() != null
                         && app.subscribedFields().contains(SUBSCRIBED_FIELDS));
+    }
+
+    /** Throws {@link ChannelTokenExpiredException} when Meta rejected the token itself, else returns. */
+    private static void rejectToken(RestClientResponseException e, String action) {
+        Integer code = GraphErrors.code(e);
+        if (GraphErrors.tokenRejected(code)) {
+            log.warn("Instagram rejected the token on a {}: status {}, graph code {}", action,
+                    e.getStatusCode().value(), code);
+            throw new ChannelTokenExpiredException();
+        }
     }
 
     private static <T> T request(Supplier<T> call) {

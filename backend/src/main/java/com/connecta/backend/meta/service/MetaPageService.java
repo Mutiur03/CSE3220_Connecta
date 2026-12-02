@@ -15,6 +15,7 @@ import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -39,8 +41,11 @@ import org.springframework.transaction.annotation.Transactional;
  * messages and message echoes, then stored with its Page token encrypted.
  *
  * <p>Tenant rule: every call runs {@link TenantAccessService#requireRole} for ADMIN. Nothing is saved until every
- * Page is subscribed, so a Meta failure leaves no half-connected Pages in the database.
+ * Page is subscribed, so a Meta failure leaves no half-connected Pages in the database; the Pages this call already
+ * subscribed are unsubscribed again unless some organization has them connected, so none stays subscribed at Meta
+ * without a row here.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MetaPageService {
@@ -100,13 +105,41 @@ public class MetaPageService {
         if (!granted.keySet().containsAll(wanted)) {
             throw new MetaPageNotAllowedException();
         }
-        for (String pageId : wanted) {
-            meta.subscribePage(pageId, granted.get(pageId).accessToken());
-        }
+        subscribeAll(wanted, granted);
         Instant now = clock.instant();
         return wanted.stream()
                 .map(pageId -> save(membership.getOrganization(), caller, granted.get(pageId), now))
                 .toList();
+    }
+
+    /**
+     * Subscribes every Page. When one fails, the Pages subscribed before it are unsubscribed again (unless an
+     * organization has them connected, so a working connection is never cut), then the failure is rethrown. A
+     * failed clean-up is logged and attached to it as suppressed.
+     */
+    private void subscribeAll(Set<String> pageIds, Map<String, MetaPage> granted) {
+        List<String> subscribed = new ArrayList<>();
+        try {
+            for (String pageId : pageIds) {
+                meta.subscribePage(pageId, granted.get(pageId).accessToken());
+                subscribed.add(pageId);
+            }
+        } catch (RuntimeException failure) {
+            subscribed.forEach(pageId -> unsubscribeUnused(granted.get(pageId), failure));
+            throw failure;
+        }
+    }
+
+    private void unsubscribeUnused(MetaPage page, RuntimeException failure) {
+        try {
+            if (pages.findAllByPageId(page.id()).isEmpty()) {
+                meta.unsubscribePage(page.id(), page.accessToken());
+            }
+        } catch (RuntimeException cleanup) {
+            log.warn("Page {} stays subscribed at Meta after a failed connect: {}", page.id(),
+                    cleanup.getClass().getSimpleName());
+            failure.addSuppressed(cleanup);
+        }
     }
 
     /** The Pages the stored grant includes, keyed by Page id. A missing grant includes none. */

@@ -193,6 +193,12 @@ app:
       enabled: true
       interval: 12h
       refresh-before: 10d
+    # At startup and every interval, each connected Page and Instagram account with a working token is checked with
+    # GET /{id}/subscribed_apps and resubscribed when the app no longer receives its messages. A failure is stored on
+    # the connection (webhookSubscriptionFailedAt) so the admin sees it.
+    subscription-check:
+      enabled: true
+      interval: 6h
     # A view-once photo arrives as the sender's echo (no media) and the receiver's normal image event, with the
     # same timestamp. hide=false keeps the received photo permanently (default); true stores only the note
     # "[Disappearing photo]" and never downloads the file. Marks of echoes expire after mark-ttl.

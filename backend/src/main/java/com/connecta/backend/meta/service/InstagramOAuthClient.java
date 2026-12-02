@@ -30,7 +30,12 @@ public interface InstagramOAuthClient {
     /** Subscribes the app to the account's message webhooks (POST /{id}/subscribed_apps, Bearer token). */
     void subscribeToWebhooks(String accountId, String accessToken);
 
-    /** Whether the app already receives the account's message webhooks (GET /{id}/subscribed_apps). */
+    /**
+     * Whether the app already receives the account's message webhooks (GET /{id}/subscribed_apps).
+     *
+     * @throws ChannelTokenExpiredException when Meta rejects the token itself (expired or revoked)
+     * @throws MetaAuthorizationFailedException on any other failure
+     */
     boolean isSubscribedToWebhooks(String accountId, String accessToken);
 
     record InstagramAccount(String userId, String username) {

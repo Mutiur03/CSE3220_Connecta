@@ -3,9 +3,13 @@ package com.connecta.backend.meta.service;
 import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -33,9 +38,14 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
     private static final String SUBSCRIBED_APPS_PATH = "/{pageId}/subscribed_apps";
     private static final String SUBSCRIBED_FIELDS = "messages,message_echoes,message_reactions,message_edits,"
             + "message_deliveries,message_reads";
+    private static final List<String> SUBSCRIBED_FIELD_LIST = Arrays.asList(SUBSCRIBED_FIELDS.split(","));
+    /** Stops following /me/accounts paging links after this many pages (25 Pages each by default). */
+    static final int MAX_PAGE_LIST_PAGES = 40;
+    private static final int HTTPS_PORT = 443;
 
     private final MetaProperties properties;
     private final RestClient graph;
+    private final String graphHost;
     private final Clock clock;
 
     @Autowired
@@ -47,6 +57,7 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
     GraphMetaOAuthClient(MetaProperties properties, RestClient.Builder restClients, Clock clock) {
         this.properties = properties;
         this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
+        this.graphHost = URI.create(GRAPH_HOST).getHost();
         this.clock = clock;
     }
 
@@ -100,18 +111,46 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         return new MetaUserToken(body.accessToken(), expiry(body.expiresIn()));
     }
 
+    /**
+     * Every granted Page: follows {@code paging.next} on the Graph host only (the link's token is dropped and sent
+     * as a Bearer header), for at most {@link #MAX_PAGE_LIST_PAGES} pages.
+     */
     @Override
     public List<MetaPage> listPages(String userAccessToken) {
-        PagesResponse body;
-        try {
-            body = graph.get()
-                    .uri(uri -> uri.path(PAGES_PATH)
-                            .queryParam("fields", "id,name,access_token")
-                            .queryParam("access_token", userAccessToken)
-                            .build())
+        PagesResponse body = pageList(() -> graph.get()
+                .uri(uri -> uri.path(PAGES_PATH)
+                        .queryParam("fields", "id,name,access_token")
+                        .queryParam("access_token", userAccessToken)
+                        .build())
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(PagesResponse.class));
+        List<MetaPage> pages = new ArrayList<>();
+        for (int read = 1; ; read++) {
+            if (body.data() != null) {
+                pages.addAll(body.data());
+            }
+            URI next = nextLink(body);
+            if (next == null) {
+                return pages;
+            }
+            if (read == MAX_PAGE_LIST_PAGES) {
+                log.warn("Meta page list stopped after {} pages; later Pages are not listed", read);
+                return pages;
+            }
+            body = pageList(() -> graph.get()
+                    .uri(next)
+                    .headers(GraphAuth.bearer(userAccessToken))
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
-                    .body(PagesResponse.class);
+                    .body(PagesResponse.class));
+        }
+    }
+
+    private static PagesResponse pageList(Supplier<PagesResponse> call) {
+        PagesResponse body;
+        try {
+            body = call.get();
         } catch (RestClientException e) {
             log.warn("Meta page list request failed: {}", e.getClass().getSimpleName());
             throw new MetaAuthorizationFailedException("Meta page list request failed", e);
@@ -119,7 +158,28 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         if (body == null) {
             throw new MetaAuthorizationFailedException("Meta returned no page list");
         }
-        return body.data() == null ? List.of() : body.data();
+        return body;
+    }
+
+    /** The next page link, only when it is https on the Graph host (no userinfo, default port), minus its token. */
+    private URI nextLink(PagesResponse body) {
+        String next = body.paging() == null ? null : body.paging().next();
+        if (next == null || next.isBlank()) {
+            return null;
+        }
+        URI link;
+        try {
+            link = URI.create(next);
+        } catch (IllegalArgumentException e) {
+            throw new MetaAuthorizationFailedException("Meta returned an unreadable paging link");
+        }
+        boolean sameHost = "https".equalsIgnoreCase(link.getScheme()) && graphHost.equalsIgnoreCase(link.getHost())
+                && link.getUserInfo() == null && (link.getPort() == -1 || link.getPort() == HTTPS_PORT);
+        if (!sameHost) {
+            log.warn("Meta page list returned a paging link to an unexpected host; it is not followed");
+            throw new MetaAuthorizationFailedException("Meta returned a paging link to an unexpected host");
+        }
+        return GraphAuth.withoutToken(link);
     }
 
     @Override
@@ -143,6 +203,47 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         }
     }
 
+    @Override
+    public void unsubscribePage(String pageId, String pageAccessToken) {
+        try {
+            graph.delete()
+                    .uri(SUBSCRIBED_APPS_PATH, pageId)
+                    .headers(GraphAuth.bearer(pageAccessToken))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            log.warn("Meta page unsubscribe request failed: {}", e.getClass().getSimpleName());
+            throw new MetaAuthorizationFailedException("Meta page unsubscribe request failed", e);
+        }
+    }
+
+    @Override
+    public boolean isPageSubscribed(String pageId, String pageAccessToken) {
+        SubscribedAppsResponse body;
+        try {
+            body = graph.get()
+                    .uri(SUBSCRIBED_APPS_PATH, pageId)
+                    .headers(GraphAuth.bearer(pageAccessToken))
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .body(SubscribedAppsResponse.class);
+        } catch (RestClientResponseException e) {
+            Integer code = GraphErrors.code(e);
+            log.warn("Meta page subscription check failed: status {}, graph code {}", e.getStatusCode().value(),
+                    code);
+            if (GraphErrors.tokenRejected(code)) {
+                throw new ChannelTokenExpiredException();
+            }
+            throw new MetaAuthorizationFailedException("Meta page subscription check failed", e);
+        } catch (RestClientException e) {
+            log.warn("Meta page subscription check failed: {}", e.getClass().getSimpleName());
+            throw new MetaAuthorizationFailedException("Meta page subscription check failed", e);
+        }
+        return body != null && body.data() != null && body.data().stream()
+                .anyMatch(app -> properties.appId().equals(app.id()) && app.subscribedFields() != null
+                        && app.subscribedFields().containsAll(SUBSCRIBED_FIELD_LIST));
+    }
+
     private Instant expiry(Long expiresInSeconds) {
         return expiresInSeconds == null ? null : clock.instant().plusSeconds(expiresInSeconds);
     }
@@ -152,8 +253,18 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
             @JsonProperty("expires_in") Long expiresIn) {
     }
 
-    /** Meta's /me/accounts response: the Pages the user granted. */
-    record PagesResponse(List<MetaPage> data) {
+    /** Meta's /me/accounts response: the Pages the user granted and the link to the next page, if any. */
+    record PagesResponse(List<MetaPage> data, Paging paging) {
+    }
+
+    record Paging(String next) {
+    }
+
+    /** The apps subscribed to a Page (GET /{page-id}/subscribed_apps): each app's id and fields. */
+    record SubscribedAppsResponse(List<SubscribedApp> data) {
+    }
+
+    record SubscribedApp(String id, @JsonProperty("subscribed_fields") List<String> subscribedFields) {
     }
 
     /** Meta's subscription response. */

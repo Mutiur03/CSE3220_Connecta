@@ -61,8 +61,11 @@ public class InstagramConnectService {
 
     /**
      * Completes the connection from Instagram's callback: verifies the state, re-checks ADMIN, exchanges the code,
-     * extends the token, stores the account with its encrypted token and subscribes it to message webhooks. A
-     * failed subscription is logged and does not fail the connection.
+     * extends the token, subscribes the account to message webhooks and only then stores it with its encrypted
+     * token. Storing publishes {@link ChannelConnectedEvent}, which starts the history import, so messages sent
+     * during the import already arrive by webhook. A failed subscription does not fail the connection: it is
+     * stored on the account ({@code webhookSubscriptionFailedAt}) for the admin to see, and the scheduled
+     * {@link WebhookSubscriptionCheckJob} retries it.
      */
     public MetaConnectedAccount completeConnection(String code, String state) {
         requireConfigured();
@@ -76,9 +79,8 @@ public class InstagramConnectService {
         MetaUserToken shortLived = client.exchangeCode(code, redirectUri());
         MetaUserToken longLived = client.extendToken(shortLived.accessToken());
         InstagramAccount account = client.fetchAccount(longLived.accessToken());
-        MetaConnectedAccount saved = save(membership, caller, account, longLived);
-        webhooks.subscribe(account.userId(), longLived.accessToken());
-        return saved;
+        boolean subscribed = webhooks.subscribe(account.userId(), longLived.accessToken());
+        return save(membership, caller, account, longLived, subscribed);
     }
 
     /** The organization's connected Instagram accounts, one page at a time. The caller must be an ADMIN of it. */
@@ -91,7 +93,7 @@ public class InstagramConnectService {
     }
 
     private MetaConnectedAccount save(Membership membership, User grantedBy, InstagramAccount account,
-            MetaUserToken token) {
+            MetaUserToken token, boolean subscribed) {
         UUID organizationId = membership.getOrganization().getId();
         MetaConnectedAccount row = accounts.findByOrganizationIdAndPlatformAndExternalAccountId(
                         organizationId, MetaConnectedAccount.PLATFORM_INSTAGRAM, account.userId())
@@ -99,6 +101,7 @@ public class InstagramConnectService {
                         MetaConnectedAccount.PLATFORM_INSTAGRAM, account.userId()));
         row.refresh(account.username(), cipher.encrypt(token.accessToken()), token.expiresAt(), grantedBy,
                 clock.instant());
+        row.recordWebhookSubscription(subscribed ? null : clock.instant());
         MetaConnectedAccount saved = accounts.save(row);
         publisher.publishEvent(new ChannelConnectedEvent(Channel.INSTAGRAM, saved.getId()));
         return saved;

@@ -73,6 +73,10 @@ public class MetaConnectedPage implements ConnectedChannelAccount {
     @Column(name = "last_webhook_at")
     private Instant lastWebhookAt;
 
+    /** When subscribing the app to this connection's message webhooks last failed; null while it is subscribed. */
+    @Column(name = "webhook_subscription_failed_at")
+    private Instant webhookSubscriptionFailedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -86,12 +90,14 @@ public class MetaConnectedPage implements ConnectedChannelAccount {
 
     /**
      * Stores the Page's current name and token, replacing whatever was there, and clears an earlier invalid mark.
-     * The caller passes the encrypted token.
+     * The caller passes the encrypted token. A Page is only stored once subscribed, so an earlier subscription
+     * failure is cleared too.
      */
     public void replace(String pageName, String pageAccessTokenEncrypted, User grantedBy, Instant now) {
         this.pageName = pageName;
         this.pageAccessTokenEncrypted = pageAccessTokenEncrypted;
         this.tokenInvalidAt = null;
+        this.webhookSubscriptionFailedAt = null;
         this.grantedBy = grantedBy;
         this.updatedAt = now;
         if (createdAt == null) {

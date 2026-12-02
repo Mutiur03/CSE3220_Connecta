@@ -236,6 +236,24 @@ class GraphInstagramOAuthClientTests {
 
             assertFalse(client.isSubscribedToWebhooks("17841", "ig-token"));
         }
+
+        @Test
+        void aRejectedTokenOnTheCheckIsAnExpiredToken() {
+            server.expect(requestTo(SUBSCRIBED_APPS_URL))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Invalid OAuth access token\",\"code\":190}}"));
+
+            assertThrows(ChannelTokenExpiredException.class, () -> client.isSubscribedToWebhooks("17841", "bad"));
+        }
+
+        @Test
+        void anotherCheckErrorIsTheGenericFailure() {
+            server.expect(requestTo(SUBSCRIBED_APPS_URL))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Temporary\",\"code\":2}}"));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.isSubscribedToWebhooks("17841", "t"));
+        }
     }
 
     private static org.hamcrest.Matcher<String> startsWithUrl(String prefix) {

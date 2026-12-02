@@ -160,6 +160,52 @@ class MetaPageServiceTests {
             assertThrows(MetaAuthorizationFailedException.class,
                     () -> service.connect("sub", acme.getId(), List.of("p1")));
             verify(pages, never()).save(any());
+            verify(meta, never()).unsubscribePage(anyString(), anyString());
+        }
+
+        @Test
+        void aLaterPageFailingUnsubscribesTheEarlierOneSubscribedByThisCall() {
+            grantTwoPages();
+            MetaAuthorizationFailedException failure = new MetaAuthorizationFailedException("subscribe failed");
+            doThrow(failure).when(meta).subscribePage("p2", "page-token-2");
+            when(pages.findAllByPageId("p1")).thenReturn(List.of());
+
+            MetaAuthorizationFailedException thrown = assertThrows(MetaAuthorizationFailedException.class,
+                    () -> service.connect("sub", acme.getId(), List.of("p1", "p2")));
+
+            assertSame(failure, thrown);
+            verify(meta).unsubscribePage("p1", "page-token-1");
+            verify(meta, never()).unsubscribePage(eq("p2"), anyString());
+            verify(pages, never()).save(any());
+        }
+
+        @Test
+        void aPageAnOrganizationAlreadyConnectedStaysSubscribed() {
+            grantTwoPages();
+            doThrow(new MetaAuthorizationFailedException("subscribe failed"))
+                    .when(meta).subscribePage("p2", "page-token-2");
+            when(pages.findAllByPageId("p1")).thenReturn(List.of(new MetaConnectedPage(acme, "p1")));
+
+            assertThrows(MetaAuthorizationFailedException.class,
+                    () -> service.connect("sub", acme.getId(), List.of("p1", "p2")));
+
+            verify(meta, never()).unsubscribePage(anyString(), anyString());
+        }
+
+        @Test
+        void aFailedCleanupIsAttachedToTheOriginalFailure() {
+            grantTwoPages();
+            MetaAuthorizationFailedException cleanup = new MetaAuthorizationFailedException("unsubscribe failed");
+            doThrow(new MetaAuthorizationFailedException("subscribe failed"))
+                    .when(meta).subscribePage("p2", "page-token-2");
+            when(pages.findAllByPageId("p1")).thenReturn(List.of());
+            doThrow(cleanup).when(meta).unsubscribePage("p1", "page-token-1");
+
+            MetaAuthorizationFailedException thrown = assertThrows(MetaAuthorizationFailedException.class,
+                    () -> service.connect("sub", acme.getId(), List.of("p1", "p2")));
+
+            assertEquals("subscribe failed", thrown.getMessage());
+            assertSame(cleanup, thrown.getSuppressed()[0]);
         }
 
         @Test
