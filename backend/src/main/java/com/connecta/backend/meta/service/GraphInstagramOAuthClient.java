@@ -140,10 +140,8 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     @Override
     public InstagramAccount fetchAccount(String longLivedToken) {
         AccountResponse body = request(() -> graph.get()
-                .uri(uri -> uri.path("/me")
-                        .queryParam("fields", "user_id,username")
-                        .queryParam("access_token", longLivedToken)
-                        .build())
+                .uri(uri -> uri.path("/me").queryParam("fields", "user_id,username").build())
+                .headers(GraphAuth.bearer(longLivedToken))
                 .retrieve()
                 .body(AccountResponse.class));
         if (body == null || body.userId() == null || body.userId().isBlank()) {
@@ -212,7 +210,7 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
             return call.get();
         } catch (RestClientException e) {
             log.warn("Instagram request failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Instagram request failed", e);
+            throw new MetaAuthorizationFailedException("Instagram request failed", GraphAuth.scrubbed(e));
         }
     }
 

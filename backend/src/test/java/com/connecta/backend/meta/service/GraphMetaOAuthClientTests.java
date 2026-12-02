@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -15,6 +16,7 @@ import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.meta.service.MetaOAuthClient.MetaPage;
 import com.connecta.backend.meta.service.MetaOAuthClient.MetaUserToken;
 import com.connecta.backend.support.TestClock;
+import java.io.IOException;
 import java.time.Clock;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +27,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.RequestMatcher;
 import org.springframework.web.client.RestClient;
 
 class GraphMetaOAuthClientTests {
@@ -66,7 +69,9 @@ class GraphMetaOAuthClientTests {
         @Test
         void exchangeCodeReadsTheShortLivedToken() {
             graph.expect(requestTo(startsWith(TOKEN_URL)))
+                    .andExpect(method(HttpMethod.GET))
                     .andExpect(queryParam("code", "the-code"))
+                    .andExpect(queryParam("client_secret", "test-app-secret"))
                     .andRespond(withSuccess("{\"access_token\":\"short\",\"expires_in\":3600}",
                             MediaType.APPLICATION_JSON));
 
@@ -80,8 +85,10 @@ class GraphMetaOAuthClientTests {
         @Test
         void extendTokenAsksForALongLivedTokenThroughFbExchange() {
             graph.expect(requestTo(startsWith(TOKEN_URL)))
+                    .andExpect(method(HttpMethod.GET))
                     .andExpect(queryParam("grant_type", "fb_exchange_token"))
                     .andExpect(queryParam("fb_exchange_token", "short"))
+                    .andExpect(queryParam("client_secret", "test-app-secret"))
                     .andRespond(withSuccess("{\"access_token\":\"long\",\"expires_in\":5184000}",
                             MediaType.APPLICATION_JSON));
 
@@ -112,8 +119,8 @@ class GraphMetaOAuthClientTests {
 
         @Test
         void listPagesReadsEachPageWithItsToken() {
-            graph.expect(requestTo(startsWith(PAGES_URL)))
-                    .andExpect(queryParam("access_token", "user-token"))
+            graph.expect(requestTo(PAGES_URL + "?fields=id,name,access_token"))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
                     .andRespond(withSuccess("{\"data\":[{\"id\":\"p1\",\"name\":\"Page One\",\"access_token\":\"t1\"},"
                             + "{\"id\":\"p2\",\"name\":\"Page Two\",\"access_token\":\"t2\"}]}",
                             MediaType.APPLICATION_JSON));
@@ -130,7 +137,8 @@ class GraphMetaOAuthClientTests {
                     .andExpect(method(HttpMethod.POST))
                     .andExpect(queryParam("subscribed_fields",
                             "messages,message_echoes,message_reactions,message_edits,message_deliveries,message_reads"))
-                    .andExpect(queryParam("access_token", "t1"))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer t1"))
+                    .andExpect(noCredentialInUri())
                     .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
 
             client.subscribePage("p1", "t1");
@@ -158,7 +166,8 @@ class GraphMetaOAuthClientTests {
         void fetchUserIdReadsTheAppScopedIdFromMe() {
             graph.expect(requestTo(startsWith("https://graph.facebook.com/v27.0/me?")))
                     .andExpect(queryParam("fields", "id"))
-                    .andExpect(queryParam("access_token", "user-token"))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                    .andExpect(noCredentialInUri())
                     .andRespond(withSuccess("{\"id\":\"10158\"}", MediaType.APPLICATION_JSON));
 
             assertEquals("10158", client.fetchUserId("user-token"));
@@ -280,5 +289,53 @@ class GraphMetaOAuthClientTests {
 
     private static org.hamcrest.Matcher<String> startsWith(String prefix) {
         return org.hamcrest.Matchers.startsWith(prefix);
+    }
+
+    @Nested
+    class NoCredentialInUrlsOrExceptions {
+
+        private static final String SECRET = "test-app-secret";
+
+        @Test
+        void aTransportFailureOnTheCodeExchangeLeaksNeitherTheCodeNorTheSecret() {
+            graph.expect(ExpectedCount.twice(), request -> { }).andRespond(request -> {
+                throw new IOException("I/O error on GET request for \"" + request.getURI() + "\": Connection reset");
+            });
+
+            assertNoneMentions(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.exchangeCode("the-code", "https://api.example.com/cb")), SECRET, "the-code");
+            assertNoneMentions(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.extendToken("short-token-value")), SECRET, "short-token-value");
+        }
+
+        @Test
+        void aTransportFailureOnTheUserTokenCallsLeaksNoToken() {
+            graph.expect(ExpectedCount.times(3), request -> { }).andRespond(request -> {
+                throw new IOException("I/O error on GET request for \"" + request.getURI() + "\": timed out");
+            });
+
+            assertNoneMentions(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.listPages("user-token-value")), "user-token-value");
+            assertNoneMentions(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.fetchUserId("user-token-value")), "user-token-value");
+            assertNoneMentions(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.subscribePage("p1", "user-token-value")), "user-token-value");
+        }
+
+        private void assertNoneMentions(Throwable error, String... secrets) {
+            for (Throwable t = error; t != null; t = t.getCause()) {
+                for (String secret : secrets) {
+                    assertFalse(String.valueOf(t.getMessage()).contains(secret), t.getMessage());
+                }
+            }
+        }
+    }
+
+    /** The request URI carries no credential parameter (the token is in the Authorization header). */
+    private static RequestMatcher noCredentialInUri() {
+        return request -> {
+            String uri = request.getURI().toString();
+            assertFalse(uri.contains("access_token") || uri.contains("client_secret"), uri);
+        };
     }
 }

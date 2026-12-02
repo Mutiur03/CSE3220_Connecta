@@ -290,7 +290,7 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
                 throw e;
             } catch (RestClientException e) {
                 log.warn("Meta history request failed: {}", e.getClass().getSimpleName());
-                throw new HistoryFetchException("Meta history request failed", e);
+                throw new HistoryFetchException("Meta history request failed", GraphAuth.scrubbed(e));
             }
         }
 

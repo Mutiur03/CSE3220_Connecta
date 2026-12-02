@@ -149,7 +149,7 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
             throw mapIoError(e);
         } catch (RestClientException e) {
             log.warn("Meta send outcome unknown, the response could not be read: {}", e.getClass().getSimpleName());
-            throw new ChannelDeliveryUnknownException(e);
+            throw new ChannelDeliveryUnknownException(GraphAuth.scrubbed(e));
         }
         if (response == null || response.messageId() == null || response.messageId().isBlank()) {
             throw new ChannelSendFailedException("Meta returned no message id");
@@ -167,10 +167,10 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException
                 || cause instanceof UnknownHostException) {
             log.warn("Meta send failed, no connection: {}", cause.getClass().getSimpleName());
-            return new ChannelSendFailedException("Meta send failed", e);
+            return new ChannelSendFailedException("Meta send failed", GraphAuth.scrubbed(e));
         }
         log.warn("Meta send outcome unknown: {}", cause == null ? "none" : cause.getClass().getSimpleName());
-        return new ChannelDeliveryUnknownException(e);
+        return new ChannelDeliveryUnknownException(GraphAuth.scrubbed(e));
     }
 
     private static RuntimeException mapError(RestClientResponseException e) {

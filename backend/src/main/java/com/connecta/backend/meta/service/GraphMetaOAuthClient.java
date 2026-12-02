@@ -94,6 +94,7 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
                 .queryParam("fb_exchange_token", shortLivedToken));
     }
 
+    /** GET with the query Meta documents for these two exchanges; failures are rethrown with a scrubbed cause. */
     private MetaUserToken requestToken(UnaryOperator<UriBuilder> query) {
         TokenResponse body;
         try {
@@ -104,7 +105,7 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
                     .body(TokenResponse.class);
         } catch (RestClientException e) {
             log.warn("Meta token request failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Meta token request failed", e);
+            throw new MetaAuthorizationFailedException("Meta token request failed", GraphAuth.scrubbed(e));
         }
         if (body == null || body.accessToken() == null || body.accessToken().isBlank()) {
             throw new MetaAuthorizationFailedException("Meta returned no access token");
@@ -119,10 +120,8 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
     @Override
     public List<MetaPage> listPages(String userAccessToken) {
         PagesResponse body = pageList(() -> graph.get()
-                .uri(uri -> uri.path(PAGES_PATH)
-                        .queryParam("fields", "id,name,access_token")
-                        .queryParam("access_token", userAccessToken)
-                        .build())
+                .uri(uri -> uri.path(PAGES_PATH).queryParam("fields", "id,name,access_token").build())
+                .headers(GraphAuth.bearer(userAccessToken))
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .body(PagesResponse.class));
@@ -154,7 +153,7 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
             body = call.get();
         } catch (RestClientException e) {
             log.warn("Meta page list request failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Meta page list request failed", e);
+            throw new MetaAuthorizationFailedException("Meta page list request failed", GraphAuth.scrubbed(e));
         }
         if (body == null) {
             throw new MetaAuthorizationFailedException("Meta returned no page list");
@@ -190,14 +189,14 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
             body = graph.post()
                     .uri(uri -> uri.path(SUBSCRIBED_APPS_PATH)
                             .queryParam("subscribed_fields", SUBSCRIBED_FIELDS)
-                            .queryParam("access_token", pageAccessToken)
                             .build(pageId))
+                    .headers(GraphAuth.bearer(pageAccessToken))
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
                     .body(SuccessResponse.class);
         } catch (RestClientException e) {
             log.warn("Meta page subscribe request failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Meta page subscribe request failed", e);
+            throw new MetaAuthorizationFailedException("Meta page subscribe request failed", GraphAuth.scrubbed(e));
         }
         if (body == null || !body.success()) {
             throw new MetaAuthorizationFailedException("Meta did not subscribe the page");
@@ -214,7 +213,7 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
                     .toBodilessEntity();
         } catch (RestClientException e) {
             log.warn("Meta page unsubscribe request failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Meta page unsubscribe request failed", e);
+            throw new MetaAuthorizationFailedException("Meta page unsubscribe request failed", GraphAuth.scrubbed(e));
         }
     }
 
@@ -235,10 +234,10 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
             if (GraphErrors.tokenRejected(code)) {
                 throw new ChannelTokenExpiredException();
             }
-            throw new MetaAuthorizationFailedException("Meta page subscription check failed", e);
+            throw new MetaAuthorizationFailedException("Meta page subscription check failed", GraphAuth.scrubbed(e));
         } catch (RestClientException e) {
             log.warn("Meta page subscription check failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Meta page subscription check failed", e);
+            throw new MetaAuthorizationFailedException("Meta page subscription check failed", GraphAuth.scrubbed(e));
         }
         return body != null && body.data() != null && body.data().stream()
                 .anyMatch(app -> properties.appId().equals(app.id()) && app.subscribedFields() != null
@@ -250,16 +249,14 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         UserResponse body;
         try {
             body = graph.get()
-                    .uri(uri -> uri.path(ME_PATH)
-                            .queryParam("fields", "id")
-                            .queryParam("access_token", userAccessToken)
-                            .build())
+                    .uri(uri -> uri.path(ME_PATH).queryParam("fields", "id").build())
+                    .headers(GraphAuth.bearer(userAccessToken))
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
                     .body(UserResponse.class);
         } catch (RestClientException e) {
             log.warn("Meta user lookup failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Meta user lookup failed", e);
+            throw new MetaAuthorizationFailedException("Meta user lookup failed", GraphAuth.scrubbed(e));
         }
         if (body == null || body.id() == null || body.id().isBlank()) {
             throw new MetaAuthorizationFailedException("Meta returned no user id");
