@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -42,7 +43,7 @@ import org.springframework.web.client.RestClient;
 class MessengerHistoryClientTests {
 
     private static final GraphRateLimiter LIMITER = new GraphRateLimiter(MetaRateLimitProperties.defaults(),
-            Clock.systemUTC());
+            Clock.systemUTC(), new MessagingMetrics(new SimpleMeterRegistry()));
 
     private static final String BASE = "https://graph.facebook.com/v27.0/page-1/conversations";
     private static final MetaProperties META = new MetaProperties("app", "secret", "v27.0", "config",

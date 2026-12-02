@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.connecta.backend.support.SharedPostgres;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,7 +78,7 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
         ChannelClientFactory instagramOnlyFactory(MetaConnectedAccountRepository accounts, TokenCipher cipher,
                 MetaTokenStore tokens, MetaProperties properties) {
             return new ChannelClientFactory(List.of(
-                    new InstagramChannelClient(accounts, cipher, tokens, properties, builder)));
+                    new InstagramChannelClient(accounts, cipher, tokens, properties, builder, new MessagingMetrics(new SimpleMeterRegistry()))));
         }
     }
 

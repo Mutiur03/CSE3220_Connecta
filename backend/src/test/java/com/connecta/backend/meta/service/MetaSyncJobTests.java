@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,12 +41,13 @@ class MetaSyncJobTests {
     private final HistoryImportService imports = mock(HistoryImportService.class);
     private final HistoryAccountStore store = mock(HistoryAccountStore.class);
     private final GraphRateLimiter rateLimiter = mock(GraphRateLimiter.class);
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final PendingHistoryImport page = new PendingHistoryImport(Channel.MESSENGER, UUID.randomUUID());
     private final PendingHistoryImport instagram = new PendingHistoryImport(Channel.INSTAGRAM, UUID.randomUUID());
     private final PendingHistoryImport otherPage = new PendingHistoryImport(Channel.MESSENGER, UUID.randomUUID());
 
     private MetaSyncJob job(MetaSyncProperties properties, Executor executor) {
-        return new MetaSyncJob(imports, store, properties, executor, rateLimiter, Clock.fixed(NOW, ZoneOffset.UTC));
+        return new MetaSyncJob(imports, store, properties, executor, rateLimiter, Clock.fixed(NOW, ZoneOffset.UTC), new MessagingMetrics(meters));
     }
 
     private static Optional<HistoryImportResult> stored(int inserted) {
@@ -315,6 +317,50 @@ class MetaSyncJobTests {
             queued.remove(0).run();
             job.sync();
             assertEquals(1, queued.size(), "the run is over, the next one starts");
+        }
+    }
+
+    @Nested
+    class Meters {
+
+        @Test
+        void aRunCountsItsAccountsByResultAndRecordsItsDuration() {
+            when(store.connected()).thenReturn(List.of(page, instagram, otherPage));
+            when(imports.syncRecent(Channel.MESSENGER, page.accountId(), FIRST_RUN, BUDGET)).thenReturn(stored(1));
+            when(imports.syncRecent(Channel.INSTAGRAM, instagram.accountId(), FIRST_RUN, BUDGET))
+                    .thenThrow(new HistoryImportInProgressException());
+            when(imports.syncRecent(Channel.MESSENGER, otherPage.accountId(), FIRST_RUN, BUDGET))
+                    .thenThrow(new IllegalStateException("token abc"));
+
+            job(ON, Runnable::run).sync();
+
+            assertEquals(1, MeterCounts.of(meters, "meta.sync.accounts", "result", "synced"));
+            assertEquals(1, MeterCounts.of(meters, "meta.sync.accounts", "result", "skipped"));
+            assertEquals(1, MeterCounts.of(meters, "meta.sync.accounts", "result", "failed"));
+            assertEquals(1, MeterCounts.of(meters, "meta.sync.runs", "result", "completed"));
+            assertEquals(1, meters.get("meta.sync.duration").timer().count());
+        }
+
+        @Test
+        void aRunThatCouldNotListTheAccountsIsCountedFailed() {
+            when(store.connected()).thenThrow(new IllegalStateException("db"));
+
+            job(ON, Runnable::run).sync();
+
+            assertEquals(1, MeterCounts.of(meters, "meta.sync.runs", "result", "failed"));
+        }
+
+        @Test
+        void aBackedOffAccountIsCountedBackedOffAndAnAppBackOffPausesTheRun() {
+            when(store.connected()).thenReturn(List.of(page, instagram));
+            when(rateLimiter.backedOff(page.accountId())).thenReturn(true);
+            when(rateLimiter.appBackedOff()).thenReturn(false, true);
+            when(imports.syncRecent(any(), any(), any(), any())).thenReturn(stored(0));
+
+            job(ON, Runnable::run).sync();
+
+            assertEquals(1, MeterCounts.of(meters, "meta.sync.accounts", "result", "backed_off"));
+            assertEquals(1, MeterCounts.of(meters, "meta.sync.runs", "result", "paused"));
         }
     }
 }

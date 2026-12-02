@@ -24,7 +24,8 @@ import org.springframework.web.client.RestClientResponseException;
  * (URL and auth) and the attachment kinds their channel delivers. When Meta rejects the token (Graph 190 or a
  * revoked permission) the connection is marked invalid in its own short transaction and
  * {@link ChannelTokenExpiredException} is thrown. A rate limit (Graph code 4, 17, 32, 613 or a business use case
- * code) is {@link ChannelThrottledException}. A send is never retried here, whatever the failure.
+ * code) is {@link ChannelThrottledException}. A send is never retried here, whatever the failure. Every request made
+ * to Meta is counted in {@code messaging.send} by channel and outcome (see {@link MessagingMetrics}).
  */
 @Slf4j
 abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelClient {
@@ -40,10 +41,12 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
 
     private final TokenCipher cipher;
     private final MetaTokenStore tokens;
+    private final MessagingMetrics metrics;
 
-    protected GraphMessagingClient(TokenCipher cipher, MetaTokenStore tokens) {
+    protected GraphMessagingClient(TokenCipher cipher, MetaTokenStore tokens, MessagingMetrics metrics) {
         this.cipher = cipher;
         this.tokens = tokens;
+        this.metrics = metrics;
     }
 
     /** The connected Page or account that sends for the conversation, with its encrypted token. */
@@ -111,10 +114,16 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         ConnectionToken connection = connectionOf(conversation);
         String token = cipher.decrypt(connection.encryptedToken());
         try {
-            return post(messagesRequest(token), body);
+            String messageId = post(messagesRequest(token), body);
+            metrics.send(channel(), MessagingMetrics.SendOutcome.SENT);
+            return messageId;
         } catch (ChannelTokenExpiredException expired) {
+            metrics.send(channel(), MessagingMetrics.SendOutcome.TOKEN_REJECTED);
             markInvalid(connection, expired);
             throw expired;
+        } catch (RuntimeException failed) {
+            metrics.send(channel(), MessagingMetrics.SendOutcome.of(failed));
+            throw failed;
         }
     }
 

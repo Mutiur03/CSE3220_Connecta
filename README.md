@@ -458,9 +458,9 @@ Starts PostgreSQL, the backend `app` (<http://localhost:8080>, production settin
 ## Monitoring
 Actuator exposes `health` (public), and `info`, `metrics` and `prometheus` (ADMIN access token; `/actuator/prometheus` also accepts
 the shared `X-Scrape-Token` header that Prometheus sends, set by `METRICS_SCRAPE_TOKEN`). Config lives in `ops/`:
-`ops/prometheus/prometheus.yml` (local) and `prometheus.prod.yml` (production) scrape `/actuator/prometheus`, `alerts.yml` holds four alert
-rules (backend down, 5xx rate, DB pool, disk; no Alertmanager, so they are only visible in the UI), and
-`ops/grafana/connecta-dashboard.json` is a Grafana dashboard (JVM heap, request rate, p95 latency, 5xx rate, DB pool), provisioned from
+`ops/prometheus/prometheus.yml` (local) and `prometheus.prod.yml` (production) scrape `/actuator/prometheus`, `alerts.yml` holds nine alert
+rules (backend down, 5xx rate, DB pool, disk, plus five messaging rules: webhook backlog age, failed webhook events, send failure ratio, token refresh, sync failures; meters in `docs/meta-webhooks.md`; no Alertmanager, so they are only visible in the UI), and
+`ops/grafana/connecta-dashboard.json` is a Grafana dashboard (JVM heap, request rate, p95 latency, 5xx rate, DB pool, and a Messaging row: webhook processing and backlog, send outcomes, sync and import, token refresh, Graph back-offs, executors), provisioned from
 `ops/grafana/provisioning/`. In production the optional `deploy/docker-compose.monitoring.yml` (started by hand on the server)
 runs Prometheus, Grafana and node-exporter on the internal network; Grafana is bound to `127.0.0.1:3001` of the server (SSH tunnel).
 Backend logs are JSON lines in production. Dashboard tour, alert meanings and the runbook: [docs/operations.md](docs/operations.md).

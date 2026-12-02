@@ -27,14 +27,14 @@ class InstagramChannelClient extends GraphMessagingClient {
 
     @Autowired
     InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaTokenStore tokens,
-            MetaProperties properties, MetaHttpProperties http) {
-        this(accounts, cipher, tokens, properties, MetaRestClients.timed(http));
+            MetaProperties properties, MetaHttpProperties http, MessagingMetrics metrics) {
+        this(accounts, cipher, tokens, properties, MetaRestClients.timed(http), metrics);
     }
 
     /** The builder is a parameter so tests can bind a mock server to it. */
     InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaTokenStore tokens,
-            MetaProperties properties, RestClient.Builder restClients) {
-        super(cipher, tokens);
+            MetaProperties properties, RestClient.Builder restClients, MessagingMetrics metrics) {
+        super(cipher, tokens, metrics);
         this.accounts = accounts;
         this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
     }

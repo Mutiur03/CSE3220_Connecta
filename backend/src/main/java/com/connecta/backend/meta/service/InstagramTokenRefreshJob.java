@@ -34,6 +34,7 @@ class InstagramTokenRefreshJob {
     private final TokenCipher cipher;
     private final InstagramTokenRefreshProperties properties;
     private final Clock clock;
+    private final MessagingMetrics metrics;
 
     @Scheduled(fixedDelayString = "${app.meta.token-refresh.interval:12h}",
             initialDelayString = "${app.meta.token-refresh.interval:12h}")
@@ -71,11 +72,14 @@ class InstagramTokenRefreshJob {
                 log.info("Instagram account {} changed during its token refresh; the stored token is kept",
                         account.getId());
             }
+            metrics.tokenRefresh(MessagingMetrics.TokenRefresh.REFRESHED);
             return true;
         } catch (ChannelTokenExpiredException e) {
+            metrics.tokenRefresh(MessagingMetrics.TokenRefresh.INVALID);
             markInvalid(account, oldToken);
             return false;
         } catch (RuntimeException e) {
+            metrics.tokenRefresh(MessagingMetrics.TokenRefresh.ERROR);
             log.warn("Instagram token refresh of account {} failed: {}", account.getId(),
                     e.getClass().getSimpleName());
             return false;

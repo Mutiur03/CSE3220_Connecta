@@ -24,14 +24,14 @@ class MessengerChannelClient extends GraphMessagingClient {
 
     @Autowired
     MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaTokenStore tokens,
-            MetaProperties properties, MetaHttpProperties http) {
-        this(pages, cipher, tokens, properties, MetaRestClients.timed(http));
+            MetaProperties properties, MetaHttpProperties http, MessagingMetrics metrics) {
+        this(pages, cipher, tokens, properties, MetaRestClients.timed(http), metrics);
     }
 
     /** The builder is a parameter so tests can bind a mock server to it. */
     MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaTokenStore tokens,
-            MetaProperties properties, RestClient.Builder restClients) {
-        super(cipher, tokens);
+            MetaProperties properties, RestClient.Builder restClients, MessagingMetrics metrics) {
+        super(cipher, tokens, metrics);
         this.pages = pages;
         this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
     }

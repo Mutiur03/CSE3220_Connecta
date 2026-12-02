@@ -56,6 +56,7 @@ public class HistoryImportService {
     private final HistoryImportProperties limits;
     private final Clock clock;
     private final GraphRateLimiter rateLimiter;
+    private final MessagingMetrics metrics;
     private final Set<UUID> running = ConcurrentHashMap.newKeySet();
 
     /**
@@ -90,7 +91,32 @@ public class HistoryImportService {
         return read(channel, accountId, bounds, clock.instant().plus(budget), false);
     }
 
+    /** Runs the read and counts its result and duration ({@code meta.history.import}). */
     private Optional<HistoryImportResult> read(Channel channel, UUID accountId, HistoryBounds bounds,
+            Instant deadline, boolean full) {
+        long started = System.nanoTime();
+        MessagingMetrics.ImportResult outcome = MessagingMetrics.ImportResult.FAILED;
+        try {
+            Optional<HistoryImportResult> result = readAccount(channel, accountId, bounds, deadline, full);
+            outcome = result.isPresent() ? MessagingMetrics.ImportResult.COMPLETED
+                    : MessagingMetrics.ImportResult.MISSING;
+            return result;
+        } catch (HistoryImportInProgressException e) {
+            outcome = MessagingMetrics.ImportResult.IN_PROGRESS;
+            throw e;
+        } catch (GraphThrottledException e) {
+            outcome = MessagingMetrics.ImportResult.THROTTLED;
+            throw e;
+        } catch (HistoryPermissionException e) {
+            outcome = MessagingMetrics.ImportResult.PERMISSION;
+            throw e;
+        } finally {
+            metrics.historyImport(full ? MessagingMetrics.ImportKind.FULL : MessagingMetrics.ImportKind.SYNC,
+                    outcome, Duration.ofNanos(System.nanoTime() - started));
+        }
+    }
+
+    private Optional<HistoryImportResult> readAccount(Channel channel, UUID accountId, HistoryBounds bounds,
             Instant deadline, boolean full) {
         if (rateLimiter.backedOff(accountId)) {
             throw new GraphThrottledException(rateLimiter.appBackedOff() ? GraphThrottledException.Scope.APP

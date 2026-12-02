@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static com.connecta.backend.inbox.domain.ReplyEligibility.STANDARD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -65,6 +66,7 @@ class GraphMessagingClientTests {
     private final ExecutorService serverThreads = Executors.newCachedThreadPool();
     private MetaConnectedPageRepository pages;
     private TokenCipher cipher;
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
@@ -87,7 +89,7 @@ class GraphMessagingClientTests {
         JdkClientHttpRequestFactory timed = MetaRestClients.requestFactory(http);
         ClientHttpRequestFactory local = (uri, method) -> timed.createRequest(
                 URI.create("http://127.0.0.1:" + port + uri.getRawPath()), method);
-        return new MessengerChannelClient(pages, cipher, mock(MetaTokenStore.class), PROPERTIES, RestClient.builder().requestFactory(local));
+        return new MessengerChannelClient(pages, cipher, mock(MetaTokenStore.class), PROPERTIES, RestClient.builder().requestFactory(local), new MessagingMetrics(meters));
     }
 
     @Nested
@@ -133,9 +135,10 @@ class GraphMessagingClientTests {
             RestClient.Builder builder = RestClient.builder();
             MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
             server.expect(request -> { }).andRespond(withSuccess("not json", MediaType.APPLICATION_JSON));
-            MessengerChannelClient client = new MessengerChannelClient(pages, cipher, mock(MetaTokenStore.class), PROPERTIES, builder);
+            MessengerChannelClient client = new MessengerChannelClient(pages, cipher, mock(MetaTokenStore.class), PROPERTIES, builder, new MessagingMetrics(meters));
 
             assertThrows(ChannelDeliveryUnknownException.class, () -> client.send(thread, "hello", STANDARD));
+            assertEquals(1, MeterCounts.of(meters, "messaging.send", "channel", "messenger", "outcome", "unknown"));
         }
 
         private static void awaitQuietly(CountDownLatch latch) {

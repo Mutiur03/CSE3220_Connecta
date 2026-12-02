@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static com.connecta.backend.inbox.domain.ReplyEligibility.STANDARD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -73,7 +74,7 @@ class InstagramChannelClientTests {
         tokens = mock(MetaTokenStore.class);
         when(accounts.findByOrganizationIdAndPlatform(any(UUID.class), eq("INSTAGRAM"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(account)));
-        client = new InstagramChannelClient(accounts, cipher, tokens, properties, builder);
+        client = new InstagramChannelClient(accounts, cipher, tokens, properties, builder, new MessagingMetrics(new SimpleMeterRegistry()));
         thread = new Conversation(organization, Channel.INSTAGRAM, "igsid-1");
     }
 

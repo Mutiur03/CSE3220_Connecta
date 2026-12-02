@@ -3,6 +3,7 @@ package com.connecta.backend.meta.service;
 import com.connecta.backend.config.MetaSyncConfig;
 import com.connecta.backend.config.MetaSyncProperties;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -50,16 +51,19 @@ class MetaSyncJob {
     private final Executor executor;
     private final GraphRateLimiter rateLimiter;
     private final Clock clock;
+    private final MessagingMetrics metrics;
     private final AtomicBoolean running = new AtomicBoolean();
 
     MetaSyncJob(HistoryImportService imports, HistoryAccountStore store, MetaSyncProperties properties,
-            @Qualifier(MetaSyncConfig.EXECUTOR) Executor executor, GraphRateLimiter rateLimiter, Clock clock) {
+            @Qualifier(MetaSyncConfig.EXECUTOR) Executor executor, GraphRateLimiter rateLimiter, Clock clock,
+            MessagingMetrics metrics) {
         this.imports = imports;
         this.store = store;
         this.properties = properties;
         this.executor = executor;
         this.rateLimiter = rateLimiter;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -90,6 +94,8 @@ class MetaSyncJob {
      * when every worker is done, so a run is one unit: the next one starts only after it.
      */
     void syncAll() {
+        long started = System.nanoTime();
+        MessagingMetrics.SyncRun result = MessagingMetrics.SyncRun.FAILED;
         try {
             List<PendingHistoryImport> accounts = store.connected();
             Run run = new Run(interleaveByOrganization(accounts));
@@ -104,9 +110,11 @@ class MetaSyncJob {
             work(run);
             CompletableFuture.allOf(helpers.toArray(CompletableFuture[]::new)).join();
             report(run);
+            result = run.queue.isEmpty() ? MessagingMetrics.SyncRun.COMPLETED : MessagingMetrics.SyncRun.PAUSED;
         } catch (RuntimeException e) {
             log.warn("Message sync could not run: {}", e.getClass().getSimpleName());
         } finally {
+            metrics.syncRun(result, Duration.ofNanos(System.nanoTime() - started));
             running.set(false);
         }
     }
@@ -126,20 +134,25 @@ class MetaSyncJob {
     private void syncOne(PendingHistoryImport account, Run run) {
         if (rateLimiter.backedOff(account.accountId())) {
             run.backedOff.incrementAndGet();
+            metrics.syncAccount(MessagingMetrics.SyncAccount.BACKED_OFF);
             return;
         }
         try {
             run.stored.addAndGet(imports.syncRecent(account.channel(), account.accountId(), boundsFor(account),
                     properties.accountBudget()).map(HistoryImportResult::messagesInserted).orElse(0));
+            metrics.syncAccount(MessagingMetrics.SyncAccount.SYNCED);
         } catch (HistoryImportInProgressException e) {
+            metrics.syncAccount(MessagingMetrics.SyncAccount.SKIPPED);
             log.debug("Message sync skipped for {} account {}: import running", account.channel(),
                     account.accountId());
         } catch (GraphThrottledException e) {
             run.backedOff.incrementAndGet();
+            metrics.syncAccount(MessagingMetrics.SyncAccount.BACKED_OFF);
             log.info("Message sync of {} account {} throttled by Meta ({})", account.channel(),
                     account.accountId(), e.scope());
         } catch (RuntimeException e) {
             run.failed.incrementAndGet();
+            metrics.syncAccount(MessagingMetrics.SyncAccount.FAILED);
             log.warn("Message sync of {} account {} failed: {}", account.channel(), account.accountId(),
                     e.getClass().getSimpleName());
         }

@@ -1,5 +1,7 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -32,12 +34,13 @@ class WebhookSubscriptionCheckJobTests {
     private final MetaOAuthClient pagesClient = mock(MetaOAuthClient.class);
     private final InstagramOAuthClient instagramClient = mock(InstagramOAuthClient.class);
     private final MetaTokenStore store = mock(MetaTokenStore.class);
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final TokenCipher cipher = new TokenCipher(new MetaProperties("a", "s", "v27.0", "c", "https://x", KEY));
     private final WebhookSubscriptionCheckJob job = job(WebhookSubscriptionCheckProperties.defaults());
 
     private WebhookSubscriptionCheckJob job(WebhookSubscriptionCheckProperties properties) {
         return new WebhookSubscriptionCheckJob(pagesClient, instagramClient, store, cipher, properties,
-                TestClock.FIXED);
+                TestClock.FIXED, new MessagingMetrics(meters));
     }
 
     private MetaConnectedPage page(String pageId, String token) {
@@ -191,5 +194,24 @@ class WebhookSubscriptionCheckJobTests {
 
         verify(pagesClient).subscribePage("p1", "t1");
         verify(instagramClient).subscribeToWebhooks("111", "t2");
+    }
+
+    @Test
+    void everyCheckIsCountedByItsOutcome() {
+        MetaConnectedPage healthy = page("p1", "t1");
+        MetaConnectedPage lost = page("p2", "t2");
+        MetaConnectedPage rejected = page("p3", "t3");
+        MetaConnectedPage broken = page("p4", "t4");
+        stored(List.of(healthy, lost, rejected, broken), List.of());
+        when(pagesClient.isPageSubscribed("p1", "t1")).thenReturn(true);
+        when(pagesClient.isPageSubscribed("p2", "t2")).thenReturn(false);
+        when(pagesClient.isPageSubscribed("p3", "t3")).thenThrow(new ChannelTokenExpiredException());
+        when(pagesClient.isPageSubscribed("p4", "t4")).thenThrow(new IllegalStateException("down"));
+
+        job.checkAll();
+
+        for (String result : List.of("healthy", "resubscribed", "invalid", "failed")) {
+            assertEquals(1, MeterCounts.of(meters, "meta.subscription.check", "result", result), result);
+        }
     }
 }

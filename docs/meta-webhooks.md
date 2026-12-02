@@ -173,3 +173,27 @@ Instagram sends a view-once photo as two events with the identical millisecond `
 - Cleanup: `ViewOnceMarkSweepJob` deletes marks older than `app.meta.view-once.mark-ttl` (1h) every `cleanup-interval` (10m).
 - Heuristic: the timestamp is the only value shared by the two events. Two unrelated messages in the same millisecond could be confused, so the window is short and a mark is a bare number (no tenant data, no content); the wrong outcome is a hidden photo, never an exposed one.
 - History import and the recent-message sync never change a `[Disappearing photo]` message (`MessageReconciler`).
+
+## Metrics and alerts (MSG-13, #456)
+
+All meters are Micrometer meters on `/actuator/prometheus` (names below as Prometheus shows them). Tag values come from small enums only: never an id, token, message text or Graph error message, and no raw Graph code (`MessagingMetrics` maps a failure by its exception type). Meters are in `meta.service.MessagingMetrics` unless noted.
+
+| Meter (Prometheus name) | Tags | Meaning |
+|---|---|---|
+| `meta.webhook.deliveries` (`_total`) | `result`: accepted, rejected | Webhook posts at intake (`WebhookIntakeService`). |
+| `meta.webhook.processing` (`_total`) | `result`: processed, retried, failed | Worker outcome per event (`WebhookEventWorker`); `failed` means given up. |
+| `meta.webhook.backlog.size` (gauge) | none | Events neither processed nor failed (`WebhookBacklogGauges`). |
+| `meta.webhook.backlog.age.seconds` (gauge) | none | Age of the oldest such event, 0 when none. Both gauges read one snapshot refreshed at most every 15 s (two queries over `meta_webhook_events_pending_idx`), so scraping costs no DB hit per scrape. |
+| `messaging.send` (`_total`) | `channel`: messenger, instagram; `outcome`: sent, window_closed, throttled, token_rejected, failed, unknown | Every send request made to Meta (text, attachment, product share), counted in `GraphMessagingClient`. A refusal before any request (reply window closed by `MessagingEligibilityService`) is not counted. |
+| `meta.sync.runs` (`_total`) | `result`: completed, paused, failed | Recent-message sync runs (`MetaSyncJob`); `paused` = the app was backed off and accounts were left for the next run. |
+| `meta.sync.accounts` (`_total`) | `result`: synced, skipped, backed_off, failed | Accounts per run; `skipped` = an import was running. |
+| `meta.sync.duration` (timer, histogram) | none | Duration of a sync run. |
+| `meta.history.import` (`_total`) | `kind`: full, sync; `result`: completed, missing, throttled, in_progress, permission, failed | Every `HistoryImportService` read. |
+| `meta.history.import.duration` (timer, histogram) | `kind` | Its duration. |
+| `meta.token.refresh` (`_total`) | `result`: refreshed, invalid, error | Instagram token refresh per account (`InstagramTokenRefreshJob`). |
+| `meta.subscription.check` (`_total`) | `result`: healthy, resubscribed, invalid, failed | Webhook subscription check per connection (`WebhookSubscriptionCheckJob`). |
+| `meta.graph.backoff` (`_total`) | `scope`: app, account | Times `GraphRateLimiter` started a back-off. |
+| `executor.active.threads`, `executor.queued.tasks`, `executor.pool.size.threads` ... | `name`: `metaSyncExecutor`, `historyImportExecutor`, `profileLookupExecutor`, `attachmentMirrorExecutor` | Spring Boot binds every `ThreadPoolTaskExecutor` bean automatically; nothing to configure. |
+| `meta.profile.lookup.dropped`, `attachments.mirror.dropped` (`_total`) | none | Tasks dropped by a full queue. |
+
+Not metered: message status receipts (the stored `status` column is the record). Alert rules are in `ops/prometheus/alerts.yml` (group `connecta-messaging`): `WebhookBacklogOld` (oldest pending over 5 min), `WebhookEventsFailing` (failed rate above 0 for 10 min), `SendFailureRatioHigh` (non-sent, non-window_closed over 20% for 15 min, at least 5 sends), `TokenRefreshFailing` (any invalid or error in 6 h), `MessageSyncFailing` (a failed run or account in 30 min). The panels are in `ops/grafana/connecta-dashboard.json` (row "Messaging"). The scrape endpoint was already enabled and protected (ADMIN token or `X-Scrape-Token`); it is unchanged.

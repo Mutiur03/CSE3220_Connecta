@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -50,6 +51,7 @@ class HistoryImportServiceTests {
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID pageRowId = UUID.randomUUID();
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private HistoryAccountStore store;
     private MetaTokenStore tokens;
     private ConversationHistoryClient client;
@@ -64,7 +66,7 @@ class HistoryImportServiceTests {
     @BeforeEach
     void setUp() {
         store = mock(HistoryAccountStore.class);
-        rateLimiter = new GraphRateLimiter(MetaRateLimitProperties.defaults(), TestClock.FIXED, () -> 0.5);
+        rateLimiter = new GraphRateLimiter(MetaRateLimitProperties.defaults(), TestClock.FIXED, () -> 0.5, new MessagingMetrics(meters));
         tokens = mock(MetaTokenStore.class);
         client = mock(ConversationHistoryClient.class);
         inbox = mock(IncomingMessageService.class);
@@ -82,7 +84,7 @@ class HistoryImportServiceTests {
 
     private HistoryImportService service(HistoryImportProperties limits) {
         return new HistoryImportService(store, tokens, new ConversationHistoryClientFactory(List.of(client)), cipher, inbox,
-                names, publisher, limits, TestClock.FIXED, rateLimiter);
+                names, publisher, limits, TestClock.FIXED, rateLimiter, new MessagingMetrics(meters));
     }
 
     private static HistoryImportProperties limits(int conversations, int messages) {
@@ -587,6 +589,55 @@ class HistoryImportServiceTests {
 
             assertEquals(new HistoryImportResult(0, 0, 0, 0, true), result);
             verify(inbox, never()).importHistorical(any(), any());
+        }
+    }
+
+    @Nested
+    class Meters {
+
+        private double imports(String kind, String result) {
+            return MeterCounts.of(meters, "meta.history.import", "kind", kind, "result", result);
+        }
+
+        @Test
+        void aCompletedFullImportAndASyncAreCountedByKindWithTheirDurations() {
+            history();
+            HistoryImportService service = service(limits(50, 1000));
+
+            service.importHistory(Channel.MESSENGER, pageRowId);
+            service.syncRecent(Channel.MESSENGER, pageRowId, new HistoryBounds(5, 2, 10), BUDGET);
+
+            assertEquals(1, imports("full", "completed"));
+            assertEquals(1, imports("sync", "completed"));
+            assertEquals(1, meters.get("meta.history.import.duration").tag("kind", "full").timer().count());
+            assertEquals(1, meters.get("meta.history.import.duration").tag("kind", "sync").timer().count());
+        }
+
+        @Test
+        void eachFailureKindHasItsOwnBoundedResult() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any()))
+                    .thenThrow(new GraphThrottledException(GraphThrottledException.Scope.ACCOUNT, null))
+                    .thenThrow(new HistoryPermissionException())
+                    .thenThrow(new HistoryFetchException("down for page-token"));
+            HistoryImportService service = service(limits(50, 1000));
+
+            assertThrows(GraphThrottledException.class, () -> service.importHistory(Channel.MESSENGER, pageRowId));
+            rateLimiter.recordSuccess(pageRowId);
+            assertThrows(HistoryPermissionException.class, () -> service.importHistory(Channel.MESSENGER, pageRowId));
+            assertThrows(HistoryFetchException.class, () -> service.importHistory(Channel.MESSENGER, pageRowId));
+
+            assertEquals(1, imports("full", "throttled"));
+            assertEquals(1, imports("full", "permission"));
+            assertEquals(1, imports("full", "failed"));
+        }
+
+        @Test
+        void anUnknownAccountIsCountedMissing() {
+            when(store.find(Channel.MESSENGER, pageRowId)).thenReturn(Optional.empty());
+
+            service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId);
+
+            assertEquals(1, imports("full", "missing"));
         }
     }
 }

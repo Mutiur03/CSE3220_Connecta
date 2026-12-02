@@ -36,19 +36,22 @@ public class GraphRateLimiter {
     private final MetaRateLimitProperties properties;
     private final Clock clock;
     private final DoubleSupplier jitter;
+    private final MessagingMetrics metrics;
     private final Map<UUID, Backoff> accounts = new ConcurrentHashMap<>();
     private volatile Backoff app;
 
     @Autowired
-    public GraphRateLimiter(MetaRateLimitProperties properties, Clock clock) {
-        this(properties, clock, () -> ThreadLocalRandom.current().nextDouble());
+    public GraphRateLimiter(MetaRateLimitProperties properties, Clock clock, MessagingMetrics metrics) {
+        this(properties, clock, () -> ThreadLocalRandom.current().nextDouble(), metrics);
     }
 
     /** The jitter source (a value in [0, 1)) is a parameter so tests are deterministic. */
-    GraphRateLimiter(MetaRateLimitProperties properties, Clock clock, DoubleSupplier jitter) {
+    GraphRateLimiter(MetaRateLimitProperties properties, Clock clock, DoubleSupplier jitter,
+            MessagingMetrics metrics) {
         this.properties = properties;
         this.clock = clock;
         this.jitter = jitter;
+        this.metrics = metrics;
     }
 
     /**
@@ -77,6 +80,7 @@ public class GraphRateLimiter {
 
     /** Backs off the account, or the whole app, for the time Meta gave or the next jittered wait. */
     synchronized void record(UUID accountId, GraphThrottledException throttle) {
+        metrics.backoff(throttle.scope());
         if (throttle.scope() == Scope.APP) {
             app = next(app, throttle);
             log.warn("Meta app throttled; reads paused until {}", app.until());

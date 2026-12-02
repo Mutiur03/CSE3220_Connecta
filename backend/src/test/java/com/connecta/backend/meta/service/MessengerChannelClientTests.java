@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static com.connecta.backend.inbox.domain.ReplyEligibility.STANDARD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -59,6 +60,7 @@ class MessengerChannelClientTests {
     private MessengerChannelClient client;
     private MetaTokenStore tokens;
     private MetaConnectedPage page;
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
@@ -74,7 +76,7 @@ class MessengerChannelClientTests {
         when(pages.findByOrganizationId(any(UUID.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(page)));
         tokens = mock(MetaTokenStore.class);
-        client = new MessengerChannelClient(pages, cipher, tokens, properties, builder);
+        client = new MessengerChannelClient(pages, cipher, tokens, properties, builder, new MessagingMetrics(meters));
         thread = new Conversation(organization, Channel.MESSENGER, "psid-1");
     }
 
@@ -343,5 +345,45 @@ class MessengerChannelClientTests {
         assertThrows(ChannelTokenExpiredException.class, () -> client.send(thread, "hello", STANDARD));
 
         verify(tokens).markTokenInvalid(Channel.MESSENGER, page.getId(), page.getPageAccessTokenEncrypted());
+    }
+
+    private double sends(String outcome) {
+        return MeterCounts.of(meters, "messaging.send", "channel", "messenger", "outcome", outcome);
+    }
+
+    @Test
+    void everySendOutcomeIsCountedByChannelAndOutcome() {
+        server.expect(requestTo(URL)).andRespond(withSuccess("{\"message_id\":\"mid.1\"}", MediaType.APPLICATION_JSON));
+        client.send(thread, "hello", STANDARD);
+        server.reset();
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"x\",\"code\":10}}"));
+        assertThrows(MessagingWindowClosedException.class, () -> client.send(thread, "hello", STANDARD));
+        server.reset();
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"x\",\"code\":4}}"));
+        assertThrows(ChannelThrottledException.class, () -> client.send(thread, "hello", STANDARD));
+        server.reset();
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"x\",\"code\":190}}"));
+        assertThrows(ChannelTokenExpiredException.class, () -> client.send(thread, "hello", STANDARD));
+        server.reset();
+        server.expect(requestTo(URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"x\",\"code\":100}}"));
+        assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
+
+        assertEquals(1, sends("sent"));
+        assertEquals(1, sends("window_closed"));
+        assertEquals(1, sends("throttled"));
+        assertEquals(1, sends("token_rejected"));
+        assertEquals(1, sends("failed"));
+    }
+
+    @Test
+    void aRefusalBeforeAnyRequestIsNotCountedAsASend() {
+        assertThrows(MessagingWindowClosedException.class,
+                () -> client.send(thread, "hello", ReplyEligibility.CLOSED));
+
+        assertEquals(0, meters.getMeters().size());
     }
 }

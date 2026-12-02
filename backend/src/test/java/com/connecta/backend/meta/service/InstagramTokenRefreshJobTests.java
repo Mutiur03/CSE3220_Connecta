@@ -1,5 +1,7 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -35,10 +37,11 @@ class InstagramTokenRefreshJobTests {
 
     private final InstagramOAuthClient client = mock(InstagramOAuthClient.class);
     private final MetaTokenStore tokens = mock(MetaTokenStore.class);
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final TokenCipher cipher = new TokenCipher(new MetaProperties("a", "s", "v27.0", "c", "https://x", KEY));
 
     private InstagramTokenRefreshJob job(InstagramTokenRefreshProperties properties) {
-        return new InstagramTokenRefreshJob(client, tokens, cipher, properties, TestClock.FIXED);
+        return new InstagramTokenRefreshJob(client, tokens, cipher, properties, TestClock.FIXED, new MessagingMetrics(meters));
     }
 
     private MetaConnectedAccount account(String token) {
@@ -97,6 +100,9 @@ class InstagramTokenRefreshJobTests {
         verify(tokens).markTokenInvalid(Channel.INSTAGRAM, rejected.getId(), rejected.getAccessTokenEncrypted());
         verify(tokens, never()).markTokenInvalid(any(), eq(broken.getId()), any());
         verify(tokens).storeRefreshed(eq(good.getId()), eq(good.getAccessTokenEncrypted()), any(), eq(NOW));
+        assertEquals(1, MeterCounts.of(meters, "meta.token.refresh", "result", "invalid"));
+        assertEquals(1, MeterCounts.of(meters, "meta.token.refresh", "result", "error"));
+        assertEquals(1, MeterCounts.of(meters, "meta.token.refresh", "result", "refreshed"));
         for (String token : List.of("rejected-token", "broken-token", "good-token", "fresh-token")) {
             assertFalse(output.getAll().contains(token), "the log never carries a token");
         }

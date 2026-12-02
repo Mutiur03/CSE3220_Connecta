@@ -37,6 +37,7 @@ public class WebhookSubscriptionCheckJob {
     private final TokenCipher cipher;
     private final WebhookSubscriptionCheckProperties properties;
     private final Clock clock;
+    private final MessagingMetrics metrics;
 
     /** The startup run, so a connection that lost its subscription while the app was down is fixed right away. */
     @Async(ProfileLookupConfig.EXECUTOR)
@@ -63,9 +64,10 @@ public class WebhookSubscriptionCheckJob {
         int failed = 0;
         for (Connection connection : connections) {
             Outcome outcome = check(connection);
+            metrics.subscriptionCheck(outcome.metric);
             if (outcome == Outcome.RESUBSCRIBED) {
                 resubscribed++;
-            } else if (outcome == Outcome.FAILED) {
+            } else if (outcome == Outcome.FAILED || outcome == Outcome.INVALID) {
                 failed++;
             }
         }
@@ -88,7 +90,7 @@ public class WebhookSubscriptionCheckJob {
             return Outcome.RESUBSCRIBED;
         } catch (ChannelTokenExpiredException e) {
             markInvalid(connection);
-            return Outcome.FAILED;
+            return Outcome.INVALID;
         } catch (RuntimeException e) {
             log.warn("{} connection {} webhook subscription failed: {}", connection.channel(), connection.id(),
                     e.getClass().getSimpleName());
@@ -134,7 +136,18 @@ public class WebhookSubscriptionCheckJob {
         }
     }
 
-    private enum Outcome { HEALTHY, RESUBSCRIBED, FAILED }
+    private enum Outcome {
+        HEALTHY(MessagingMetrics.SubscriptionCheck.HEALTHY),
+        RESUBSCRIBED(MessagingMetrics.SubscriptionCheck.RESUBSCRIBED),
+        INVALID(MessagingMetrics.SubscriptionCheck.INVALID),
+        FAILED(MessagingMetrics.SubscriptionCheck.FAILED);
+
+        final MessagingMetrics.SubscriptionCheck metric;
+
+        Outcome(MessagingMetrics.SubscriptionCheck metric) {
+            this.metric = metric;
+        }
+    }
 
     /** What the check needs of a Page or an Instagram account. */
     private record Connection(Channel channel, UUID id, String externalId, String encryptedToken,

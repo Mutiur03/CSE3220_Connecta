@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -33,7 +34,7 @@ import org.springframework.web.client.RestClient;
 class InstagramHistoryClientTests {
 
     private static final GraphRateLimiter LIMITER = new GraphRateLimiter(MetaRateLimitProperties.defaults(),
-            Clock.systemUTC());
+            Clock.systemUTC(), new MessagingMetrics(new SimpleMeterRegistry()));
 
     private static final MetaProperties META = new MetaProperties("app", "secret", "v27.0", "config",
             "https://x", "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=");

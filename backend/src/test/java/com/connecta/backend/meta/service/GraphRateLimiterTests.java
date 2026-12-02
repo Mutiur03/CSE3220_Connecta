@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,7 +28,9 @@ class GraphRateLimiterTests {
     private final UUID other = UUID.randomUUID();
 
     /** Jitter fixed at half the ceiling, so every wait is predictable. */
-    private final GraphRateLimiter limiter = new GraphRateLimiter(PROPERTIES, clock, () -> 0.5);
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private final GraphRateLimiter limiter =
+            new GraphRateLimiter(PROPERTIES, clock, () -> 0.5, new MessagingMetrics(meters));
 
     private static HttpHeaders headers(String name, String value) {
         HttpHeaders headers = new HttpHeaders();
@@ -125,8 +128,8 @@ class GraphRateLimiterTests {
 
         @Test
         void fullJitterSpansZeroToTheCeiling() {
-            GraphRateLimiter none = new GraphRateLimiter(PROPERTIES, clock, () -> 0.0);
-            GraphRateLimiter most = new GraphRateLimiter(PROPERTIES, clock, () -> 0.75);
+            GraphRateLimiter none = new GraphRateLimiter(PROPERTIES, clock, () -> 0.0, new MessagingMetrics(new SimpleMeterRegistry()));
+            GraphRateLimiter most = new GraphRateLimiter(PROPERTIES, clock, () -> 0.75, new MessagingMetrics(new SimpleMeterRegistry()));
 
             assertEquals(Duration.ZERO, none.jittered(4));
             assertEquals(Duration.ofMinutes(6), most.jittered(4));
@@ -159,5 +162,15 @@ class GraphRateLimiterTests {
             assertFalse(limiter.appBackedOff());
             assertFalse(limiter.backedOff(other));
         }
+    }
+
+    @Test
+    void everyBackOffIsCountedByScopeOnly() {
+        limiter.record(account, throttle(Scope.ACCOUNT, null));
+        limiter.record(other, throttle(Scope.ACCOUNT, null));
+        limiter.record(account, throttle(Scope.APP, null));
+
+        assertEquals(2, MeterCounts.of(meters, "meta.graph.backoff", "scope", "account"));
+        assertEquals(1, MeterCounts.of(meters, "meta.graph.backoff", "scope", "app"));
     }
 }

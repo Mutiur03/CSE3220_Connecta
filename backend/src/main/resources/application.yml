@@ -47,6 +47,8 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+        meta.sync.duration: true
+        meta.history.import.duration: true
 
 # API docs are off unless SWAGGER_ENABLED=true (set it in your local .env).
 springdoc:

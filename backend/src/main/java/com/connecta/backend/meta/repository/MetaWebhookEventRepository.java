@@ -28,4 +28,11 @@ public interface MetaWebhookEventRepository extends JpaRepository<MetaWebhookEve
     @Modifying
     @Query("update MetaWebhookEvent e set e.failedAt = :now where e.id = :id")
     int markFailed(@Param("id") UUID id, @Param("now") Instant now);
+
+    /** Received time of the oldest pending event, null when none (served by meta_webhook_events_pending_idx). */
+    @Query("select min(e.receivedAt) from MetaWebhookEvent e where e.processedAt is null and e.failedAt is null")
+    Instant oldestPendingReceivedAt();
+
+    @Query("select count(e) from MetaWebhookEvent e where e.processedAt is null and e.failedAt is null")
+    long countPending();
 }
