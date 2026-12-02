@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   startMetaConnection: vi.fn(),
   startInstagramConnection: vi.fn(),
   connectPages: vi.fn(),
+  disconnectPage: vi.fn(),
+  disconnectInstagramAccount: vi.fn(),
 }));
 const session = vi.hoisted(() => ({ getAccessToken: vi.fn() }));
 
@@ -22,6 +24,7 @@ import { ApiError } from "./api";
 import { actionErrorMessage } from "./org-errors";
 import {
   connectPagesAction,
+  disconnectChannelAction,
   startFacebookConnection,
   startInstagramConnection,
 } from "./meta-actions";
@@ -108,5 +111,48 @@ describe("startInstagramConnection", () => {
     await expect(startInstagramConnection(ORG)).rejects.toThrow(
       "NEXT_REDIRECT https://www.instagram.com/oauth",
     );
+  });
+});
+
+describe("disconnectChannelAction", () => {
+  const CONNECTION = "22222222-2222-2222-2222-222222222222";
+
+  it("disconnects a Page and refreshes the integrations page", async () => {
+    api.disconnectPage.mockResolvedValue(undefined);
+
+    const state = await disconnectChannelAction(ORG, "page", CONNECTION);
+
+    expect(api.disconnectPage).toHaveBeenCalledWith("token", ORG, CONNECTION);
+    expect(api.disconnectInstagramAccount).not.toHaveBeenCalled();
+    expect(state).toEqual({});
+    expect(revalidatePath).toHaveBeenCalledWith(
+      `/organizations/${ORG}/integrations`,
+    );
+  });
+
+  it("disconnects an Instagram account through its own endpoint", async () => {
+    api.disconnectInstagramAccount.mockResolvedValue(undefined);
+
+    await disconnectChannelAction(ORG, "instagram", CONNECTION);
+
+    expect(api.disconnectInstagramAccount).toHaveBeenCalledWith(
+      "token",
+      ORG,
+      CONNECTION,
+    );
+    expect(api.disconnectPage).not.toHaveBeenCalled();
+  });
+
+  it("shows the backend's message and keeps the page when it fails", async () => {
+    api.disconnectPage.mockRejectedValue(
+      new ApiError(404, "Connection not found"),
+    );
+
+    const state = await disconnectChannelAction(ORG, "page", CONNECTION);
+
+    expect(state).toEqual({
+      message: actionErrorMessage(new ApiError(404, "Connection not found")),
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

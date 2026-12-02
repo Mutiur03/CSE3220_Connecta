@@ -50,6 +50,8 @@ class SecurityConfig {
         "/api/meta/oauth/callback", "/api/meta/instagram/callback",
         // Meta's webhook: the verify token (GET) and the event signature (POST) are the checks.
         "/api/meta/webhooks",
+        // Meta's user callbacks: the signed_request is the check; the status shows only a code's state.
+        "/api/meta/deauthorize", "/api/meta/data-deletion", "/api/meta/data-deletion/*",
         // Browsers cannot send a header on a WebSocket: the single-use ticket handshake is the check.
         "/ws/inbox",
         // Signed stored-file links (attachments Meta must fetch): the unexpired HMAC signature is the check.

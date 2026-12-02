@@ -292,4 +292,68 @@ class MetaPageServiceTests {
             verify(meta, never()).listPages(anyString());
         }
     }
+
+    @Nested
+    class Disconnect {
+
+        private final UUID connectionId = UUID.randomUUID();
+
+        private MetaConnectedPage storedPage() {
+            MetaConnectedPage page = new MetaConnectedPage(acme, "p1");
+            page.replace("Page One", cipher.encrypt("page-token-1"), admin, NOW);
+            when(pages.findByIdAndOrganizationId(connectionId, acme.getId())).thenReturn(Optional.of(page));
+            when(pages.findAllByPageId("p1")).thenReturn(List.of(page));
+            return page;
+        }
+
+        @Test
+        void unsubscribesAtMetaThenDeletesThePage() {
+            MetaConnectedPage page = storedPage();
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(meta).unsubscribePage("p1", "page-token-1");
+            verify(pages).delete(page);
+        }
+
+        @Test
+        void aFailedUnsubscribeStillDeletesThePage() {
+            MetaConnectedPage page = storedPage();
+            doThrow(new MetaAuthorizationFailedException("revoked")).when(meta).unsubscribePage(anyString(), anyString());
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(pages).delete(page);
+        }
+
+        @Test
+        void aPageAnotherOrganizationStillConnectsStaysSubscribed() {
+            MetaConnectedPage page = storedPage();
+            when(pages.findAllByPageId("p1")).thenReturn(List.of(page, new MetaConnectedPage(acme, "p1")));
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(meta, never()).unsubscribePage(anyString(), anyString());
+            verify(pages).delete(page);
+        }
+
+        @Test
+        void aPageOfAnotherOrganizationIsNotFound() {
+            when(pages.findByIdAndOrganizationId(connectionId, acme.getId())).thenReturn(Optional.empty());
+
+            assertThrows(ChannelConnectionNotFoundException.class,
+                    () -> service.disconnect("sub", acme.getId(), connectionId));
+            verify(meta, never()).unsubscribePage(anyString(), anyString());
+        }
+
+        @Test
+        void anAgentIsRefusedBeforeAnyLookup() {
+            when(tenants.requireRole(acme.getId(), admin.getId(), Roles.ADMIN))
+                    .thenThrow(new InsufficientOrganizationRoleException());
+
+            assertThrows(InsufficientOrganizationRoleException.class,
+                    () -> service.disconnect("sub", acme.getId(), connectionId));
+            verify(pages, never()).findByIdAndOrganizationId(any(), any());
+        }
+    }
 }

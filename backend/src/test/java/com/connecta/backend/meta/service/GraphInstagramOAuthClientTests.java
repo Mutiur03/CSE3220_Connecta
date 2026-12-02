@@ -200,6 +200,18 @@ class GraphInstagramOAuthClientTests {
         }
 
         @Test
+        void unsubscribeDeletesTheSubscriptionWithTheTokenAsBearerHeader() {
+            server.expect(requestTo(SUBSCRIBED_APPS_URL))
+                    .andExpect(method(HttpMethod.DELETE))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer ig-token"))
+                    .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
+
+            client.unsubscribeFromWebhooks("17841", "ig-token");
+
+            server.verify();
+        }
+
+        @Test
         void aGraphErrorBecomesTheGenericFailure() {
             server.expect(requestTo(startsWithUrl(SUBSCRIBED_APPS_URL)))
                     .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)

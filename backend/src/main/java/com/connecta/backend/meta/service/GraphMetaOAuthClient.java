@@ -34,6 +34,7 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
     private static final String GRAPH_HOST = "https://graph.facebook.com/";
     private static final String TOKEN_PATH = "/oauth/access_token";
     private static final String GRANT_FB_EXCHANGE = "fb_exchange_token";
+    private static final String ME_PATH = "/me";
     private static final String PAGES_PATH = "/me/accounts";
     private static final String SUBSCRIBED_APPS_PATH = "/{pageId}/subscribed_apps";
     private static final String SUBSCRIBED_FIELDS = "messages,message_echoes,message_reactions,message_edits,"
@@ -244,6 +245,28 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
                         && app.subscribedFields().containsAll(SUBSCRIBED_FIELD_LIST));
     }
 
+    @Override
+    public String fetchUserId(String userAccessToken) {
+        UserResponse body;
+        try {
+            body = graph.get()
+                    .uri(uri -> uri.path(ME_PATH)
+                            .queryParam("fields", "id")
+                            .queryParam("access_token", userAccessToken)
+                            .build())
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .body(UserResponse.class);
+        } catch (RestClientException e) {
+            log.warn("Meta user lookup failed: {}", e.getClass().getSimpleName());
+            throw new MetaAuthorizationFailedException("Meta user lookup failed", e);
+        }
+        if (body == null || body.id() == null || body.id().isBlank()) {
+            throw new MetaAuthorizationFailedException("Meta returned no user id");
+        }
+        return body.id();
+    }
+
     private Instant expiry(Long expiresInSeconds) {
         return expiresInSeconds == null ? null : clock.instant().plusSeconds(expiresInSeconds);
     }
@@ -265,6 +288,10 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
     }
 
     record SubscribedApp(String id, @JsonProperty("subscribed_fields") List<String> subscribedFields) {
+    }
+
+    /** Meta's /me response: the app-scoped user id. */
+    record UserResponse(String id) {
     }
 
     /** Meta's subscription response. */

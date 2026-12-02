@@ -40,6 +40,10 @@ public class MetaAuthorization {
     @Column(name = "access_token_encrypted", nullable = false, columnDefinition = "TEXT")
     private String accessTokenEncrypted;
 
+    /** The Meta (app-scoped) user who granted access; null for grants stored before it was recorded. */
+    @Column(name = "meta_user_id", length = 64)
+    private String metaUserId;
+
     @Column(name = "expires_at")
     private Instant expiresAt;
 
@@ -62,6 +66,11 @@ public class MetaAuthorization {
         if (createdAt == null) {
             this.createdAt = now;
         }
+    }
+
+    /** Records which Meta user granted the stored token, so Meta's user callbacks can find this grant. */
+    public void recordMetaUser(String metaUserId) {
+        this.metaUserId = metaUserId;
     }
 
     @Override

@@ -16,6 +16,7 @@ import com.connecta.backend.user.domain.User;
 import java.time.Clock;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Tenant rule: every step runs {@link TenantAccessService#requireRole} for the organization. The Meta exchanges
  * run outside a transaction and the save is the only write, so a failed step saves nothing.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class InstagramConnectService {
@@ -90,6 +92,31 @@ public class InstagramConnectService {
         tenants.requireRole(organizationId, caller.getId(), Roles.ADMIN);
         return accounts.findByOrganizationIdAndPlatform(organizationId, MetaConnectedAccount.PLATFORM_INSTAGRAM,
                 pageable);
+    }
+
+    /**
+     * Disconnects an Instagram account: unsubscribes it from the app's webhooks, then deletes the row and its
+     * token. The subscription belongs to the account, not the organization, so it is kept while another
+     * organization has the account connected. The unsubscribe is best effort, so a failure is logged and the
+     * account is still removed.
+     * Conversations stay; the foreign key clears their link to the account.
+     */
+    public void disconnect(String subject, UUID organizationId, UUID connectionId) {
+        User caller = callers.load(subject);
+        tenants.requireRole(organizationId, caller.getId(), Roles.ADMIN);
+        MetaConnectedAccount account = accounts.findByIdAndOrganizationId(connectionId, organizationId)
+                .orElseThrow(ChannelConnectionNotFoundException::new);
+        if (accounts.findAllByPlatformAndExternalAccountId(MetaConnectedAccount.PLATFORM_INSTAGRAM,
+                account.getExternalAccountId()).size() == 1) {
+            try {
+                client.unsubscribeFromWebhooks(account.getExternalAccountId(),
+                        cipher.decrypt(account.getAccessTokenEncrypted()));
+            } catch (MetaAuthorizationFailedException | ChannelTokenExpiredException | TokenDecryptionException e) {
+                log.warn("Instagram account {} disconnected without a Meta unsubscribe: {}", account.getId(),
+                        e.getClass().getSimpleName());
+            }
+        }
+        accounts.delete(account);
     }
 
     private MetaConnectedAccount save(Membership membership, User grantedBy, InstagramAccount account,

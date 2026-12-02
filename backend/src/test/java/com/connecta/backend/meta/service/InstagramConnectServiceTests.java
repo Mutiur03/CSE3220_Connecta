@@ -35,6 +35,7 @@ import com.connecta.backend.user.domain.Role;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -291,6 +292,77 @@ class InstagramConnectServiceTests {
 
             assertThrows(MetaAuthorizationDeniedException.class, () -> service.completeConnection(null, state));
             verify(client, never()).exchangeCode(anyString(), anyString());
+        }
+    }
+
+    @Nested
+    class Disconnect {
+
+        private final UUID connectionId = UUID.randomUUID();
+
+        private MetaConnectedAccount storedAccount() {
+            MetaConnectedAccount account = new MetaConnectedAccount(acme, MetaConnectedAccount.PLATFORM_INSTAGRAM,
+                    "17841");
+            account.refresh("acme_shop", cipher.encrypt("ig-token"), null, admin, TestClock.NOW);
+            when(accounts.findByIdAndOrganizationId(connectionId, acme.getId())).thenReturn(Optional.of(account));
+            when(accounts.findAllByPlatformAndExternalAccountId(MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841"))
+                    .thenReturn(List.of(account));
+            return account;
+        }
+
+        @Test
+        void unsubscribesAtMetaThenDeletesTheAccount() {
+            adminIsAMember();
+            MetaConnectedAccount account = storedAccount();
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(client).unsubscribeFromWebhooks("17841", "ig-token");
+            verify(accounts).delete(account);
+        }
+
+        @Test
+        void aFailedUnsubscribeStillDeletesTheAccount() {
+            adminIsAMember();
+            MetaConnectedAccount account = storedAccount();
+            doThrow(new MetaAuthorizationFailedException("revoked")).when(client)
+                    .unsubscribeFromWebhooks(anyString(), anyString());
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(accounts).delete(account);
+        }
+
+        @Test
+        void anAccountAnotherOrganizationStillConnectsStaysSubscribed() {
+            adminIsAMember();
+            MetaConnectedAccount account = storedAccount();
+            when(accounts.findAllByPlatformAndExternalAccountId(MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841"))
+                    .thenReturn(List.of(account, account));
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(client, never()).unsubscribeFromWebhooks(anyString(), anyString());
+            verify(accounts).delete(account);
+        }
+
+        @Test
+        void anAccountOfAnotherOrganizationIsNotFound() {
+            adminIsAMember();
+            when(accounts.findByIdAndOrganizationId(connectionId, acme.getId())).thenReturn(Optional.empty());
+
+            assertThrows(ChannelConnectionNotFoundException.class,
+                    () -> service.disconnect("sub", acme.getId(), connectionId));
+            verify(client, never()).unsubscribeFromWebhooks(anyString(), anyString());
+        }
+
+        @Test
+        void aNonMemberIsRefused() {
+            when(callers.load("sub")).thenReturn(admin);
+            when(tenants.requireRole(acme.getId(), admin.getId(), Roles.ADMIN)).thenThrow(new NotAMemberException());
+
+            assertThrows(NotAMemberException.class, () -> service.disconnect("sub", acme.getId(), connectionId));
+            verify(accounts, never()).delete(any());
         }
     }
 }

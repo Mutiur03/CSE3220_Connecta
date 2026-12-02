@@ -142,6 +142,28 @@ public class MetaPageService {
         }
     }
 
+    /**
+     * Disconnects a Page: unsubscribes the app from its webhooks at Meta, then deletes the row and its token. The
+     * subscription is per Page, not per organization, so it is kept while another organization has the Page
+     * connected. The unsubscribe is best effort (a revoked token cannot do it): a Meta failure is logged and the
+     * Page is still removed. Conversations stay; the foreign key clears their link to the Page.
+     */
+    public void disconnect(String subject, UUID organizationId, UUID connectionId) {
+        User caller = callers.load(subject);
+        tenants.requireRole(organizationId, caller.getId(), Roles.ADMIN);
+        MetaConnectedPage page = pages.findByIdAndOrganizationId(connectionId, organizationId)
+                .orElseThrow(ChannelConnectionNotFoundException::new);
+        if (pages.findAllByPageId(page.getPageId()).size() == 1) {
+            try {
+                meta.unsubscribePage(page.getPageId(), cipher.decrypt(page.getPageAccessTokenEncrypted()));
+            } catch (MetaAuthorizationFailedException | ChannelTokenExpiredException | TokenDecryptionException e) {
+                log.warn("Page {} disconnected without a Meta unsubscribe: {}", page.getId(),
+                        e.getClass().getSimpleName());
+            }
+        }
+        pages.delete(page);
+    }
+
     /** The Pages the stored grant includes, keyed by Page id. A missing grant includes none. */
     private Map<String, MetaPage> grantedPages(UUID organizationId) {
         MetaAuthorization grant = authorizations.findByOrganizationId(organizationId)

@@ -147,6 +147,32 @@ class GraphMetaOAuthClientTests {
         }
 
         @Test
+        void aRefusedUnsubscribeIsAGenericFailure() {
+            graph.expect(requestTo(startsWith("https://graph.facebook.com/v27.0/p1/subscribed_apps")))
+                    .andRespond(withBadRequest());
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.unsubscribePage("p1", "t1"));
+        }
+
+        @Test
+        void fetchUserIdReadsTheAppScopedIdFromMe() {
+            graph.expect(requestTo(startsWith("https://graph.facebook.com/v27.0/me?")))
+                    .andExpect(queryParam("fields", "id"))
+                    .andExpect(queryParam("access_token", "user-token"))
+                    .andRespond(withSuccess("{\"id\":\"10158\"}", MediaType.APPLICATION_JSON));
+
+            assertEquals("10158", client.fetchUserId("user-token"));
+        }
+
+        @Test
+        void aMissingUserIdIsAGenericFailure() {
+            graph.expect(requestTo(startsWith("https://graph.facebook.com/v27.0/me?")))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.fetchUserId("user-token"));
+        }
+
+        @Test
         void aPageListErrorIsAGenericFailure() {
             graph.expect(requestTo(startsWith(PAGES_URL))).andRespond(withBadRequest());
 

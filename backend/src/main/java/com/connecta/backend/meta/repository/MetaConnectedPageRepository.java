@@ -2,6 +2,7 @@ package com.connecta.backend.meta.repository;
 
 import com.connecta.backend.meta.domain.MetaConnectedPage;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,4 +54,17 @@ public interface MetaConnectedPageRepository extends JpaRepository<MetaConnected
             where p.id = :id and p.pageAccessTokenEncrypted = :token""")
     int recordWebhookSubscription(@Param("id") UUID id, @Param("token") String token,
             @Param("failedAt") Instant failedAt);
+
+    /** Marks every still-valid Page of these organizations invalid (Meta deauthorized the granting user). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update MetaConnectedPage p set p.tokenInvalidAt = :at
+            where p.organization.id in :organizationIds and p.tokenInvalidAt is null""")
+    int markInvalidInOrganizations(@Param("organizationIds") Collection<UUID> organizationIds,
+            @Param("at") Instant at);
+
+    /** Deletes every Page of these organizations with its token; conversations keep (the foreign key nulls). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from MetaConnectedPage p where p.organization.id in :organizationIds")
+    int deleteInOrganizations(@Param("organizationIds") Collection<UUID> organizationIds);
 }

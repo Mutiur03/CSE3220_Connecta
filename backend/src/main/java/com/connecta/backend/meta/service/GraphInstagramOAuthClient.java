@@ -167,6 +167,18 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     }
 
     @Override
+    public void unsubscribeFromWebhooks(String accountId, String accessToken) {
+        GraphMetaOAuthClient.SuccessResponse body = request(() -> graph.delete()
+                .uri(SUBSCRIBED_APPS_PATH, accountId)
+                .headers(GraphAuth.bearer(accessToken))
+                .retrieve()
+                .body(GraphMetaOAuthClient.SuccessResponse.class));
+        if (body == null || !body.success()) {
+            throw new MetaAuthorizationFailedException("Instagram did not unsubscribe the account");
+        }
+    }
+
+    @Override
     public boolean isSubscribedToWebhooks(String accountId, String accessToken) {
         SubscribedAppsResponse body = request(() -> {
             try {

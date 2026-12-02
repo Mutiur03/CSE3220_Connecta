@@ -27,6 +27,9 @@ public interface MetaOAuthClient {
      */
     boolean isPageSubscribed(String pageId, String pageAccessToken);
 
+    /** The app-scoped id of the Meta user the token belongs to (GET /me), as Meta's user callbacks name them. */
+    String fetchUserId(String userAccessToken);
+
     /** A Facebook Page from /me/accounts: its id, name and Page access token. */
     record MetaPage(String id, String name, @JsonProperty("access_token") String accessToken) {
     }

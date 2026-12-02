@@ -30,6 +30,9 @@ public interface InstagramOAuthClient {
     /** Subscribes the app to the account's message webhooks (POST /{id}/subscribed_apps, Bearer token). */
     void subscribeToWebhooks(String accountId, String accessToken);
 
+    /** Removes the app's subscription to the account's webhooks (DELETE /{id}/subscribed_apps, Bearer token). */
+    void unsubscribeFromWebhooks(String accountId, String accessToken);
+
     /**
      * Whether the app already receives the account's message webhooks (GET /{id}/subscribed_apps).
      *

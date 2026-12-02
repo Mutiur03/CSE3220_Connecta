@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId, type ReactNode } from "react";
 import type { MetaAvailablePage } from "@/lib/meta-api";
 import type { OrgActionState } from "@/lib/org-actions";
 import { Alert } from "./ui/alert";
@@ -16,6 +16,8 @@ type Props = {
   notices?: Record<string, string>;
   /** The "last webhook / last synced" line per connected Page id. */
   webhookLines?: Record<string, string>;
+  /** An action per connected Page id (its disconnect button), shown beside the Page. */
+  rowActions?: Record<string, ReactNode>;
   action: (
     previous: OrgActionState,
     formData: FormData,
@@ -31,22 +33,30 @@ export default function MetaPagePicker({
   connectedOn = {},
   notices = {},
   webhookLines = {},
+  rowActions = {},
   action,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
+  // The rows hold their own disconnect forms, and forms cannot nest: the inputs join this form by its id.
+  const formId = useId();
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
-      <fieldset className="flex flex-col divide-y divide-line-subtle rounded-control border border-line">
+    <div className="flex flex-col gap-4">
+      <form id={formId} action={formAction} />
+      <fieldset
+        form={formId}
+        className="flex flex-col divide-y divide-line-subtle rounded-control border border-line"
+      >
         <legend className="sr-only">Facebook Pages</legend>
         {pages.map((page) => (
-          <label
+          <div
             key={page.pageId}
-            className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-2 transition-colors duration-150 ease-out first:rounded-t-control last:rounded-b-control hover:bg-hover motion-reduce:transition-none"
+            className="flex min-h-14 items-center justify-between gap-4 transition-colors duration-150 ease-out first:rounded-t-control last:rounded-b-control hover:bg-hover motion-reduce:transition-none"
           >
-            <span className="flex min-w-0 items-center gap-3">
+            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 self-stretch py-2 pl-4">
               <input
                 type="checkbox"
+                form={formId}
                 name="pageId"
                 value={page.pageId}
                 disabled={pending}
@@ -69,22 +79,25 @@ export default function MetaPagePicker({
                   </span>
                 )}
               </span>
-            </span>
+            </label>
             {page.connected ? (
-              <span className="flex shrink-0 flex-col items-end gap-0.5">
-                <Badge tone="success">Connected</Badge>
-                {connectedOn[page.pageId] && (
-                  <span className="figure text-caption text-secondary">
-                    {connectedOn[page.pageId]}
-                  </span>
-                )}
+              <span className="flex shrink-0 items-center gap-4 py-2 pr-4">
+                <span className="flex flex-col items-end gap-0.5">
+                  <Badge tone="success">Connected</Badge>
+                  {connectedOn[page.pageId] && (
+                    <span className="figure text-caption text-secondary">
+                      {connectedOn[page.pageId]}
+                    </span>
+                  )}
+                </span>
+                {rowActions[page.pageId]}
               </span>
             ) : (
-              <span className="shrink-0 text-caption text-secondary">
+              <span className="shrink-0 py-2 pr-4 text-caption text-secondary">
                 Not connected
               </span>
             )}
-          </label>
+          </div>
         ))}
       </fieldset>
       {state.message && <Alert tone="danger">{state.message}</Alert>}
@@ -92,6 +105,7 @@ export default function MetaPagePicker({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button
           type="submit"
+          form={formId}
           variant="primary"
           disabled={pending || pages.length === 0}
           aria-busy={pending}
@@ -106,6 +120,6 @@ export default function MetaPagePicker({
           Connecting a Page again refreshes its message subscription.
         </p>
       </div>
-    </form>
+    </div>
   );
 }

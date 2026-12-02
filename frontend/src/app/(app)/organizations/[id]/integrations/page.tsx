@@ -8,6 +8,7 @@ import {
 } from "@/components/icons";
 import MetaConnectButton from "@/components/meta-connect-button";
 import MetaPagePicker from "@/components/meta-page-picker";
+import OrgActionButton from "@/components/org-action-button";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import type { BadgeTone } from "@/components/ui/classes";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/meta-api";
 import {
   connectPagesAction,
+  disconnectChannelAction,
   startFacebookConnection,
   startInstagramConnection,
 } from "@/lib/meta-actions";
@@ -265,6 +267,20 @@ function PagesBody({
         ]),
       )
     : {};
+  const disconnectButtons = connectedPages.ok
+    ? Object.fromEntries(
+        connectedPages.value.content.map((page) => [
+          page.pageId,
+          <DisconnectButton
+            key={page.id}
+            orgId={orgId}
+            channel="page"
+            connectionId={page.id}
+            name={page.name}
+          />,
+        ]),
+      )
+    : {};
   const notices = connectedPages.ok
     ? Object.fromEntries(
         connectedPages.value.content.flatMap((page) => {
@@ -301,6 +317,7 @@ function PagesBody({
       connectedOn={connectedOn}
       notices={notices}
       webhookLines={webhookLines}
+      rowActions={disconnectButtons}
       action={connectPagesAction.bind(null, orgId)}
     />
   );
@@ -383,8 +400,18 @@ function InstagramSection({
                     </span>
                   )}
                 </span>
-                <span className="figure shrink-0 text-caption text-secondary">
-                  <LocalTime iso={account.connectedAt} kind="date" />
+                <span className="flex shrink-0 items-center gap-4">
+                  <span className="figure text-caption text-secondary">
+                    <LocalTime iso={account.connectedAt} kind="date" />
+                  </span>
+                  <DisconnectButton
+                    orgId={orgId}
+                    channel="instagram"
+                    connectionId={account.id}
+                    name={
+                      account.username ? `@${account.username}` : "this account"
+                    }
+                  />
                 </span>
               </li>
             ))}
@@ -392,6 +419,31 @@ function InstagramSection({
         )
       )}
     </ChannelSection>
+  );
+}
+
+/** Disconnect one Page or Instagram account, after a confirmation dialog. */
+function DisconnectButton({
+  orgId,
+  channel,
+  connectionId,
+  name,
+}: {
+  orgId: string;
+  channel: "page" | "instagram";
+  connectionId: string;
+  name: string;
+}) {
+  return (
+    <OrgActionButton
+      action={disconnectChannelAction.bind(null, orgId, channel, connectionId)}
+      label="Disconnect"
+      pendingLabel="Disconnecting…"
+      ariaLabel={`Disconnect ${name}`}
+      confirm={`Disconnect ${name}? New messages stop arriving in the inbox. Conversations already here stay.`}
+      tone="danger"
+      size="sm"
+    />
   );
 }
 

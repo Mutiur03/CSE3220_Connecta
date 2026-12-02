@@ -15,18 +15,21 @@ import jakarta.validation.constraints.Min;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Role rules: listing and connecting Pages need ADMIN of the organization. The URL rule in SecurityConfig requires
+ * Role rules: listing, connecting and disconnecting Pages need ADMIN of the organization. The URL rule in SecurityConfig requires
  * the ADMIN role and the service checks the organization role. A non-member gets 404, an AGENT gets 403, a Page
  * outside the Meta grant gets 422.
  */
@@ -84,5 +87,18 @@ class MetaPageController {
         return pages.connect(jwt.getSubject(), organizationId, request.pageIds()).stream()
                 .map(MetaPageResponse::from)
                 .toList();
+    }
+
+    @Operation(summary = "Disconnect a Page: unsubscribes its webhooks and deletes its token (ADMIN of the organization)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "204", description = "Disconnected; its conversations stay, unlinked")
+    @ApiResponse(responseCode = "401", description = "Missing, invalid or expired access token")
+    @ApiResponse(responseCode = "403", description = "The caller is not an ADMIN of this organization")
+    @ApiResponse(responseCode = "404", description = "No such Page in this organization, or the caller is not a member")
+    @DeleteMapping("/{connectionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void disconnect(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+            @PathVariable UUID connectionId) {
+        pages.disconnect(jwt.getSubject(), organizationId, connectionId);
     }
 }

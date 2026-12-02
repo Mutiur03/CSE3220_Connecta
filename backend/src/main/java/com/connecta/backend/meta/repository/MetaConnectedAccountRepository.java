@@ -81,4 +81,17 @@ public interface MetaConnectedAccountRepository extends JpaRepository<MetaConnec
             where a.id = :id and a.accessTokenEncrypted = :token""")
     int recordWebhookSubscription(@Param("id") UUID id, @Param("token") String token,
             @Param("failedAt") Instant failedAt);
+
+    /** Marks the account invalid in every organization that connected it (Meta deauthorized it). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update MetaConnectedAccount a set a.tokenInvalidAt = :at
+            where a.platform = :platform and a.externalAccountId = :externalId and a.tokenInvalidAt is null""")
+    int markInvalidEverywhere(@Param("platform") String platform, @Param("externalId") String externalAccountId,
+            @Param("at") Instant at);
+
+    /** Deletes the account and its token in every organization; conversations keep (the foreign key nulls). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from MetaConnectedAccount a where a.platform = :platform and a.externalAccountId = :externalId")
+    int deleteEverywhere(@Param("platform") String platform, @Param("externalId") String externalAccountId);
 }

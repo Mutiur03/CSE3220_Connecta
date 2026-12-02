@@ -1,6 +1,9 @@
 package com.connecta.backend.meta.controller;
 
+import com.connecta.backend.meta.service.ChannelConnectionNotFoundException;
+import com.connecta.backend.meta.service.DataDeletionRequestNotFoundException;
 import com.connecta.backend.meta.service.InvalidOAuthStateException;
+import com.connecta.backend.meta.service.InvalidSignedRequestException;
 import com.connecta.backend.meta.service.MetaAuthorizationFailedException;
 import com.connecta.backend.meta.service.MetaNotConfiguredException;
 import com.connecta.backend.meta.service.InvalidWebhookSignatureException;
@@ -21,7 +24,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice(assignableTypes = {
     MetaAuthorizationController.class, MetaPageController.class, InstagramConnectionController.class,
-    MetaWebhookController.class})
+    MetaWebhookController.class, MetaUserCallbackController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class MetaExceptionHandler {
 
@@ -59,5 +62,20 @@ class MetaExceptionHandler {
     @ExceptionHandler(WebhookVerificationFailedException.class)
     ProblemDetail verificationFailed(WebhookVerificationFailedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    @ExceptionHandler(ChannelConnectionNotFoundException.class)
+    ProblemDetail connectionNotFound(ChannelConnectionNotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidSignedRequestException.class)
+    ProblemDetail invalidSignedRequest(InvalidSignedRequestException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
+    @ExceptionHandler(DataDeletionRequestNotFoundException.class)
+    ProblemDetail deletionNotFound(DataDeletionRequestNotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 }
