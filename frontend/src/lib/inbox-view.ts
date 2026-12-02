@@ -173,6 +173,7 @@ type Groupable = {
   sentAt: string;
   senderId: string | null;
   senderName: string | null;
+  status?: string;
 };
 
 export type MessageGroup<T> = {
@@ -206,7 +207,13 @@ export function dayLabel(iso: string, now: Date): string {
   });
 }
 
+/** A failed or unconfirmed send keeps its own group, so its state is never folded into other messages. */
+const needsAttention = ({ status }: Groupable) =>
+  status === "FAILED" || status === "PENDING";
+
 const sameGroup = (previous: Groupable, next: Groupable) =>
+  !needsAttention(previous) &&
+  !needsAttention(next) &&
   previous.direction === next.direction &&
   previous.senderId === next.senderId &&
   new Date(next.sentAt).getTime() - new Date(previous.sentAt).getTime() <=

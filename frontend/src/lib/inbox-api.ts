@@ -100,6 +100,10 @@ export type ConversationDetail = {
 export type ReplyEligibility =
   "STANDARD" | "HUMAN_AGENT" | "CLOSED" | "NO_CUSTOMER_MESSAGE";
 
+export type MessageStatus =
+  "PENDING" | "SENT" | "DELIVERED" | "READ" | "FAILED";
+export type FailureReason = "WINDOW_CLOSED" | "SEND_FAILED";
+
 export type Message = {
   id: string;
   direction: "INBOUND" | "OUTBOUND";
@@ -108,6 +112,10 @@ export type Message = {
   sentAt: string;
   senderId: string | null;
   senderName: string | null;
+  /** Meaningful for outbound only; absent (older backend) reads as SENT. */
+  status?: MessageStatus;
+  /** Why a FAILED message was refused. */
+  failureReason?: FailureReason | null;
   /** Media the customer or agent sent. Empty for plain text. */
   attachments: Attachment[];
 };

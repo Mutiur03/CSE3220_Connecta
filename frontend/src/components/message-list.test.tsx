@@ -356,4 +356,88 @@ describe("MessageList", () => {
       expect(real).not.toContain("Can’t show this attachment here");
     });
   });
+
+  describe("send status", () => {
+    const out = (over: Partial<Message>) =>
+      msg({
+        direction: "OUTBOUND",
+        senderId: "a",
+        senderName: "Dana",
+        ...over,
+      });
+
+    it.each([
+      ["SENT", "Sent"],
+      ["DELIVERED", "Delivered"],
+      ["READ", "Read"],
+    ] as const)(
+      "marks the last outbound message %s with its word",
+      (status, label) => {
+        const markup = html({ messages: [out({ status })] });
+        expect(markup).toContain(label);
+        expect(markup).not.toContain("Not sent");
+      },
+    );
+
+    it("reads a message without a status as sent", () => {
+      expect(html({ messages: [out({})] })).toContain("Sent");
+    });
+
+    it("marks only the last message of a group", () => {
+      const markup = html({
+        messages: [
+          out({ id: "2", status: "READ", sentAt: "2026-06-01T10:01:00Z" }),
+          out({ id: "1", status: "SENT" }),
+        ],
+      });
+      expect(markup.match(/Read/g)).toHaveLength(1);
+      expect(markup).not.toContain("Sent<");
+    });
+
+    it("shows a failed send as not sent, with the reason and Copy text", () => {
+      const markup = html({
+        messages: [
+          out({ status: "FAILED", failureReason: "WINDOW_CLOSED", text: "Hi" }),
+        ],
+      });
+      expect(markup).toContain("Not sent");
+      expect(markup).toContain("The reply window was closed");
+      expect(markup).toContain("Copy text");
+      expect(markup).toContain("border-dashed");
+      expect(markup).not.toContain("Delivered");
+    });
+
+    it("explains a send Meta refused for another reason", () => {
+      const markup = html({
+        messages: [out({ status: "FAILED", failureReason: "SEND_FAILED" })],
+      });
+      expect(markup).toContain("Meta could not deliver this message");
+    });
+
+    it("says a pending send is not confirmed and offers no copy", () => {
+      const markup = html({ messages: [out({ status: "PENDING" })] });
+      expect(markup).toContain("Not confirmed");
+      expect(markup).toContain(
+        "Meta did not confirm this message. Check before sending again.",
+      );
+      expect(markup).not.toContain("Copy text");
+    });
+
+    it("labels an outbound message with no sender as sent outside Connecta", () => {
+      const markup = html({
+        messages: [out({ senderId: null, senderName: null })],
+      });
+      expect(markup).toContain("Sent outside Connecta");
+    });
+
+    it("names the agent and leaves inbound messages without any status", () => {
+      const markup = html({
+        messages: [out({ id: "2" }), msg({ id: "1", status: "FAILED" })],
+      });
+      expect(markup).toContain("Dana");
+      expect(markup).not.toContain("Sent outside Connecta");
+      expect(markup).not.toContain("Not sent");
+      expect(markup.match(/Sent/g)).toHaveLength(1);
+    });
+  });
 });

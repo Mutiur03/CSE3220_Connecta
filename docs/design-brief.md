@@ -99,7 +99,7 @@ Design each screen in light and dark, with its empty and error states, and the p
 - Incoming: bg-surface with a 1px border. Outgoing: solid accent with light text.
 - 10px radius, with the corner touching the sender squared off to 4px.
 - Group consecutive messages; show avatar once per group.
-- Status under the last outgoing message: sending, delivered, failed with a retry link.
+- Status under the last outgoing message of a group: a word with a check (one for Sent, two for Delivered and Read), never colour alone. A failed or unconfirmed send is not grouped: its bubble is dashed with a danger border, and a line under it says Not sent (or Not confirmed) and why, with a Copy text button on failures. No automatic resend. An outgoing message with no sender is labelled Sent outside Connecta.
 
 **Composer**
 
