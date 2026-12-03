@@ -77,6 +77,19 @@ export async function sendMessageAction(
   return {};
 }
 
+/** Sends an earlier message's text again as a new message; the original is never edited. */
+export async function resendMessageAction(
+  orgId: string,
+  conversationId: string,
+  text: string,
+): Promise<OrgActionState> {
+  const form = new FormData();
+  form.set("text", text);
+  const result = await sendMessageAction(orgId, conversationId, {}, form);
+  const message = result.message ?? result.errors?.text;
+  return message ? { message } : {};
+}
+
 /** Sends one file as its own message. The file is checked again here: the browser's check can be skipped. */
 export async function sendAttachmentAction(
   orgId: string,

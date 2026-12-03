@@ -165,7 +165,7 @@ describe("groupThread", () => {
       [
         m("1", "2026-06-01T10:00:00Z", "OUTBOUND", "a", "SENT"),
         m("2", "2026-06-01T10:01:00Z", "OUTBOUND", "a", "FAILED"),
-        m("3", "2026-06-01T10:02:00Z", "OUTBOUND", "a", "PENDING"),
+        m("3", "2026-06-01T10:02:00Z", "OUTBOUND", "a", "UNCERTAIN"),
         m("4", "2026-06-01T10:03:00Z", "OUTBOUND", "a", "DELIVERED"),
         m("5", "2026-06-01T10:04:00Z", "OUTBOUND", "a", "READ"),
       ],

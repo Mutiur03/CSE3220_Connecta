@@ -105,7 +105,6 @@ export type ReplyEligibility =
   "STANDARD" | "HUMAN_AGENT" | "CLOSED" | "NO_CUSTOMER_MESSAGE";
 
 export type MessageStatus =
-  | "PENDING"
   | "QUEUED"
   | "SENDING"
   | "UNCERTAIN"
