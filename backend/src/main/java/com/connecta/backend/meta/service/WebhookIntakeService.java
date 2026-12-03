@@ -11,6 +11,7 @@ import java.util.Optional;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -19,8 +20,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Receives Meta webhook deliveries (Template Method skeleton: verify, store). Verification and storage live here;
- * the event is committed and acknowledged at once, and {@link WebhookEventWorker} processes it later, so a failing
- * entry never turns a delivery into an error that Meta would retry. A delivery is stored only after its signature
+ * the event is committed and acknowledged at once, and {@link WebhookEventConsumer} processes it when the broker
+ * delivers its id (published after the commit by {@link WebhookEventPublisher}), so a failing entry or a broker
+ * outage never turns a delivery into an error that Meta would retry. A delivery is stored only after its signature
  * checks out, and deliveries for other Meta products are acknowledged without being stored.
  */
 @Slf4j
@@ -39,6 +41,7 @@ public class WebhookIntakeService {
     private final ObjectMapper json;
     private final Clock clock;
     private final MeterRegistry meters;
+    private final ApplicationEventPublisher publisher;
 
     /** The challenge Meta expects back when it subscribes the webhook. Anything else is refused. */
     public String confirmSubscription(String mode, String verifyToken, String challenge) {
@@ -60,7 +63,8 @@ public class WebhookIntakeService {
         }
         verifyOrReject(object.get(), rawBody, signatureHeader);
         count("accepted");
-        events.save(new MetaWebhookEvent(object.get(), rawBody, clock.instant()));
+        MetaWebhookEvent stored = events.save(new MetaWebhookEvent(object.get(), rawBody, clock.instant()));
+        publisher.publishEvent(new WebhookEventStored(stored.getId()));
     }
 
     private void verifyOrReject(WebhookObject object, String rawBody, String signatureHeader) {

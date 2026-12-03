@@ -21,7 +21,7 @@ import com.connecta.backend.inbox.service.MessageStatusChangedEvent;
 import com.connecta.backend.meta.service.TokenCipher;
 import com.connecta.backend.meta.service.WebhookEventProcessor;
 import com.connecta.backend.meta.service.WebhookEventQueue;
-import com.connecta.backend.meta.service.WebhookEventWorker;
+import com.connecta.backend.meta.service.WebhookEventConsumer;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.OrganizationRepository;
 import com.connecta.backend.support.LockWaits;
@@ -31,6 +31,7 @@ import com.connecta.backend.support.TestClock;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
@@ -60,7 +61,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * A signed webhook delivery, end to end on real PostgreSQL: stored and acknowledged, then processed by the worker
+ * A signed webhook delivery, end to end on real PostgreSQL: stored and acknowledged, then processed by the consumer
  * (run by hand here): routed to the organization that connected the Page, recorded so a redelivery adds nothing,
  * ignored when no organization connected the Page, and retried entry by entry when one entry fails. Each test uses its
  * own Page id, so the shared database does not couple them. Skipped without Docker.
@@ -79,6 +80,8 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
     private static final String APP_SECRET = "test-app-secret";
     private static final int POISON_MID_LENGTH = 300;
     private static final long WAIT_SECONDS = 20;
+    private static final long DRAIN_HORIZON_DAYS = 3650;
+    private static final int DRAIN_LIMIT = 1000;
 
     @Autowired
     MockMvc mvc;
@@ -102,7 +105,7 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
     TokenCipher cipher;
 
     @Autowired
-    WebhookEventWorker worker;
+    WebhookEventConsumer consumer;
 
     @Autowired
     WebhookEventQueue queue;
@@ -161,19 +164,19 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
     }
 
     private void drain() {
-        drain(worker);
+        drain(consumer, TestClock.NOW);
     }
 
-    /** Runs the worker until it claims nothing more (an event is claimed at most once per clock reading). */
-    private static void drain(WebhookEventWorker worker) {
-        int claimed;
-        do {
-            claimed = worker.processPending();
-        } while (claimed > 0);
+    /**
+     * Hands every pending event to the consumer once, as the broker would. An event tried within the retry
+     * back-off before {@code now} is skipped by the consumer's claim, so a failing event runs once per clock reading.
+     */
+    private void drain(WebhookEventConsumer target, Instant now) {
+        queue.stalePending(now.plus(Duration.ofDays(DRAIN_HORIZON_DAYS)), DRAIN_LIMIT).forEach(target::handle);
     }
 
-    private WebhookEventWorker workerAt(MutableClock clock) {
-        return new WebhookEventWorker(queue, processor, workerProperties, json, clock, new SimpleMeterRegistry());
+    private WebhookEventConsumer consumerAt(MutableClock clock) {
+        return new WebhookEventConsumer(queue, processor, workerProperties, json, clock, new SimpleMeterRegistry());
     }
 
     private MetaWebhookEvent storedEvent(String body) {
@@ -297,7 +300,7 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
     class Queue {
 
         @Test
-        void aDeliveryIsStoredUnprocessedUntilTheWorkerRuns() throws Exception {
+        void aDeliveryIsStoredUnprocessedUntilTheConsumerRuns() throws Exception {
             Organization acme = organization();
             String pageId = "p" + UUID.randomUUID();
             connectPage(acme, pageId);
@@ -340,10 +343,10 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
             String body = payload(entry(pageId, good), entry(pageId, poisonMid()));
             deliver(body);
             MutableClock clock = new MutableClock(TestClock.NOW);
-            WebhookEventWorker replaying = workerAt(clock);
+            WebhookEventConsumer replaying = consumerAt(clock);
 
             for (int run = 0; run < workerProperties.maxAttempts() + 2; run++) {
-                drain(replaying);
+                drain(replaying, clock.instant());
                 clock.advance(workerProperties.retryBackoff().plusSeconds(1));
             }
 
@@ -364,9 +367,9 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
             deliver(body);
             MutableClock clock = new MutableClock(TestClock.NOW.plus(workerProperties.maxAge()));
 
-            drain(workerAt(clock));
+            drain(consumerAt(clock), clock.instant());
             clock.advance(workerProperties.retryBackoff().plusSeconds(1));
-            drain(workerAt(clock));
+            drain(consumerAt(clock), clock.instant());
 
             MetaWebhookEvent stored = storedEvent(body);
             assertEquals(1, stored.getAttempts());
@@ -374,7 +377,7 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
         }
 
         @Test
-        void aDuplicateDeliveryProcessedByTwoWorkersAtOnceIsStoredOnce() throws Exception {
+        void aDuplicateDeliveryProcessedByTwoConsumersAtOnceIsStoredOnce() throws Exception {
             Organization acme = organization();
             String pageId = "p" + UUID.randomUUID();
             connectPage(acme, pageId);
@@ -386,7 +389,7 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
             CountDownLatch release = new CountDownLatch(1);
             ExecutorService pool = Executors.newFixedThreadPool(2);
             try {
-                // Another worker has written the same message (Meta's retry of it) but not committed yet.
+                // Another consumer has written the same message (Meta's retry of it) but not committed yet.
                 Future<?> other = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                     processor.processEntry(WebhookObject.PAGE, entry);
                     entityManager.flush();

@@ -1,6 +1,7 @@
 package com.connecta.backend.meta.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,6 +12,7 @@ import com.connecta.backend.meta.repository.MetaWebhookEventRepository;
 import com.connecta.backend.support.TestClock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,17 +25,53 @@ class WebhookEventQueueTests {
     @Nested
     class Claim {
 
+        private final UUID id = UUID.randomUUID();
+        private final Instant retryBefore = TestClock.NOW.minusSeconds(60);
+
         @Test
-        void everyLockedEventCountsOneMoreAttemptAtThisTime() {
-            Instant retryBefore = TestClock.NOW.minusSeconds(60);
+        void aFreePendingEventCountsOneMoreAttemptAtThisTime() {
             MetaWebhookEvent event = new MetaWebhookEvent(WebhookObject.PAGE, "{}", TestClock.NOW);
-            when(events.lockPending(retryBefore, 5)).thenReturn(List.of(event));
+            when(events.lockPendingById(id, retryBefore)).thenReturn(Optional.of(event));
 
-            List<MetaWebhookEvent> claimed = queue.claim(TestClock.NOW, retryBefore, 5);
+            Optional<MetaWebhookEvent> claimed = queue.claim(id, TestClock.NOW, retryBefore);
 
-            assertEquals(List.of(event), claimed);
+            assertEquals(Optional.of(event), claimed);
             assertEquals(1, event.getAttempts());
             assertEquals(TestClock.NOW, event.getLastAttemptAt());
+        }
+
+        @Test
+        void aDoneGivenUpOrHeldEventIsNotClaimed() {
+            when(events.lockPendingById(id, retryBefore)).thenReturn(Optional.empty());
+
+            assertTrue(queue.claim(id, TestClock.NOW, retryBefore).isEmpty());
+        }
+    }
+
+    @Nested
+    class Sweep {
+
+        @Test
+        void listsPendingEventsUntouchedSinceTheCutoff() {
+            UUID id = UUID.randomUUID();
+            Instant cutoff = TestClock.NOW.minusSeconds(60);
+            when(events.findStalePendingIds(cutoff, 7)).thenReturn(List.of(id));
+
+            assertEquals(List.of(id), queue.stalePending(cutoff, 7));
+        }
+    }
+
+    @Nested
+    class Purge {
+
+        @Test
+        void removesExpiredProcessedAndFailedEventsAndCountsBoth() {
+            Instant processedBefore = TestClock.NOW.minusSeconds(100);
+            Instant failedBefore = TestClock.NOW.minusSeconds(200);
+            when(events.deleteProcessedBefore(processedBefore)).thenReturn(3);
+            when(events.deleteFailedBefore(failedBefore)).thenReturn(2);
+
+            assertEquals(5, queue.purge(processedBefore, failedBefore));
         }
     }
 

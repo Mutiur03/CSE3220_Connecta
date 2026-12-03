@@ -11,6 +11,21 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:20}
+  # RabbitMQ carries only the ids of stored webhook events (see app.meta.webhook). Publishes wait for the broker's
+  # confirm; the listener acknowledges after processing. A short connect timeout keeps a broker outage from
+  # holding a webhook request, since the sweeper publishes the missed events again.
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:connecta}
+    password: ${RABBITMQ_PASSWORD}
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    listener:
+      simple:
+        concurrency: ${WEBHOOK_CONSUMERS:2}
+        max-concurrency: ${WEBHOOK_CONSUMERS:2}
+        prefetch: 10
   jpa:
     hibernate:
       ddl-auto: validate
@@ -42,8 +57,11 @@ management:
     health:
       show-details: never
   health:
-    # A mail server outage must not turn /actuator/health (and the Docker healthcheck) red.
+    # A mail server or broker outage must not turn /actuator/health (and the Docker healthcheck) red: the stored
+    # webhook events wait in the database and the sweeper publishes them once the broker is back.
     mail:
+      enabled: false
+    rabbit:
       enabled: false
   metrics:
     distribution:
@@ -223,15 +241,23 @@ app:
     webhook:
       # Verify token Meta sends back when it subscribes the webhook. Blank refuses every subscription.
       verify-token: "${META_WEBHOOK_VERIFY_TOKEN:}"
-      # A delivery is stored and acknowledged at once; this worker processes stored events every delay, batch-size
-      # at a time, each entry in its own transaction. A failing event is retried after retry-backoff and marked
-      # failed after max-attempts, or once it is older than max-age.
+      # A delivery is stored and acknowledged at once, then its id goes to RabbitMQ and a consumer processes it, each
+      # entry in its own transaction. A failing event is retried after retry-backoff (the sweeper publishes it again)
+      # and marked failed after max-attempts, or once it is older than max-age. The sweeper also covers a lost
+      # publish or queue: every sweep interval it republishes pending events untouched for retry-backoff, at most
+      # batch-size per run. Processed events (and their raw payload) are deleted after processed-retention, failed
+      # ones after failed-retention, checked every retention interval.
       worker:
-        delay: 2s
-        batch-size: 20
+        batch-size: 100
         max-attempts: 10
         retry-backoff: 1m
         max-age: 24h
+        processed-retention: 14d
+        failed-retention: 30d
+      sweep:
+        interval: 30s
+      retention:
+        interval: 6h
 
   # This backend's public address, used to build the absolute link of a stored file (/api/files/{id}) that Meta
   # fetches when an agent sends an attachment. Meta cannot reach localhost: use the deployed URL or a tunnel.
