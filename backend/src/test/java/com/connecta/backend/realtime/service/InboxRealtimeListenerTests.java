@@ -12,10 +12,12 @@ import static org.mockito.Mockito.when;
 
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageFailureReason;
 import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.MessageLookupService;
 import com.connecta.backend.inbox.service.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.MessageStatusChangedEvent;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -111,6 +113,52 @@ class InboxRealtimeListenerTests {
 
             assertThatCode(() -> listener().onHistoryImported(
                     new com.connecta.backend.inbox.service.HistoryImportedEvent(orgId))).doesNotThrowAnyException();
+        }
+    }
+
+    @Nested
+    class OnMessageStatusChanged {
+
+        @Test
+        void aMessageMoveCarriesTheMessageAndItsNewStatus() {
+            listener().onMessageStatusChanged(
+                    MessageStatusChangedEvent.ofMessage(orgId, conversationId, messageId, MessageStatus.SENT, null));
+
+            ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+            verify(registry).broadcast(eq(orgId), json.capture());
+            assertThat(json.getValue()).contains("\"type\":\"message.status\"",
+                    "\"conversationId\":\"" + conversationId + "\"", "\"messageId\":\"" + messageId + "\"",
+                    "\"status\":\"SENT\"", "\"failureReason\":null", "\"upTo\":null");
+        }
+
+        @Test
+        void aFailureCarriesItsReason() {
+            listener().onMessageStatusChanged(MessageStatusChangedEvent.ofMessage(orgId, conversationId, messageId,
+                    MessageStatus.FAILED, MessageFailureReason.WINDOW_CLOSED));
+
+            ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+            verify(registry).broadcast(eq(orgId), json.capture());
+            assertThat(json.getValue()).contains("\"status\":\"FAILED\"", "\"failureReason\":\"WINDOW_CLOSED\"");
+        }
+
+        @Test
+        void aReceiptHasNoMessageIdAndCarriesTheTimeItCovers() {
+            Instant until = Instant.parse("2026-11-24T10:00:05Z");
+            listener().onMessageStatusChanged(
+                    MessageStatusChangedEvent.ofReceipt(orgId, conversationId, MessageStatus.READ, until));
+
+            ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+            verify(registry).broadcast(eq(orgId), json.capture());
+            assertThat(json.getValue()).contains("\"type\":\"message.status\"", "\"messageId\":null",
+                    "\"status\":\"READ\"", "\"upTo\":\"2026-11-24T10:00:05Z\"");
+        }
+
+        @Test
+        void aBroadcastFailureIsSwallowed() {
+            doThrow(new IllegalStateException("boom")).when(registry).broadcast(any(), any());
+
+            assertThatCode(() -> listener().onMessageStatusChanged(MessageStatusChangedEvent.ofMessage(orgId,
+                    conversationId, messageId, MessageStatus.SENT, null))).doesNotThrowAnyException();
         }
     }
 

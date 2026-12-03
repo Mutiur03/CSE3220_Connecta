@@ -70,7 +70,8 @@ class MessageStatusServiceTests {
 
             service.apply(acme.getId(), messenger(MessageStatus.DELIVERED));
 
-            verify(publisher).publishEvent(new MessageStatusChangedEvent(acme.getId(), thread.getId()));
+            verify(publisher).publishEvent(
+                    MessageStatusChangedEvent.ofReceipt(acme.getId(), thread.getId(), MessageStatus.DELIVERED, UNTIL));
         }
 
         @Test
@@ -80,7 +81,8 @@ class MessageStatusServiceTests {
 
             service.apply(acme.getId(), messenger(MessageStatus.READ));
 
-            verify(publisher).publishEvent(new MessageStatusChangedEvent(acme.getId(), thread.getId()));
+            verify(publisher).publishEvent(
+                    MessageStatusChangedEvent.ofReceipt(acme.getId(), thread.getId(), MessageStatus.READ, UNTIL));
         }
 
         @Test

@@ -438,6 +438,8 @@ Ops: the ticket travels in the query string (`/ws/inbox?ticket=...`). The applic
 
 Limitation: tickets and sessions are in memory, so more than one backend instance needs a shared ticket store and a broker. Scheduled jobs and imports are safe on several instances (advisory locks); see `docs/deployment.md`, section 8.
 
+When a reply moves to a new status the server pushes `{"type":"message.status","conversationId":...,"messageId":...,"status":"SENT","failureReason":null,"upTo":null}`. A delivery or read receipt covers many messages, so it has `"messageId":null` and `upTo` (the latest send time covered): every outbound message sent up to then moves forward to `status`. The open thread patches those marks in place and refetches only after a reconnect.
+
 After a history import (below) the server pushes one `{"type":"inbox.refresh"}` frame to the organization instead of one `message.created` per imported message; the web app reloads the list and the open thread once.
 
 ### Past conversations are imported automatically (Messenger and Instagram)

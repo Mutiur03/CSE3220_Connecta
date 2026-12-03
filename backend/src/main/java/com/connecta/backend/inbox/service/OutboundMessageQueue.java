@@ -4,6 +4,7 @@ import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.domain.MessageFailureReason;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
@@ -23,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  * only says "reply X is waiting"; the row decides whether X is still to be sent. Every transition is one atomic
  * conditional update in its own short transaction, so no Meta call ever runs inside one and two consumers can
  * never both send the same reply: {@link #claim} turns QUEUED into SENDING for exactly one caller. A real change
- * publishes a {@link MessageStatusChangedEvent}, so open threads reload.
+ * publishes a {@link MessageStatusChangedEvent} with the message and its new status, so open threads show it.
  */
 @Service
 @RequiredArgsConstructor
@@ -47,7 +48,7 @@ public class OutboundMessageQueue {
         Message message = messages.findById(messageId).orElseThrow();
         UUID organizationId = message.getOrganization().getId();
         Optional<MessageAttachment> file = attachmentsOf(organizationId, messageId).stream().findFirst();
-        announce(organizationId, message.getConversation().getId());
+        announce(organizationId, message.getConversation().getId(), messageId, MessageStatus.SENDING, null);
         return Optional.of(new OutboundJob(messageId, organizationId, message.getConversation().getId(),
                 message.getBody(), message.getAttempts(), file.map(MessageAttachment::getKind).orElse(null),
                 file.map(MessageAttachment::getStoredFileId).orElse(null)));
@@ -63,19 +64,19 @@ public class OutboundMessageQueue {
     /** SENDING to SENT. False when Meta's echo confirmed the reply first. */
     @Transactional
     public boolean markSent(OutboundJob job, String externalMessageId) {
-        return changed(job, messages.markSent(job.messageId(), externalMessageId));
+        return changed(job, messages.markSent(job.messageId(), externalMessageId), MessageStatus.SENT, null);
     }
 
     /** SENDING back to QUEUED, due at {@code dueAt}. */
     @Transactional
     public boolean requeue(OutboundJob job, Instant dueAt) {
-        return changed(job, messages.requeue(job.messageId(), dueAt));
+        return changed(job, messages.requeue(job.messageId(), dueAt), MessageStatus.QUEUED, null);
     }
 
     /** SENDING to FAILED. The reply's attachment row goes with it (the file is deleted by the caller). */
     @Transactional
     public boolean fail(OutboundJob job, MessageFailureReason reason) {
-        boolean failed = changed(job, messages.markFailed(job.messageId(), reason));
+        boolean failed = changed(job, messages.markFailed(job.messageId(), reason), MessageStatus.FAILED, reason);
         if (failed && job.hasAttachment()) {
             attachments.deleteAll(attachmentsOf(job.organizationId(), job.messageId()));
         }
@@ -85,7 +86,7 @@ public class OutboundMessageQueue {
     /** SENDING to UNCERTAIN: never sent again by the queue. */
     @Transactional
     public boolean markUncertain(OutboundJob job) {
-        return changed(job, messages.markUncertain(job.messageId()));
+        return changed(job, messages.markUncertain(job.messageId()), MessageStatus.UNCERTAIN, null);
     }
 
     /** QUEUED replies due before {@code dueBefore}, oldest first, at most {@code limit}. */
@@ -109,7 +110,8 @@ public class OutboundMessageQueue {
         int expired = 0;
         for (Message message : messages.findStuckSending(claimedBefore, Limit.of(limit))) {
             if (messages.markUncertain(message.getId()) > 0) {
-                announce(message.getOrganization().getId(), message.getConversation().getId());
+                announce(message.getOrganization().getId(), message.getConversation().getId(), message.getId(),
+                        MessageStatus.UNCERTAIN, null);
                 expired++;
             }
         }
@@ -120,15 +122,17 @@ public class OutboundMessageQueue {
         return attachments.findByMessage(organizationId, List.of(messageId)).getOrDefault(messageId, List.of());
     }
 
-    private boolean changed(OutboundJob job, int rows) {
+    private boolean changed(OutboundJob job, int rows, MessageStatus status, MessageFailureReason reason) {
         if (rows == 0) {
             return false;
         }
-        announce(job.organizationId(), job.conversationId());
+        announce(job.organizationId(), job.conversationId(), job.messageId(), status, reason);
         return true;
     }
 
-    private void announce(UUID organizationId, UUID conversationId) {
-        publisher.publishEvent(new MessageStatusChangedEvent(organizationId, conversationId));
+    private void announce(UUID organizationId, UUID conversationId, UUID messageId, MessageStatus status,
+            MessageFailureReason reason) {
+        publisher.publishEvent(
+                MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId, status, reason));
     }
 }
