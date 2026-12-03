@@ -20,8 +20,7 @@ import com.connecta.backend.inbox.service.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.OutgoingMessageService;
 import com.connecta.backend.meta.service.AttachmentChannelClient;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
-import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
-import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import com.connecta.backend.product.dto.ProductImageResponse;
 import com.connecta.backend.product.service.ProductImageContent;
@@ -29,7 +28,6 @@ import com.connecta.backend.product.service.ProductImageService;
 import com.connecta.backend.product.service.ProductNotFoundException;
 import com.connecta.backend.product.service.ProductService;
 import com.connecta.backend.share.dto.ProductShareResponse;
-import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -137,39 +135,18 @@ class ProductShareServiceTests {
             assertEquals(List.of(textMessage), share().messages());
         }
 
-        @Test
-        void aFailedImageSendStillSendsTheText() {
-            when(channel.supports(AttachmentKind.IMAGE)).thenReturn(true);
-            productHasAnImage();
-            when(outgoingAttachments.send(any(), any(), any(), any()))
-                    .thenThrow(new ChannelSendFailedException("meta"));
-            when(outgoingMessages.send(SUBJECT, orgId, conversationId, TEXT)).thenReturn(textMessage);
-
-            assertEquals(List.of(textMessage), share().messages());
-        }
-
-        @Test
-        void anUnconfirmedImageStopsTheShareBeforeTheText() {
-            when(channel.supports(AttachmentKind.IMAGE)).thenReturn(true);
-            productHasAnImage();
-            when(outgoingAttachments.send(any(), any(), any(), any()))
-                    .thenThrow(new ChannelDeliveryUnknownException(new IOException("reset")));
-
-            assertThrows(ChannelDeliveryUnknownException.class, ProductShareServiceTests.this::share);
-            verifyNoInteractions(outgoingMessages);
-        }
     }
 
     @Nested
     class TextFailure {
 
         @Test
-        void aFailedTextSendPropagates() {
+        void aRefusedTextPropagates() {
             when(channel.supports(AttachmentKind.IMAGE)).thenReturn(false);
             when(outgoingMessages.send(SUBJECT, orgId, conversationId, TEXT))
-                    .thenThrow(new ChannelSendFailedException("meta"));
+                    .thenThrow(new MessagingWindowClosedException());
 
-            assertThrows(ChannelSendFailedException.class, ProductShareServiceTests.this::share);
+            assertThrows(MessagingWindowClosedException.class, ProductShareServiceTests.this::share);
         }
     }
 

@@ -2,12 +2,14 @@ package com.connecta.backend.inbox.repository;
 
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageFailureReason;
 import com.connecta.backend.inbox.domain.MessageStatus;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -45,9 +47,10 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     Optional<Instant> findLatestSentAt(@Param("organizationId") UUID organizationId,
             @Param("conversationId") UUID conversationId, @Param("direction") MessageDirection direction);
 
-    /** The oldest message of a conversation in this status with this exact body, sent in the range. */
-    Optional<Message> findFirstByOrganizationIdAndConversationIdAndStatusAndBodyAndSentAtBetweenOrderBySentAtAsc(
-            UUID organizationId, UUID conversationId, MessageStatus status, String body, Instant from, Instant to);
+    /** The oldest message of a conversation in one of these statuses with this exact body, sent in the range. */
+    Optional<Message> findFirstByOrganizationIdAndConversationIdAndStatusInAndBodyAndSentAtBetweenOrderBySentAtAsc(
+            UUID organizationId, UUID conversationId, Collection<MessageStatus> statuses, String body, Instant from,
+            Instant to);
 
     /** The oldest outbound message with no agent (a webhook echo) and this exact body, sent in the range. */
     Optional<Message>
@@ -70,4 +73,74 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     int advanceOutbound(@Param("organizationId") UUID organizationId, @Param("conversationId") UUID conversationId,
             @Param("from") Collection<MessageStatus> from, @Param("target") MessageStatus target,
             @Param("until") Instant until);
+
+    /**
+     * The outbound queue's claim, one atomic statement: QUEUED to SENDING when the reply is due and no earlier reply
+     * of its conversation is still QUEUED or SENDING (so replies leave in order, also after a retry). Zero rows
+     * means another consumer took it, it is not due, it is not QUEUED, or an earlier reply goes first.
+     *
+     * @return 1 when this caller now owns the send, else 0
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            UPDATE messages m SET status = 'SENDING', attempts = m.attempts + 1, last_attempt_at = :now,
+                   next_attempt_at = NULL
+            WHERE m.id = :id AND m.status = 'QUEUED' AND m.next_attempt_at <= :now
+              AND NOT EXISTS (SELECT 1 FROM messages e
+                              WHERE e.conversation_id = m.conversation_id AND e.status IN ('QUEUED', 'SENDING')
+                                AND (e.sent_at, e.id) < (m.sent_at, m.id))""", nativeQuery = true)
+    int claimQueued(@Param("id") UUID id, @Param("now") Instant now);
+
+    /** SENDING to SENT with Meta's id. Zero rows when the echo confirmed it first. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Message m set m.status = com.connecta.backend.inbox.domain.MessageStatus.SENT,
+                   m.externalMessageId = :externalId
+            where m.id = :id and m.status = com.connecta.backend.inbox.domain.MessageStatus.SENDING""")
+    int markSent(@Param("id") UUID id, @Param("externalId") String externalId);
+
+    /** SENDING back to QUEUED, due again at {@code dueAt}: a certain failure that is worth another attempt. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Message m set m.status = com.connecta.backend.inbox.domain.MessageStatus.QUEUED,
+                   m.nextAttemptAt = :dueAt
+            where m.id = :id and m.status = com.connecta.backend.inbox.domain.MessageStatus.SENDING""")
+    int requeue(@Param("id") UUID id, @Param("dueAt") Instant dueAt);
+
+    /** SENDING to FAILED with the reason. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Message m set m.status = com.connecta.backend.inbox.domain.MessageStatus.FAILED,
+                   m.failureReason = :reason
+            where m.id = :id and m.status = com.connecta.backend.inbox.domain.MessageStatus.SENDING""")
+    int markFailed(@Param("id") UUID id, @Param("reason") MessageFailureReason reason);
+
+    /** SENDING to UNCERTAIN: the request may have reached Meta, so it is never sent again by the queue. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Message m set m.status = com.connecta.backend.inbox.domain.MessageStatus.UNCERTAIN
+            where m.id = :id and m.status = com.connecta.backend.inbox.domain.MessageStatus.SENDING""")
+    int markUncertain(@Param("id") UUID id);
+
+    /** QUEUED replies due at or before {@code dueBefore}, oldest first: the ones the broker may have lost. */
+    @Query("""
+            select m from Message m
+            where m.status = com.connecta.backend.inbox.domain.MessageStatus.QUEUED and m.nextAttemptAt <= :dueBefore
+            order by m.sentAt, m.id""")
+    List<Message> findStaleQueued(@Param("dueBefore") Instant dueBefore, Limit limit);
+
+    /** Marks QUEUED replies as just published, so the sweeper leaves them alone for another interval. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Message m set m.nextAttemptAt = :now
+            where m.id in :ids and m.status = com.connecta.backend.inbox.domain.MessageStatus.QUEUED
+              and m.nextAttemptAt < :now""")
+    int touchQueued(@Param("ids") Collection<UUID> ids, @Param("now") Instant now);
+
+    /** SENDING replies claimed at or before {@code claimedBefore}: a consumer that died or a lost result. */
+    @Query("""
+            select m from Message m
+            where m.status = com.connecta.backend.inbox.domain.MessageStatus.SENDING and m.lastAttemptAt <= :claimedBefore
+            order by m.lastAttemptAt""")
+    List<Message> findStuckSending(@Param("claimedBefore") Instant claimedBefore, Limit limit);
 }

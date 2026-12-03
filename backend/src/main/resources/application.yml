@@ -11,8 +11,8 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:20}
-  # RabbitMQ carries only the ids of stored webhook events (see app.meta.webhook). Publishes wait for the broker's
-  # confirm; the listener acknowledges after processing. A short connect timeout keeps a broker outage from
+  # RabbitMQ carries only ids: of stored webhook events (see app.meta.webhook) and of queued replies (see
+  # app.outbound). Publishes wait for the broker's confirm; the listeners acknowledge after processing. A short connect timeout keeps a broker outage from
   # holding a webhook request, since the sweeper publishes the missed events again.
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
@@ -258,6 +258,24 @@ app:
         interval: 30s
       retention:
         interval: 6h
+
+  # Replies leave through a durable queue: the endpoint stores the reply as QUEUED and answers 202, a consumer sends
+  # it. shards queues (one consumer each) keep the replies of one conversation in order; a conversation always
+  # uses the same shard. A throttled reply, or one sent while Meta was unreachable, goes back to QUEUED and waits
+  # retry-backoff times the attempt number (or what Meta says) up to max-attempts, then it is FAILED. A reply whose
+  # outcome is unknown (timeout after the request left) is UNCERTAIN and never sent again by the queue. The
+  # sweeper runs every sweep interval: it publishes again QUEUED replies untouched for republish-after (a lost
+  # publish, a restart, a retry that is due) and marks a reply SENDING for longer than sending-timeout (longer than
+  # the Meta read timeout) UNCERTAIN, at most batch-size per run.
+  outbound:
+    shards: 4
+    max-attempts: 5
+    retry-backoff: 30s
+    republish-after: 15s
+    sending-timeout: 2m
+    batch-size: 100
+    sweep:
+      interval: 10s
 
   # This backend's public address, used to build the absolute link of a stored file (/api/files/{id}) that Meta
   # fetches when an agent sends an attachment. Meta cannot reach localhost: use the deployed URL or a tunnel.

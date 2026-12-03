@@ -42,6 +42,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -474,28 +475,29 @@ class IncomingMessageServiceTests {
     }
 
     @Nested
-    class PendingSends {
+    class UnconfirmedSends {
 
         private Conversation thread;
         private Message pending;
 
         @BeforeEach
-        void existingConversationWithAPendingSend() {
+        void existingConversationWithAnUncertainSend() {
             thread = withId(new Conversation(acme, Channel.MESSENGER, "customer-1"));
-            pending = withId(Message.pendingOutbound(thread, null, "Hi", SENT_AT.plusSeconds(20)));
+            pending = withId(Message.queuedOutbound(thread, null, "Hi", SENT_AT.plusSeconds(20)));
+            ReflectionTestUtils.setField(pending, "status", MessageStatus.UNCERTAIN);
             when(conversations.findByOrganizationIdAndChannelAndExternalThreadId(acme.getId(), Channel.MESSENGER,
                     "customer-1")).thenReturn(Optional.of(thread));
         }
 
         private void pendingMatches() {
-            when(messages.findFirstByOrganizationIdAndConversationIdAndStatusAndBodyAndSentAtBetweenOrderBySentAtAsc(
-                    acme.getId(), thread.getId(), MessageStatus.PENDING, "Hi",
+            when(messages.findFirstByOrganizationIdAndConversationIdAndStatusInAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                    acme.getId(), thread.getId(), Message.AWAITING_CONFIRMATION, "Hi",
                     SENT_AT.minus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW),
                     SENT_AT.plus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW))).thenReturn(Optional.of(pending));
         }
 
         @Test
-        void theEchoOfAPendingSendConfirmsItInsteadOfAddingASecondMessage() {
+        void theEchoOfAnUncertainSendConfirmsItInsteadOfAddingASecondMessage() {
             pendingMatches();
 
             service.receive(acmePage, message(WebhookObject.PAGE, Direction.OUTBOUND, "m.echo"));
@@ -507,7 +509,7 @@ class IncomingMessageServiceTests {
         }
 
         @Test
-        void theSyncConfirmsAPendingSendToo() {
+        void theSyncConfirmsAnUncertainSendToo() {
             pendingMatches();
 
             assertEquals(HistoryMessageOutcome.INSERTED,
@@ -518,21 +520,21 @@ class IncomingMessageServiceTests {
         }
 
         @Test
-        void anInboundMessageNeverConfirmsAPendingSend() {
+        void anInboundMessageNeverConfirmsAnUnconfirmedSend() {
             service.receive(acmePage, message(WebhookObject.PAGE, Direction.INBOUND, "m.in"));
 
             verify(messages, never())
-                    .findFirstByOrganizationIdAndConversationIdAndStatusAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                    .findFirstByOrganizationIdAndConversationIdAndStatusInAndBodyAndSentAtBetweenOrderBySentAtAsc(
                             any(), any(), any(), any(), any(), any());
-            assertEquals(MessageStatus.PENDING, pending.getStatus());
+            assertEquals(MessageStatus.UNCERTAIN, pending.getStatus());
         }
 
         @Test
-        void anEchoWithNoMatchingPendingSendIsStoredAsUsual() {
+        void anEchoWithNoMatchingUnconfirmedSendIsStoredAsUsual() {
             service.receive(acmePage, message(WebhookObject.PAGE, Direction.OUTBOUND, "m.echo"));
 
             verify(messages).save(any(Message.class));
-            assertEquals(MessageStatus.PENDING, pending.getStatus());
+            assertEquals(MessageStatus.UNCERTAIN, pending.getStatus());
         }
     }
 }

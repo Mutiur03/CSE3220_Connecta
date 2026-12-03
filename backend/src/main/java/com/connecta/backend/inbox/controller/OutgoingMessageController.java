@@ -8,7 +8,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.net.URI;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -32,21 +31,18 @@ public class OutgoingMessageController {
 
     private final OutgoingMessageService outgoing;
 
-    @Operation(summary = "Send a reply through the conversation's channel (any member)",
+    @Operation(summary = "Queue a reply for the conversation's channel (any member)",
             security = @SecurityRequirement(name = "bearerAuth"))
-    @ApiResponse(responseCode = "201", description = "Sent and stored")
+    @ApiResponse(responseCode = "202", description = "Accepted: stored as QUEUED, the outbound queue sends it; the status then moves to SENDING, SENT, FAILED (with failureReason) or UNCERTAIN")
     @ApiResponse(responseCode = "400", description = "Blank or too long text")
     @ApiResponse(responseCode = "401", description = "Missing, invalid or expired access token")
     @ApiResponse(responseCode = "404", description = "Not found, another organization's, or not a member")
-    @ApiResponse(responseCode = "422", description = "Channel not connected, or Meta's reply window is closed")
-    @ApiResponse(responseCode = "502", description = "Meta could not deliver the message")
-    @ApiResponse(responseCode = "504", description = "Delivery not confirmed: check the conversation before sending again")
+    @ApiResponse(responseCode = "422", description = "Channel not connected, reply window closed, or the "
+            + "channel's token unreadable or rejected by Meta (checked before queuing, nothing is stored)")
     @PostMapping
     ResponseEntity<MessageResponse> send(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
             @PathVariable UUID conversationId, @Valid @RequestBody SendMessageRequest request) {
         MessageResponse sent = outgoing.send(jwt.getSubject(), organizationId, conversationId, request.text());
-        URI location = URI.create("/api/organizations/" + organizationId + "/conversations/" + conversationId
-                + "/messages/" + sent.id());
-        return ResponseEntity.created(location).body(sent);
+        return ResponseEntity.accepted().body(sent);
     }
 }

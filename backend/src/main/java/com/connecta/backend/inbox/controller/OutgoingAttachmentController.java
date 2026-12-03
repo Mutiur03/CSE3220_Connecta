@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.URI;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -35,26 +34,23 @@ public class OutgoingAttachmentController {
 
     private final OutgoingAttachmentService attachments;
 
-    @Operation(summary = "Send a file, multipart field 'file', through the conversation's channel (any member)",
+    @Operation(summary = "Queue a file, multipart field 'file', for the conversation's channel (any member)",
             security = @SecurityRequirement(name = "bearerAuth"))
-    @ApiResponse(responseCode = "201", description = "Sent and stored, with the attachment")
+    @ApiResponse(responseCode = "202", description = "Accepted: stored as QUEUED with the attachment, the outbound queue sends it. The file is kept until the send is final")
     @ApiResponse(responseCode = "400", description = "The file part is missing or empty")
     @ApiResponse(responseCode = "401", description = "Missing, invalid or expired access token")
     @ApiResponse(responseCode = "404", description = "Not found, another organization's, or not a member")
     @ApiResponse(responseCode = "413", description = "The file is larger than the limit")
     @ApiResponse(responseCode = "415", description = "The file type is not allowed or its content does not match")
     @ApiResponse(responseCode = "422", description = "Channel not connected, reply window closed, kind not "
-            + "supported on the channel, or PUBLIC_BASE_URL not configured")
-    @ApiResponse(responseCode = "502", description = "Meta could not deliver the message")
-    @ApiResponse(responseCode = "504", description = "Delivery not confirmed: check the conversation before sending again")
+            + "supported on the channel, PUBLIC_BASE_URL not configured, or the channel's token unreadable or "
+            + "rejected by Meta (checked before queuing, nothing is stored)")
     @PostMapping(value = "/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<MessageResponse> send(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
             @PathVariable UUID conversationId, @RequestParam("file") MultipartFile file) {
         MessageResponse sent = attachments.send(jwt.getSubject(), organizationId, conversationId,
                 new AttachmentUpload(bytesOf(file), file.getContentType(), file.getOriginalFilename()));
-        URI location = URI.create("/api/organizations/" + organizationId + "/conversations/" + conversationId
-                + "/messages/" + sent.id());
-        return ResponseEntity.created(location).body(sent);
+        return ResponseEntity.accepted().body(sent);
     }
 
     /** A read failure of the buffered upload is a server fault, answered as a generic 500 by the global handler. */

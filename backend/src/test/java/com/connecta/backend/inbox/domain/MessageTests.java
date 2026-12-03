@@ -9,6 +9,7 @@ import com.connecta.backend.org.domain.Organization;
 import java.time.Instant;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class MessageTests {
 
@@ -73,17 +74,42 @@ class MessageTests {
     class ConfirmSent {
 
         @Test
-        void aPendingSendGetsMetasIdAndBecomesSent() {
-            Message pending = Message.pendingOutbound(conversation, null, "hi", SENT_AT);
+        void anUncertainSendGetsMetasIdAndBecomesSent() {
+            Message uncertain = inStatus(MessageStatus.UNCERTAIN);
 
-            assertTrue(pending.confirmSent("mid.1"));
+            assertTrue(uncertain.confirmSent("mid.1"));
 
-            assertEquals(MessageStatus.SENT, pending.getStatus());
-            assertEquals("mid.1", pending.getExternalMessageId());
+            assertEquals(MessageStatus.SENT, uncertain.getStatus());
+            assertEquals("mid.1", uncertain.getExternalMessageId());
         }
 
         @Test
-        void aMessageThatIsNotPendingIsLeftAlone() {
+        void aSendingMessageIsConfirmedByTheEchoToo() {
+            Message sending = inStatus(MessageStatus.SENDING);
+
+            assertTrue(sending.confirmSent("mid.1"));
+
+            assertEquals(MessageStatus.SENT, sending.getStatus());
+        }
+
+        @Test
+        void aQueuedMessageHasNotBeenSentSoAnEchoCannotConfirmIt() {
+            Message queued = Message.queuedOutbound(conversation, null, "hi", SENT_AT);
+
+            assertFalse(queued.confirmSent("mid.1"));
+
+            assertEquals(MessageStatus.QUEUED, queued.getStatus());
+            assertNull(queued.getExternalMessageId());
+        }
+
+        private Message inStatus(MessageStatus status) {
+            Message message = Message.queuedOutbound(conversation, null, "hi", SENT_AT);
+            ReflectionTestUtils.setField(message, "status", status);
+            return message;
+        }
+
+        @Test
+        void aMessageThatIsNotWaitingIsLeftAlone() {
             Message sent = Message.outbound(conversation, null, "mid.1", "hi", SENT_AT);
 
             assertFalse(sent.confirmSent("mid.other"));

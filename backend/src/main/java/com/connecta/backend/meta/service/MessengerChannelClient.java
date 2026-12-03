@@ -49,7 +49,7 @@ class MessengerChannelClient extends GraphMessagingClient {
     @Override
     protected ConnectionToken connectionOf(Conversation conversation) {
         MetaConnectedPage page = pageOf(conversation);
-        return new ConnectionToken(page.getId(), page.getPageAccessTokenEncrypted());
+        return new ConnectionToken(page.getId(), page.getPageAccessTokenEncrypted(), page.getTokenInvalidAt() == null);
     }
 
     @Override

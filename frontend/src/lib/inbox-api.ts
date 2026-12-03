@@ -105,8 +105,16 @@ export type ReplyEligibility =
   "STANDARD" | "HUMAN_AGENT" | "CLOSED" | "NO_CUSTOMER_MESSAGE";
 
 export type MessageStatus =
-  "PENDING" | "SENT" | "DELIVERED" | "READ" | "FAILED";
-export type FailureReason = "WINDOW_CLOSED" | "SEND_FAILED";
+  | "PENDING"
+  | "QUEUED"
+  | "SENDING"
+  | "UNCERTAIN"
+  | "SENT"
+  | "DELIVERED"
+  | "READ"
+  | "FAILED";
+export type FailureReason =
+  "WINDOW_CLOSED" | "SEND_FAILED" | "TOKEN_INVALID" | "RETRIES_EXHAUSTED";
 
 export type Message = {
   id: string;

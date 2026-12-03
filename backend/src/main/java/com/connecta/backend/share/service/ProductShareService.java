@@ -12,7 +12,6 @@ import com.connecta.backend.inbox.service.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.OutgoingMessageService;
 import com.connecta.backend.inbox.service.UnsupportedAttachmentTypeException;
 import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
-import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import com.connecta.backend.product.dto.ProductImageResponse;
 import com.connecta.backend.product.service.ProductImageContent;
@@ -29,12 +28,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * Sends a product into a conversation: the first image when the channel can deliver one, then the text. A facade
- * over the existing outgoing pipeline, so validation, storage, the Meta call, recording and echo dedupe stay in
- * {@link OutgoingAttachmentService} and {@link OutgoingMessageService}. Not transactional, like those two: the
- * Meta calls hold no database connection. The image is best effort: a refusal or failure to send it is logged
- * and the text still goes. An unknown outcome of the image (Meta may have it) propagates without sending the
- * text, so the agent checks the conversation first. A failure of the text propagates.
+ * Shares a product into a conversation: the first image when the channel can deliver one, then the text. A facade
+ * over the existing outgoing pipeline, so validation, storage and queuing stay in
+ * {@link OutgoingAttachmentService} and {@link OutgoingMessageService}. Not transactional, like those two. Both
+ * messages are only queued; the outbound queue sends them in this order (one shard per conversation), so the image
+ * leaves before the text. The image is best effort: a refusal to queue it is logged and the text still goes. A
+ * refusal to queue the text propagates.
  */
 @Slf4j
 @Service
@@ -72,7 +71,7 @@ public class ProductShareService {
                     new AttachmentUpload(image.bytes(), image.contentType(), null)));
         } catch (ProductImageNotFoundException | EmptyAttachmentException | AttachmentTooLargeException
                 | UnsupportedAttachmentTypeException | UnsupportedAttachmentException
-                | PublicBaseUrlMissingException | ChannelSendFailedException notSent) {
+                | PublicBaseUrlMissingException notSent) {
             log.warn("The product image was not sent, sending the text only: {}", notSent.getClass().getSimpleName());
             return Optional.empty();
         }

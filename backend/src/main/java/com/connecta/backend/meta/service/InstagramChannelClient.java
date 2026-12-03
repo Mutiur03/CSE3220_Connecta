@@ -52,7 +52,7 @@ class InstagramChannelClient extends GraphMessagingClient {
     @Override
     protected ConnectionToken connectionOf(Conversation conversation) {
         MetaConnectedAccount account =accountOf(conversation);
-        return new ConnectionToken(account.getId(), account.getAccessTokenEncrypted());
+        return new ConnectionToken(account.getId(), account.getAccessTokenEncrypted(), account.getTokenInvalidAt() == null);
     }
 
     @Override

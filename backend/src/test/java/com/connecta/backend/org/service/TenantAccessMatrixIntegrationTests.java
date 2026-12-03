@@ -156,7 +156,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.GET, CONV + "/messages", Access.MEMBER, 200),
             row(HttpMethod.PATCH, CONV, Access.MEMBER, 200, "{\"status\":\"CLOSED\"}"),
             row(HttpMethod.PUT, CONV + "/read-state", Access.MEMBER, 204, "{\"unread\":false}"),
-            row(HttpMethod.POST, CONV + "/messages", Access.MEMBER, 201, "{\"text\":\"hi\"}"),
+            row(HttpMethod.POST, CONV + "/messages", Access.MEMBER, 202, "{\"text\":\"hi\"}"),
             row(HttpMethod.POST, CONV + "/messages/attachments", Access.MEMBER, PASSES, FILE),
             row(HttpMethod.GET, ORG + "/files/{file}", Access.MEMBER, 200),
             row(HttpMethod.POST, CONV + "/assignment", Access.ADMIN, 200, "{\"membershipId\":\"{member}\"}"),

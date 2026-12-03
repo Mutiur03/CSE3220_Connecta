@@ -9,7 +9,9 @@ import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
 import com.connecta.backend.meta.service.ChannelClient;
 import com.connecta.backend.meta.service.ChannelClientFactory;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -27,8 +29,10 @@ public class StubChannelClients {
     private final List<Channel> sentOn = new ArrayList<>();
     private final List<Boolean> transactionActive = new ArrayList<>();
     private final List<String> attachmentUrls = new ArrayList<>();
+    private final List<String> texts = new ArrayList<>();
     private final AtomicInteger counter = new AtomicInteger();
     private RuntimeException nextFailure;
+    private final Map<String, RuntimeException> failuresByText = new HashMap<>();
     private final List<RecordingClient> clients = List.of(new RecordingClient(Channel.INSTAGRAM),
             new RecordingClient(Channel.MESSENGER));
 
@@ -48,12 +52,19 @@ public class StubChannelClients {
         sentOn.clear();
         transactionActive.clear();
         attachmentUrls.clear();
+        texts.clear();
+        failuresByText.clear();
         nextFailure = null;
     }
 
     /** The next send throws this instead of answering, as Meta's refusal or a lost answer would. */
     public synchronized void failNextWith(RuntimeException failure) {
         nextFailure = failure;
+    }
+
+    /** The next send of exactly this text throws the failure, whatever else is sent meanwhile. */
+    public synchronized void failSendOf(String text, RuntimeException failure) {
+        failuresByText.put(text, failure);
     }
 
     public synchronized int sends() {
@@ -63,6 +74,11 @@ public class StubChannelClients {
     /** Whether each send ran inside a database transaction, oldest first. */
     public synchronized List<Boolean> transactionDuringSends() {
         return List.copyOf(transactionActive);
+    }
+
+    /** The text of each text message sent, oldest first. */
+    public synchronized List<String> texts() {
+        return List.copyOf(texts);
     }
 
     /** The file URL of each attachment sent, oldest first. */
@@ -84,7 +100,21 @@ public class StubChannelClients {
         }
 
         @Override
+        public void requireSendable(Conversation conversation) {
+            // The stub is always connected.
+        }
+
+        @Override
         public String send(Conversation conversation, String text, ReplyEligibility eligibility) {
+            synchronized (StubChannelClients.this) {
+                texts.add(text);
+                RuntimeException failure = failuresByText.remove(text);
+                if (failure != null) {
+                    sentOn.add(channel);
+                    transactionActive.add(TransactionSynchronizationManager.isActualTransactionActive());
+                    throw failure;
+                }
+            }
             return recordSend();
         }
 

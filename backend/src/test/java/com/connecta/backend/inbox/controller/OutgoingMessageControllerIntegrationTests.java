@@ -18,9 +18,6 @@ import com.connecta.backend.inbox.service.OutgoingMessageService;
 import com.connecta.backend.meta.service.ChannelTokenExpiredException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ConversationNotLinkedException;
-import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
-import com.connecta.backend.meta.service.ChannelSendFailedException;
-import com.connecta.backend.meta.service.ChannelThrottledException;
 import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.org.service.NotAMemberException;
@@ -29,8 +26,6 @@ import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
-import java.io.IOException;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -45,8 +40,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Sending a reply with the service mocked: 201 with Location and body, validation, 401, ADMIN and AGENT
- * allowed, a non-member and another tenant 404, and the problem details of each Meta failure.
+ * Sending a reply with the service mocked: 202 with the queued message, validation, 401, ADMIN and AGENT
+ * allowed, a non-member and another tenant 404, and the 422 of every refusal made before the reply is queued.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -74,19 +69,21 @@ class OutgoingMessageControllerIntegrationTests {
     }
 
     private MessageResponse sent(User by) {
-        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, MessageStatus.SENT, null, "hello",
+        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, MessageStatus.QUEUED, null, "hello",
                 Instant.parse("2026-11-24T10:00:00Z"), by.getId(), by.getFullName(), List.of());
     }
 
     @Test
-    void anAgentSendsAndGets201WithLocationAndTheMessage() throws Exception {
+    void anAgentSendsAndGets202WithTheQueuedMessage() throws Exception {
         MessageResponse response = sent(agent);
         when(outgoing.send(agent.getId().toString(), orgId, conversationId, "hello")).thenReturn(response);
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(header().string("Location", url + "/" + response.id()))
+                .andExpect(status().isAccepted())
+                .andExpect(header().doesNotExist("Location"))
                 .andExpect(jsonPath("$.id").value(response.id().toString()))
+                .andExpect(jsonPath("$.status").value("QUEUED"))
+                .andExpect(jsonPath("$.failureReason").doesNotExist())
                 .andExpect(jsonPath("$.direction").value("OUTBOUND"))
                 .andExpect(jsonPath("$.text").value("hello"))
                 .andExpect(jsonPath("$.senderId").value(agent.getId().toString()))
@@ -97,7 +94,7 @@ class OutgoingMessageControllerIntegrationTests {
     void anAdminMaySendToo() throws Exception {
         when(outgoing.send(admin.getId().toString(), orgId, conversationId, "hello")).thenReturn(sent(admin));
 
-        mvc.perform(send(admin, "{\"text\":\"hello\"}")).andExpect(status().isCreated());
+        mvc.perform(send(admin, "{\"text\":\"hello\"}")).andExpect(status().isAccepted());
     }
 
     @Test
@@ -177,49 +174,6 @@ class OutgoingMessageControllerIntegrationTests {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.detail").value(reason));
-    }
-
-    @Test
-    void aMetaFailureIs502WithoutMetasDetail() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ChannelSendFailedException("secret detail"));
-
-        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.status").value(502))
-                .andExpect(jsonPath("$.detail").value("Meta could not deliver the message. Try again."));
-    }
-
-    @Test
-    void aMetaRateLimitIs503WithRetryAfterAndNoMetaDetail() throws Exception {
-        when(outgoing.send(any(), any(), any(), any()))
-                .thenThrow(new ChannelThrottledException(Duration.ofMinutes(3), new IOException("secret detail")));
-
-        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "180"))
-                .andExpect(jsonPath("$.status").value(503))
-                .andExpect(jsonPath("$.detail").value(
-                        "Meta is limiting messages right now. The message was not sent; try again later."));
-    }
-
-    @Test
-    void aMetaRateLimitWithoutARegainTimeIs503WithoutRetryAfter() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ChannelThrottledException(null, null));
-
-        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(header().doesNotExist(HttpHeaders.RETRY_AFTER));
-    }
-
-    @Test
-    void anUnconfirmedDeliveryIs504AskingToCheckBeforeSendingAgain() throws Exception {
-        when(outgoing.send(any(), any(), any(), any()))
-                .thenThrow(new ChannelDeliveryUnknownException(new IOException("secret detail")));
-
-        mvc.perform(send(agent, "{\"text\":\"hello\"}"))
-                .andExpect(status().isGatewayTimeout())
-                .andExpect(jsonPath("$.status").value(504))
-                .andExpect(jsonPath("$.detail").value("Delivery not confirmed. Check the conversation before sending again."));
     }
 
     @Test

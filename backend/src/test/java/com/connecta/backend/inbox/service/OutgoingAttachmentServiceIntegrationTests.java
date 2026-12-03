@@ -15,6 +15,7 @@ import com.connecta.backend.file.service.StoredFileContent;
 import com.connecta.backend.file.service.StoredFileNotFoundException;
 import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.AttachmentKind;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.dto.AttachmentResponse;
@@ -51,10 +52,10 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Real PostgreSQL and the real proxies: the file is kept in stored_files (bytea), Meta is called with a signed URL
- * outside a transaction, that URL serves the file without a token (as Meta fetches it), and the message is stored
- * with its attachment row pointing at the stored file. A second organization can neither read nor delete the file.
- * Skipped when Docker is absent.
+ * Real PostgreSQL and the real proxies: the file is kept in stored_files (bytea), the reply is stored QUEUED with its
+ * attachment row pointing at the stored file and Meta is not called, the signed URL kept on the row serves the file
+ * without a token (as Meta fetches it when the queue sends). A second organization can neither read nor delete the
+ * file. Skipped when Docker is absent.
  */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
@@ -116,7 +117,7 @@ class OutgoingAttachmentServiceIntegrationTests extends SharedPostgres {
     }
 
     @Test
-    void storesTheFileSendsASignedUrlMetaCanFetchAndRecordsTheMessageWithItsAttachment() throws Exception {
+    void storesTheFileQueuesTheReplyWithItsAttachmentAndKeepsASignedUrlMetaCanFetch() throws Exception {
         InboxFixtures fixtures = new InboxFixtures(users, roles, organizations, memberships, participants,
                 conversations, links, messages);
         User agent = fixtures.user(Roles.AGENT);
@@ -128,16 +129,17 @@ class OutgoingAttachmentServiceIntegrationTests extends SharedPostgres {
         MessageResponse sent = service.send(agent.getId().toString(), acme.getId(), conversation.getId(),
                 new AttachmentUpload(PNG, "image/png", "cat.png"));
 
+        assertEquals(MessageStatus.QUEUED, sent.status());
+        assertEquals(0, meta.sends());
         assertEquals("[Photo]", sent.text());
         assertEquals(agent.getId(), sent.senderId());
         AttachmentResponse attachment = sent.attachments().get(0);
         assertEquals(AttachmentKind.IMAGE, attachment.kind());
         UUID fileId = attachment.fileId();
         assertNull(attachment.url());
-        String sentUrl = meta.attachmentUrls().get(0);
+        String sentUrl = attachments.findByMessage(acme.getId(), List.of(sent.id())).get(sent.id()).get(0).getUrl();
         assertTrue(sentUrl.startsWith("https://api.example.com/api/files/" + fileId + "?expires="), sentUrl);
         assertTrue(sentUrl.contains("&signature="), sentUrl);
-        assertEquals(List.of(false), meta.transactionDuringSends());
         assertEquals(Set.of(sent.id()),
                 attachments.findByMessage(acme.getId(), List.of(sent.id())).keySet());
 
