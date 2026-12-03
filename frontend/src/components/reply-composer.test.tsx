@@ -108,16 +108,30 @@ describe("ReplyComposer", () => {
     expect(button.disabled).toBe(false);
   });
 
-  it("disables the button and shows the busy label while sending", async () => {
+  it("keeps the box usable and the Send label while a text reply goes", async () => {
     let finish: (state: object) => void = () => {};
     const { box, button, form } = mount(
       () => new Promise((resolve) => (finish = resolve)),
     );
     type(box, "hi");
     await submit(form);
-    expect(button.disabled).toBe(true);
-    expect(button.textContent).toContain("Sending…");
+    expect(box.disabled).toBe(false);
+    expect(button.textContent).not.toContain("Sending");
     await act(async () => finish({}));
+    expect(box.value).toBe("");
+  });
+
+  it("empties the box on submit so the next reply starts clean", async () => {
+    let finish: (state: object) => void = () => {};
+    const { box, form } = mount(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    type(box, "hi");
+    await submit(form);
+    expect(box.value).toBe("");
+    type(box, "next");
+    await act(async () => finish({}));
+    expect(box.value).toBe("next");
   });
 
   it("clears the text after a successful send", async () => {

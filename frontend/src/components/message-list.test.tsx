@@ -383,15 +383,30 @@ describe("MessageList", () => {
       expect(html({ messages: [out({})] })).toContain("Sent");
     });
 
-    it("marks only the last message of a group", () => {
+    it("marks a group once when every message has the same status", () => {
       const markup = html({
         messages: [
           out({ id: "2", status: "READ", sentAt: "2026-06-01T10:01:00Z" }),
-          out({ id: "1", status: "SENT" }),
+          out({ id: "1", status: "READ" }),
         ],
       });
       expect(markup.match(/Read/g)).toHaveLength(1);
-      expect(markup).not.toContain("Sent<");
+    });
+
+    it("marks the end of each run of equal status, then the group footer", () => {
+      const at = (minute: number) => `2026-06-01T10:0${minute}:00Z`;
+      const markup = html({
+        messages: [
+          out({ id: "5", status: "QUEUED", sentAt: at(5) }),
+          out({ id: "4", status: "QUEUED", sentAt: at(4) }),
+          out({ id: "3", status: "SENT", sentAt: at(3) }),
+          out({ id: "2", status: "DELIVERED", sentAt: at(2) }),
+          out({ id: "1", status: "DELIVERED", sentAt: at(1) }),
+        ],
+      });
+      expect(markup.match(/Delivered/g)).toHaveLength(1);
+      expect(markup.match(/Sent</g)).toHaveLength(1);
+      expect(markup.match(/Queued/g)).toHaveLength(1);
     });
 
     it("shows a failed send as not sent, with the reason and Copy text", () => {

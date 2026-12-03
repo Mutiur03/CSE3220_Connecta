@@ -47,7 +47,7 @@ const sendErrorMessage = (error: unknown) =>
     ? error.message
     : actionErrorMessage(error);
 
-/** Sends a reply. On failure the typed text is echoed back so the agent can retry. */
+/** Queues a reply. On failure the typed text is echoed back so the agent can retry. */
 export async function sendMessageAction(
   orgId: string,
   conversationId: string,
@@ -72,8 +72,8 @@ export async function sendMessageAction(
   } catch (error) {
     return { message: sendErrorMessage(error), values: { text } };
   }
-  revalidatePath(path);
-  revalidatePath(`/organizations/${orgId}/inbox`);
+  // No revalidation: the saved message reaches open pages through the realtime event, and the thread already
+  // shows it. Re-rendering the page here made every send wait for it, so quick replies queued behind each other.
   return {};
 }
 
