@@ -4,16 +4,18 @@ import com.connecta.backend.meta.domain.MetaWebhookEvent;
 import com.connecta.backend.meta.repository.MetaWebhookEventRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The stored webhook events as a work queue (Repository over {@code meta_webhook_events}). A claim is one short
- * transaction: lock pending rows with {@code FOR UPDATE SKIP LOCKED}, count the attempt, commit. The attempt time
- * then keeps the event away from every other worker until the retry back-off has passed, so processing runs
- * without a lock held and two workers never take the same event.
+ * The state of stored webhook events (Repository over {@code meta_webhook_events}). The broker only says that
+ * event X is waiting; this table decides whether X is still to be done. A claim is one short transaction: lock the
+ * event with {@code FOR UPDATE SKIP LOCKED}, count the attempt, commit. The attempt time then keeps a duplicate
+ * delivery of the same event away until the retry back-off has passed, so processing runs without a lock held and
+ * two consumers never process one event at once.
  */
 @Service
 @RequiredArgsConstructor
@@ -21,12 +23,18 @@ public class WebhookEventQueue {
 
     private final MetaWebhookEventRepository events;
 
-    /** Up to {@code limit} pending events not tried since {@code retryBefore}, oldest first, each one attempt more. */
+    /** The event if it is still pending and free to take, one attempt more; empty for a done, given-up or held one. */
     @Transactional
-    public List<MetaWebhookEvent> claim(Instant now, Instant retryBefore, int limit) {
-        List<MetaWebhookEvent> claimed = events.lockPending(retryBefore, limit);
-        claimed.forEach(event -> event.recordAttempt(now));
+    public Optional<MetaWebhookEvent> claim(UUID eventId, Instant now, Instant retryBefore) {
+        Optional<MetaWebhookEvent> claimed = events.lockPendingById(eventId, retryBefore);
+        claimed.ifPresent(event -> event.recordAttempt(now));
         return claimed;
+    }
+
+    /** Pending events untouched since {@code cutoff}, oldest first: the ones the broker may have lost. */
+    @Transactional(readOnly = true)
+    public List<UUID> stalePending(Instant cutoff, int limit) {
+        return events.findStalePendingIds(cutoff, limit);
     }
 
     @Transactional
@@ -37,5 +45,11 @@ public class WebhookEventQueue {
     @Transactional
     public void markFailed(UUID eventId, Instant now) {
         events.markFailed(eventId, now);
+    }
+
+    /** Deletes processed events older than {@code processedBefore} and failed ones older than {@code failedBefore}. */
+    @Transactional
+    public int purge(Instant processedBefore, Instant failedBefore) {
+        return events.deleteProcessedBefore(processedBefore) + events.deleteFailedBefore(failedBefore);
     }
 }

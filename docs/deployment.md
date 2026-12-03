@@ -146,8 +146,8 @@ Safe (nothing to configure):
 - **One history import per account across instances**: a lock named after the account id; a second import of the same
   account gets `HistoryImportInProgressException` (the sync skips the account), on any instance. The startup catch-up is not locked as a
   whole: each instance submits the unfinished accounts and this per-account lock lets only one of them run.
-- **The webhook queue** (`WebhookEventWorker`) needs no job lock: it claims rows with `FOR UPDATE SKIP LOCKED`, so
-  instances share the backlog without taking the same event.
+- **The webhook consumers** (`WebhookEventConsumer`) need no job lock: each takes an event with `FOR UPDATE SKIP LOCKED`, so
+  instances share the queue without processing the same event. The sweeper and the retention job each hold a job lock.
 
 Not yet safe (run a single instance, or route realtime traffic to one):
 - **Realtime (WebSocket)**: the session registry and the one-time connection tickets are in the memory of one

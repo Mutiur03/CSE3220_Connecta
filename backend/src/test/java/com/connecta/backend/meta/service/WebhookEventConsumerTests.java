@@ -1,9 +1,11 @@
 package com.connecta.backend.meta.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -20,7 +22,7 @@ import com.connecta.backend.support.TestUsers;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -28,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import tools.jackson.databind.ObjectMapper;
 
-class WebhookEventWorkerTests {
+class WebhookEventConsumerTests {
 
     private static final String TWO_ENTRIES = "{\"object\":\"page\",\"entry\":[{\"id\":\"p1\"},{\"id\":\"p2\"}]}";
     private static final String NO_ENTRY = "{\"object\":\"page\",\"entry\":[]}";
@@ -37,13 +39,14 @@ class WebhookEventWorkerTests {
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private WebhookEventQueue queue;
     private WebhookEventProcessor processor;
-    private WebhookEventWorker worker;
+    private WebhookEventConsumer consumer;
+    private MetaWebhookEvent current;
 
     @BeforeEach
     void setUp() {
         queue = mock(WebhookEventQueue.class);
         processor = mock(WebhookEventProcessor.class);
-        worker = new WebhookEventWorker(queue, processor, PROPERTIES, new ObjectMapper(), TestClock.FIXED, meters);
+        consumer = new WebhookEventConsumer(queue, processor, PROPERTIES, new ObjectMapper(), TestClock.FIXED, meters);
     }
 
     /** A claimed event: received at {@code receivedAt}, already tried {@code attempts} times (this claim included). */
@@ -53,7 +56,8 @@ class WebhookEventWorkerTests {
         for (int i = 0; i < attempts; i++) {
             event.recordAttempt(TestClock.NOW);
         }
-        when(queue.claim(any(), any(), anyInt())).thenReturn(List.of(event));
+        when(queue.claim(eq(event.getId()), any(), any())).thenReturn(Optional.of(event));
+        current = event;
         return event;
     }
 
@@ -62,7 +66,7 @@ class WebhookEventWorkerTests {
     }
 
     private double counted(String result) {
-        return meters.counter(WebhookEventWorker.PROCESSING_METER, "result", result).count();
+        return meters.counter(WebhookEventConsumer.PROCESSING_METER, "result", result).count();
     }
 
     private void failOnSecondEntry(RuntimeException failure) {
@@ -73,25 +77,46 @@ class WebhookEventWorkerTests {
     class Claiming {
 
         @Test
-        void claimsOneBatchOfEventsNotTriedWithinTheBackoff() {
-            worker.processPending();
+        void claimsTheEventUnlessItWasTriedWithinTheBackoff() {
+            UUID id = UUID.randomUUID();
 
-            verify(queue).claim(TestClock.NOW, TestClock.NOW.minus(PROPERTIES.retryBackoff()),
-                    PROPERTIES.batchSize());
+            consumer.handle(id);
+
+            verify(queue).claim(id, TestClock.NOW, TestClock.NOW.minus(PROPERTIES.retryBackoff()));
         }
 
         @Test
-        void returnsHowManyEventsWereClaimed() {
-            claimed(NO_ENTRY);
+        void reportsThatAnEventWasTaken() {
+            MetaWebhookEvent event = claimed(NO_ENTRY);
 
-            assertEquals(1, worker.processPending());
+            assertTrue(consumer.handle(event.getId()));
         }
 
         @Test
-        void aRunThatCannotClaimDoesNotStopTheSchedule() {
-            when(queue.claim(any(), any(), anyInt())).thenThrow(new IllegalStateException("database down"));
+        void anEventThatIsDoneGivenUpOrHeldIsSkipped() {
+            UUID id = UUID.randomUUID();
+            when(queue.claim(eq(id), any(), any())).thenReturn(Optional.empty());
 
-            assertDoesNotThrow(() -> worker.run());
+            assertFalse(consumer.handle(id));
+
+            verify(processor, never()).processEntry(any(), any());
+            verify(queue, never()).markProcessed(any(), any());
+        }
+
+        @Test
+        void aMessageThatIsNotAnEventIdIsDroppedWithoutFailing() {
+            assertDoesNotThrow(() -> consumer.onMessage("not-a-uuid"));
+
+            verify(queue, never()).claim(any(), any(), any());
+        }
+
+        @Test
+        void aMessageHandsItsEventIdToTheClaim() {
+            MetaWebhookEvent event = claimed(NO_ENTRY);
+
+            consumer.onMessage(event.getId().toString());
+
+            verify(queue).markProcessed(event.getId(), TestClock.NOW);
         }
     }
 
@@ -102,18 +127,18 @@ class WebhookEventWorkerTests {
         void everyEntryIsProcessedThenTheEventIsMarkedProcessed() {
             MetaWebhookEvent event = claimed(TWO_ENTRIES);
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(processor, times(2)).processEntry(any(), any());
             verify(queue).markProcessed(event.getId(), TestClock.NOW);
-            assertEquals(1.0, counted(WebhookEventWorker.PROCESSED));
+            assertEquals(1.0, counted(WebhookEventConsumer.PROCESSED));
         }
 
         @Test
         void anEventWithNothingToRouteIsStillMarkedProcessed() {
             MetaWebhookEvent event = claimed(NO_ENTRY);
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(queue).markProcessed(event.getId(), TestClock.NOW);
         }
@@ -124,7 +149,7 @@ class WebhookEventWorkerTests {
             doThrow(new DataIntegrityViolationException("duplicate key")).doNothing()
                     .when(processor).processEntry(any(), any());
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(processor, times(2)).processEntry(any(), any());
             verify(queue).markProcessed(event.getId(), TestClock.NOW);
@@ -139,12 +164,12 @@ class WebhookEventWorkerTests {
             claimed(TWO_ENTRIES);
             failOnSecondEntry(new IllegalStateException("poison"));
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(processor, times(2)).processEntry(any(), any());
             verify(queue, never()).markProcessed(any(), any());
             verify(queue, never()).markFailed(any(), any());
-            assertEquals(1.0, counted(WebhookEventWorker.RETRIED));
+            assertEquals(1.0, counted(WebhookEventConsumer.RETRIED));
         }
 
         @Test
@@ -152,11 +177,11 @@ class WebhookEventWorkerTests {
             claimed("{\"object\":\"page\",\"entry\":[{\"id\":\"p1\"}]}");
             doThrow(new DataIntegrityViolationException("duplicate key")).when(processor).processEntry(any(), any());
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(processor, times(2)).processEntry(any(), any());
             verify(queue, never()).markProcessed(any(), any());
-            assertEquals(1.0, counted(WebhookEventWorker.RETRIED));
+            assertEquals(1.0, counted(WebhookEventConsumer.RETRIED));
         }
 
         @Test
@@ -164,11 +189,11 @@ class WebhookEventWorkerTests {
             MetaWebhookEvent event = claimed(TWO_ENTRIES, TestClock.NOW, PROPERTIES.maxAttempts());
             failOnSecondEntry(new IllegalStateException("poison"));
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(queue).markFailed(event.getId(), TestClock.NOW);
-            assertEquals(1.0, counted(WebhookEventWorker.FAILED));
-            assertEquals(0.0, counted(WebhookEventWorker.RETRIED));
+            assertEquals(1.0, counted(WebhookEventConsumer.FAILED));
+            assertEquals(0.0, counted(WebhookEventConsumer.RETRIED));
         }
 
         @Test
@@ -177,10 +202,10 @@ class WebhookEventWorkerTests {
             MetaWebhookEvent event = claimed(TWO_ENTRIES, tooOld, 1);
             failOnSecondEntry(new IllegalStateException("poison"));
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(queue).markFailed(event.getId(), TestClock.NOW);
-            assertEquals(1.0, counted(WebhookEventWorker.FAILED));
+            assertEquals(1.0, counted(WebhookEventConsumer.FAILED));
         }
 
         @Test
@@ -188,10 +213,10 @@ class WebhookEventWorkerTests {
             claimed(TWO_ENTRIES, TestClock.NOW.minus(PROPERTIES.maxAge()).plus(Duration.ofMinutes(1)), 1);
             failOnSecondEntry(new IllegalStateException("poison"));
 
-            worker.processPending();
+            consumer.handle(current.getId());
 
             verify(queue, never()).markFailed(any(), any());
-            assertEquals(1.0, counted(WebhookEventWorker.RETRIED));
+            assertEquals(1.0, counted(WebhookEventConsumer.RETRIED));
         }
     }
 }

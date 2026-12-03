@@ -1,32 +1,37 @@
 package com.connecta.backend.meta.service;
 
+import static com.connecta.backend.config.WebhookQueueConfig.WEBHOOK_EVENTS_QUEUE;
+
 import com.connecta.backend.config.MetaWebhookWorkerProperties;
 import com.connecta.backend.meta.domain.MetaWebhookEvent;
 import com.connecta.backend.meta.domain.WebhookObject;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Processes stored webhook events (a DB-backed work queue): every app.meta.webhook.worker.delay it claims a batch
- * from {@link WebhookEventQueue} and hands each entry to {@link WebhookEventProcessor} in its own transaction. An
- * event whose entries all succeed is marked processed. A failing entry leaves the event pending; it is claimed
- * again after the retry back-off and re-runs every entry, which is safe because delivered messages are recorded
- * and skipped. After max-attempts, or once a failing event is older than max-age, it is marked failed. Logs the
- * event id, attempt count and exception class only, never the payload.
+ * Processes stored webhook events as the broker delivers them (competing consumers on one queue). A message is
+ * only an event id: {@link #handle} claims the event from {@link WebhookEventQueue} (a done, given-up or held event
+ * is skipped) and hands each entry to {@link WebhookEventProcessor} in its own transaction. An event whose entries
+ * all succeed is marked processed. A failing entry leaves the event pending and the message is still acknowledged,
+ * so the broker never redelivers in a tight loop: the sweeper publishes the event again after the retry back-off,
+ * and every entry runs again, which is safe because delivered messages are recorded and skipped. After
+ * max-attempts, or once a failing event is older than max-age, it is marked failed. Logs the event id, attempt
+ * count and exception class only, never the payload.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class WebhookEventWorker {
+public class WebhookEventConsumer {
 
     static final String PROCESSING_METER = "meta.webhook.processing";
     static final String PROCESSED = "processed";
@@ -41,24 +46,21 @@ public class WebhookEventWorker {
     private final Clock clock;
     private final MeterRegistry meters;
 
-    @Scheduled(fixedDelayString = "${app.meta.webhook.worker.delay:2s}",
-            initialDelayString = "${app.meta.webhook.worker.delay:2s}")
-    void run() {
+    @RabbitListener(queues = WEBHOOK_EVENTS_QUEUE)
+    void onMessage(String eventId) {
         try {
-            processPending();
-        } catch (RuntimeException e) {
-            log.warn("Webhook worker run failed: {}", e.getClass().getSimpleName());
+            handle(UUID.fromString(eventId));
+        } catch (IllegalArgumentException e) {
+            log.warn("Webhook queue message is not an event id, dropped");
         }
     }
 
-    /** Claims one batch and processes it. Returns how many events were claimed. */
-    public int processPending() {
+    /** Claims and processes one event. Returns false when it was not taken: already done, given up, or held. */
+    public boolean handle(UUID eventId) {
         Instant now = clock.instant();
-        // ponytail: fixed back-off between attempts; make it grow with attempts if Meta outages need it.
-        List<MetaWebhookEvent> batch = queue.claim(now, now.minus(properties.retryBackoff()),
-                properties.batchSize());
-        batch.forEach(this::process);
-        return batch.size();
+        Optional<MetaWebhookEvent> claimed = queue.claim(eventId, now, now.minus(properties.retryBackoff()));
+        claimed.ifPresent(this::process);
+        return claimed.isPresent();
     }
 
     private void process(MetaWebhookEvent event) {
@@ -75,7 +77,7 @@ public class WebhookEventWorker {
     }
 
     /**
-     * A unique-key violation means another writer (a duplicate delivery on another worker, or the history import)
+     * A unique-key violation means another writer (a duplicate delivery on another consumer, or the history import)
      * stored the same row first. PostgreSQL raises it only once that writer committed, and it poisons the failed
      * transaction, so the entry is run once more in a fresh one: the rows are visible now and are skipped.
      */
