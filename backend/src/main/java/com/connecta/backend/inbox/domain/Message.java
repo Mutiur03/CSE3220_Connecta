@@ -15,6 +15,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -24,8 +26,10 @@ import lombok.NoArgsConstructor;
  * One message in a conversation. An inbound message names the customer who sent it, an outbound one the
  * agent (user) who sent it. The Meta message id is unique per organization, so a duplicate webhook event
  * cannot create a second row. An outbound message carries a {@link MessageStatus} that only moves forward; a
- * FAILED one names its {@link MessageFailureReason}. A FAILED or PENDING message has no Meta id: Meta refused it,
- * or did not confirm it yet ({@link #confirmSent} attaches the id later).
+ * FAILED one names its {@link MessageFailureReason}. Until Meta accepts it a reply has no Meta id: it is QUEUED,
+ * SENDING or UNCERTAIN ({@link #confirmSent} attaches the id when Meta's echo arrives), or FAILED. The queue's
+ * own transitions are atomic updates in {@code MessageRepository}; {@code attempts}, {@code nextAttemptAt} and
+ * {@code lastAttemptAt} belong to them.
  */
 @Entity
 @Table(name = "messages")
@@ -34,6 +38,10 @@ import lombok.NoArgsConstructor;
 public class Message {
 
     public static final int EXTERNAL_MESSAGE_ID_MAX_LENGTH = 255;
+
+    /** The statuses whose Meta delivery is not known yet: the echo or the sync decides. */
+    public static final Set<MessageStatus> AWAITING_CONFIRMATION = EnumSet.of(MessageStatus.SENDING,
+            MessageStatus.UNCERTAIN);
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -61,7 +69,7 @@ public class Message {
     @JoinColumn(name = "sent_by_user_id")
     private User sentByUser;
 
-    /** Set once, by the constructor or by {@link #confirmSent}; null only while PENDING or FAILED. */
+    /** Set once, by the constructor or by {@link #confirmSent}; null until SENT. */
     @Column(name = "external_message_id", length = EXTERNAL_MESSAGE_ID_MAX_LENGTH)
     private String externalMessageId;
 
@@ -70,7 +78,7 @@ public class Message {
     private MessageStatus status;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "failure_reason", length = 32, updatable = false)
+    @Column(name = "failure_reason", length = 32)
     private MessageFailureReason failureReason;
 
     /** The only column a history reconcile may change, through {@link #correctBody}. */
@@ -79,6 +87,17 @@ public class Message {
 
     @Column(name = "sent_at", nullable = false, updatable = false)
     private Instant sentAt;
+
+    /** How many times the outbound queue claimed this reply for a Meta call. */
+    @Column(nullable = false)
+    private int attempts;
+
+    /** When a QUEUED reply may be claimed (a retry waits here); null once it left the queue. */
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
+
+    @Column(name = "last_attempt_at")
+    private Instant lastAttemptAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -111,10 +130,12 @@ public class Message {
                 MessageStatus.SENT, null);
     }
 
-    /** A send Meta did not confirm (PENDING): it may still arrive, so the echo or the sync confirms it. */
-    public static Message pendingOutbound(Conversation conversation, User sentBy, String body, Instant sentAt) {
-        return new Message(conversation, MessageDirection.OUTBOUND, null, sentBy, null, body, sentAt,
-                MessageStatus.PENDING, null);
+    /** A reply waiting for the outbound queue (QUEUED), due at once. */
+    public static Message queuedOutbound(Conversation conversation, User sentBy, String body, Instant queuedAt) {
+        Message message = new Message(conversation, MessageDirection.OUTBOUND, null, sentBy, null, body, queuedAt,
+                MessageStatus.QUEUED, null);
+        message.nextAttemptAt = queuedAt;
+        return message;
     }
 
     /** A send Meta refused (FAILED, terminal). */
@@ -138,12 +159,12 @@ public class Message {
     }
 
     /**
-     * Confirms a PENDING message with the Meta id its echo or the sync reported: it becomes SENT.
+     * Confirms a SENDING or UNCERTAIN message with the Meta id its echo or the sync reported: it becomes SENT.
      *
-     * @return true when the message was PENDING and is now SENT
+     * @return true when the message was waiting for Meta's confirmation and is now SENT
      */
     public boolean confirmSent(String metaMessageId) {
-        if (status != MessageStatus.PENDING || !advanceTo(MessageStatus.SENT)) {
+        if (!AWAITING_CONFIRMATION.contains(status) || !advanceTo(MessageStatus.SENT)) {
             return false;
         }
         this.externalMessageId = metaMessageId;

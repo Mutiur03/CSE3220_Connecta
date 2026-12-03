@@ -14,8 +14,9 @@ class MessageStatusTests {
     class CanMoveTo {
 
         @Test
-        void movesForwardAlongPendingSentDeliveredRead() {
-            assertTrue(MessageStatus.PENDING.canMoveTo(MessageStatus.SENT));
+        void movesForwardAlongQueuedSendingSentDeliveredRead() {
+            assertTrue(MessageStatus.QUEUED.canMoveTo(MessageStatus.SENDING));
+            assertTrue(MessageStatus.SENDING.canMoveTo(MessageStatus.SENT));
             assertTrue(MessageStatus.SENT.canMoveTo(MessageStatus.DELIVERED));
             assertTrue(MessageStatus.SENT.canMoveTo(MessageStatus.READ));
             assertTrue(MessageStatus.DELIVERED.canMoveTo(MessageStatus.READ));
@@ -25,16 +26,34 @@ class MessageStatusTests {
         void neverMovesBackwardsOrStaysInPlace() {
             assertFalse(MessageStatus.READ.canMoveTo(MessageStatus.DELIVERED));
             assertFalse(MessageStatus.DELIVERED.canMoveTo(MessageStatus.SENT));
-            assertFalse(MessageStatus.SENT.canMoveTo(MessageStatus.PENDING));
+            assertFalse(MessageStatus.SENT.canMoveTo(MessageStatus.SENDING));
+            assertFalse(MessageStatus.SENT.canMoveTo(MessageStatus.QUEUED));
             assertFalse(MessageStatus.READ.canMoveTo(MessageStatus.READ));
         }
 
         @Test
-        void failedIsTerminalAndOnlyAnUnconfirmedSendCanFail() {
+        void aSendingReplyMayGoBackToQueuedOnlyForARetry() {
+            assertTrue(MessageStatus.SENDING.canMoveTo(MessageStatus.QUEUED));
+            assertFalse(MessageStatus.UNCERTAIN.canMoveTo(MessageStatus.QUEUED));
+            assertFalse(MessageStatus.UNCERTAIN.canMoveTo(MessageStatus.SENDING));
+        }
+
+        @Test
+        void anUncertainReplyOnlyBecomesSentWhenMetasEchoConfirmsIt() {
+            assertTrue(MessageStatus.UNCERTAIN.canMoveTo(MessageStatus.SENT));
+            assertFalse(MessageStatus.UNCERTAIN.canMoveTo(MessageStatus.FAILED));
+            assertFalse(MessageStatus.UNCERTAIN.canMoveTo(MessageStatus.DELIVERED));
+            assertTrue(MessageStatus.SENDING.canMoveTo(MessageStatus.UNCERTAIN));
+            assertFalse(MessageStatus.QUEUED.canMoveTo(MessageStatus.UNCERTAIN));
+        }
+
+        @Test
+        void failedIsTerminalAndOnlyAReplyThatWasNotAcceptedCanFail() {
             for (MessageStatus next : MessageStatus.values()) {
                 assertFalse(MessageStatus.FAILED.canMoveTo(next));
             }
-            assertTrue(MessageStatus.PENDING.canMoveTo(MessageStatus.FAILED));
+            assertTrue(MessageStatus.SENDING.canMoveTo(MessageStatus.FAILED));
+            assertTrue(MessageStatus.QUEUED.canMoveTo(MessageStatus.FAILED));
             assertFalse(MessageStatus.SENT.canMoveTo(MessageStatus.FAILED));
             assertFalse(MessageStatus.READ.canMoveTo(MessageStatus.FAILED));
         }
@@ -49,7 +68,7 @@ class MessageStatusTests {
         }
 
         @Test
-        void aReadMovesSentAndDeliveredButNeverPendingOrFailed() {
+        void aReadMovesSentAndDeliveredButNeverAnUnsentOrFailedReply() {
             assertEquals(Set.of(MessageStatus.SENT, MessageStatus.DELIVERED),
                     MessageStatus.advanceableByReceiptTo(MessageStatus.READ));
         }

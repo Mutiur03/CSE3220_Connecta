@@ -78,3 +78,7 @@ app:
         interval: 1h
       retention:
         interval: 1h
+  # Tests drive the outbound consumer and sweeper by hand; the sweep waits an hour.
+  outbound:
+    sweep:
+      interval: 1h

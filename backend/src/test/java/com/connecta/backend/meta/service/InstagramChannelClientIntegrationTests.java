@@ -14,6 +14,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.inbox.domain.Channel;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
@@ -86,7 +87,7 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
     MetaHttpStub meta;
 
     @Autowired
-    OutgoingMessageService service;
+    ChannelClientFactory channels;
 
     @Autowired
     ConversationDetailService details;
@@ -148,6 +149,12 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
         return conversations.saveAndFlush(conversation);
     }
 
+    /** What the outbound consumer does: the detached conversation goes to the channel adapter. */
+    private String send(Conversation conversation) {
+        Conversation loaded = details.find(agent.getId().toString(), acme.getId(), conversation.getId());
+        return channels.forChannel(Channel.INSTAGRAM).send(loaded, "hello", ReplyEligibility.STANDARD);
+    }
+
     private void metaAccepts(String token, String messageId) {
         meta.server.expect(requestTo(SEND_URL)).andExpect(header("Authorization", "Bearer " + token))
                 .andRespond(withSuccess("{\"message_id\":\"" + messageId + "\"}", MediaType.APPLICATION_JSON));
@@ -168,13 +175,10 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
         Conversation conversation = linkedTo(account("ig-2", "second-token"));
         metaAccepts("second-token", "mid.linked");
 
-        MessageResponse sent = service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello");
+        String messageId = send(conversation);
 
         meta.server.verify();
-        assertEquals("hello", sent.text());
-        assertEquals(agent.getId(), sent.senderId());
-        assertEquals(1, messages.findByOrganizationIdAndExternalMessageId(acme.getId(), "mid.linked").stream()
-                .count());
+        assertEquals("mid.linked", messageId);
     }
 
     @Test
@@ -184,7 +188,7 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
         Conversation unlinked = fixtures.conversation(acme, Channel.INSTAGRAM, "Bob", "Hi", TestClock.NOW);
 
         assertThrows(ConversationNotLinkedException.class,
-                () -> service.send(agent.getId().toString(), acme.getId(), unlinked.getId(), "hello"));
+                () -> send(unlinked));
 
         meta.server.verify();
     }
@@ -198,7 +202,7 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
                 .body("{\"error\":{\"message\":\"Error validating access token\",\"code\":190}}"));
 
         assertThrows(ChannelTokenExpiredException.class,
-                () -> service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello"));
+                () -> send(conversation));
 
         assertNotNull(accounts.findById(linked.getId()).orElseThrow().getTokenInvalidAt());
         assertNull(accounts.findById(other.getId()).orElseThrow().getTokenInvalidAt());

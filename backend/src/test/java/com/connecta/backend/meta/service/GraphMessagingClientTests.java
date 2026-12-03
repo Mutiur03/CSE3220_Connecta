@@ -42,6 +42,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -169,14 +170,56 @@ class GraphMessagingClientTests {
     class CertainFailure {
 
         @Test
-        void aRefusedConnectionIsASendFailure() throws IOException {
+        void aRefusedConnectionIsAnUnreachableMetaSoTheQueueMayTryAgain() throws IOException {
             int closedPort;
             try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
                 closedPort = probe.getLocalPort();
             }
             MessengerChannelClient client = clientAt(closedPort, LONG_READ);
 
-            assertThrows(ChannelSendFailedException.class, () -> client.send(thread, "hello", STANDARD));
+            assertThrows(ChannelUnreachableException.class, () -> client.send(thread, "hello", STANDARD));
+        }
+    }
+
+    @Nested
+    class RequireSendable {
+
+        private MessengerChannelClient clientWith(MetaConnectedPage page) {
+            when(pages.findByOrganizationId(any(UUID.class), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(page)));
+            return clientAt(1, LONG_READ);
+        }
+
+        @Test
+        void aConnectedPageWithAReadableTokenCanSendAndMetaIsNotCalled() {
+            MessengerChannelClient client = clientAt(1, LONG_READ);
+
+            client.requireSendable(thread);
+        }
+
+        @Test
+        void aPageMetaRejectedTheTokenOfIsRefusedAsTokenExpired() {
+            MetaConnectedPage page = new MetaConnectedPage(organization, "page-1");
+            page.replace("Page", cipher.encrypt("page-token"), null, Instant.EPOCH);
+            ReflectionTestUtils.setField(page, "tokenInvalidAt", Instant.EPOCH);
+
+            assertThrows(ChannelTokenExpiredException.class, () -> clientWith(page).requireSendable(thread));
+        }
+
+        @Test
+        void aTokenThatCannotBeDecryptedIsRefused() {
+            MetaConnectedPage page = new MetaConnectedPage(organization, "page-1");
+            page.replace("Page", "not-a-valid-ciphertext", null, Instant.EPOCH);
+
+            assertThrows(TokenDecryptionException.class, () -> clientWith(page).requireSendable(thread));
+        }
+
+        @Test
+        void anOrganizationWithoutAnAccountIsNotConnected() {
+            when(pages.findByOrganizationId(any(UUID.class), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of()));
+
+            assertThrows(ChannelNotConnectedException.class, () -> clientAt(1, LONG_READ).requireSendable(thread));
         }
     }
 }

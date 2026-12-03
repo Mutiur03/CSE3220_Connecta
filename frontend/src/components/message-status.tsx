@@ -9,6 +9,8 @@ import { CheckIcon } from "./icons";
 const FAILURE_COPY: Record<FailureReason, string> = {
   WINDOW_CLOSED: "The reply window was closed",
   SEND_FAILED: "Meta could not deliver this message",
+  TOKEN_INVALID: "The channel needs to be reconnected",
+  RETRIES_EXHAUSTED: "Meta kept refusing this message",
 };
 const PENDING_COPY =
   "Meta did not confirm this message. Check before sending again.";
@@ -19,7 +21,7 @@ const MARK_LABELS = { SENT: "Sent", DELIVERED: "Delivered", READ: "Read" };
 export function DeliveryMark({
   status,
 }: {
-  status: Exclude<MessageStatus, "PENDING" | "FAILED">;
+  status: Extract<MessageStatus, keyof typeof MARK_LABELS>;
 }) {
   return (
     <span className="inline-flex items-center gap-1 [&_svg]:size-3.5">

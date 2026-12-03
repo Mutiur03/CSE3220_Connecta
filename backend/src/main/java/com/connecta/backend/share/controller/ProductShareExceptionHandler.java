@@ -1,9 +1,7 @@
 package com.connecta.backend.share.controller;
 
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
-import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
-import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.ChannelTokenExpiredException;
 import com.connecta.backend.meta.service.ConversationNotLinkedException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
@@ -30,18 +28,6 @@ class ProductShareExceptionHandler {
             MessagingWindowClosedException.class, ChannelTokenExpiredException.class})
     ProblemDetail sendRefused(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
-    }
-
-    @ExceptionHandler(ChannelSendFailedException.class)
-    ProblemDetail sendFailed(ChannelSendFailedException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
-                "Meta could not deliver the message. Try again.");
-    }
-
-    @ExceptionHandler(ChannelDeliveryUnknownException.class)
-    ProblemDetail deliveryUnknown(ChannelDeliveryUnknownException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.GATEWAY_TIMEOUT,
-                "Delivery not confirmed. Check the conversation before sending again.");
     }
 
     @ExceptionHandler(TokenDecryptionException.class)

@@ -13,7 +13,8 @@ import java.util.UUID;
  * One message as the API returns it. The sender is the customer for an inbound message and the agent for
  * an outbound one; both are null once that row has been removed. {@code attachments} is never null; a message
  * sent with only attachments keeps a label such as {@code [Photo]} as its text. {@code status} is meaningful for
- * outbound messages ({@code PENDING}, {@code SENT}, {@code DELIVERED}, {@code READ}, {@code FAILED}); inbound ones
+ * outbound messages ({@code QUEUED}, {@code SENDING}, {@code UNCERTAIN}, {@code SENT}, {@code DELIVERED}, {@code READ},
+ * {@code FAILED}); inbound ones
  * are always {@code SENT}. {@code failureReason} is set only when the status is {@code FAILED}.
  */
 public record MessageResponse(

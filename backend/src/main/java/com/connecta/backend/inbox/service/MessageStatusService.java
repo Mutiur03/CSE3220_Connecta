@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Applies a delivery or read receipt to one organization's conversation with that customer: every outbound
  * message sent up to the receipt's point moves to DELIVERED or READ in one bulk update. The update only moves
  * statuses forward ({@link MessageStatus#advanceableByReceiptTo}), so receipts in any order give the same result
- * and a repeated one changes nothing. PENDING and FAILED messages are never touched. The conversation is looked up
+ * and a repeated one changes nothing. Messages that are not SENT or DELIVERED (QUEUED, SENDING, UNCERTAIN, FAILED) are never touched. The conversation is looked up
  * by organization, channel and customer id, so another tenant's rows are never changed; an unknown one is ignored.
  * A real change publishes one {@link MessageStatusChangedEvent}.
  */

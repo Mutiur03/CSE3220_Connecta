@@ -24,7 +24,8 @@ import org.springframework.web.client.RestClientResponseException;
  * (URL and auth) and the attachment kinds their channel delivers. When Meta rejects the token (Graph 190 or a
  * revoked permission) the connection is marked invalid in its own short transaction and
  * {@link ChannelTokenExpiredException} is thrown. A rate limit (Graph code 4, 17, 32, 613 or a business use case
- * code) is {@link ChannelThrottledException}. A send is never retried here, whatever the failure. Every request made
+ * code) is {@link ChannelThrottledException}; a connection that could not be opened is
+ * {@link ChannelUnreachableException}. A send is never retried here, whatever the failure: the outbound queue decides. Every request made
  * to Meta is counted in {@code messaging.send} by channel and outcome (see {@link MessagingMetrics}).
  */
 @Slf4j
@@ -54,6 +55,15 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
 
     /** The Send API request (messages URL and Bearer auth) for the decrypted token. */
     protected abstract RestClient.RequestBodySpec messagesRequest(String accessToken);
+
+    @Override
+    public final void requireSendable(Conversation conversation) {
+        ConnectionToken connection = connectionOf(conversation);
+        cipher.decrypt(connection.encryptedToken());
+        if (!connection.valid()) {
+            throw new ChannelTokenExpiredException();
+        }
+    }
 
     @Override
     public final String send(Conversation conversation, String text, ReplyEligibility eligibility) {
@@ -167,7 +177,7 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException
                 || cause instanceof UnknownHostException) {
             log.warn("Meta send failed, no connection: {}", cause.getClass().getSimpleName());
-            return new ChannelSendFailedException("Meta send failed", GraphAuth.scrubbed(e));
+            return new ChannelUnreachableException(GraphAuth.scrubbed(e));
         }
         log.warn("Meta send outcome unknown: {}", cause == null ? "none" : cause.getClass().getSimpleName());
         return new ChannelDeliveryUnknownException(GraphAuth.scrubbed(e));
@@ -191,7 +201,7 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
     record SendResponse(@JsonProperty("message_id") String messageId) {
     }
 
-    /** The connection a send uses: its id and its token as stored (encrypted). */
-    protected record ConnectionToken(UUID id, String encryptedToken) {
+    /** The connection a send uses: its id, its token as stored (encrypted) and whether Meta still accepts it. */
+    protected record ConnectionToken(UUID id, String encryptedToken, boolean valid) {
     }
 }
