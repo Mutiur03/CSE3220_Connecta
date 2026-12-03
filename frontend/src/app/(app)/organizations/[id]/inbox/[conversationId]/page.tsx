@@ -26,6 +26,7 @@ import { MAX_PAGE_SIZE } from "@/lib/org-api";
 import { section } from "@/lib/inventory-view";
 import {
   markConversationUnreadAction,
+  resendMessageAction,
   sendAttachmentAction,
   sendMessageAction,
   setConversationStatusAction,
@@ -207,6 +208,7 @@ export default async function ConversationPage({
           <MessageList
             messages={messages.content}
             now={new Date()}
+            resend={resendMessageAction.bind(null, id, conversationId)}
             olderHref={hasOlder ? historyLink(history + 1) : undefined}
             newerHref={history > 0 ? historyLink(history - 1) : undefined}
             appName={INBOX_CHANNEL_LABELS[conversation.channel]}

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import type { Attachment, Message } from "@/lib/inbox-api";
+import type { OrgActionState } from "@/lib/org-actions";
 import { groupThread, readingOrder } from "@/lib/inbox-view";
 import { FileIcon, InstagramIcon } from "./icons";
 import { LocalTime, LocalTitled } from "./local-time";
 import MessageMedia, { MediaUnavailable } from "./message-media";
-import { DeliveryMark, SendProblem } from "./message-status";
+import MessageStatusAnnouncer from "./message-status-announcer";
+import { DeliveryMark, SendProblem, type ResendAction } from "./message-status";
 
 type Props = {
   /** One page as the backend sends it: newest first. */
@@ -18,6 +20,12 @@ type Props = {
   newerHref?: string;
   /** The messaging app the thread comes from ("Instagram", "Messenger"), for the note on content we cannot show. */
   appName?: string;
+  /** Sends a message's text again as a new one; the thread binds it to this conversation. Without it there is no Resend. */
+  resend?: (
+    text: string,
+    previous: OrgActionState,
+    formData: FormData,
+  ) => ReturnType<ResendAction>;
 };
 
 const EXTERNAL_SENDER = "Sent outside Connecta";
@@ -38,11 +46,15 @@ const linkClass =
   "self-center text-sm text-secondary underline-offset-4 hover:text-primary hover:underline";
 
 /** 10px bubbles; the last bubble of a group squares the corner that points at its sender. */
-const bubbleClass = (outbound: boolean, last: boolean, unsent: boolean) =>
+const bubbleClass = (
+  outbound: boolean,
+  last: boolean,
+  problem: "FAILED" | "UNCERTAIN" | null,
+) =>
   [
     "flex flex-col gap-2 whitespace-pre-wrap break-words rounded-[10px] px-3 py-2 text-message",
-    unsent
-      ? "border border-dashed border-danger bg-surface text-primary"
+    problem
+      ? `border border-dashed bg-surface text-primary ${problem === "FAILED" ? "border-danger" : "border-line-strong"}`
       : outbound
         ? "bg-accent text-accent-ink"
         : "border border-line bg-surface text-primary",
@@ -51,16 +63,19 @@ const bubbleClass = (outbound: boolean, last: boolean, unsent: boolean) =>
     .filter(Boolean)
     .join(" ");
 
-/** FAILED or PENDING on an outbound message; inbound messages never carry a send state. */
+/** FAILED or UNCERTAIN on an outbound message; inbound messages never carry a send state. */
 const sendProblem = (message: Message, outbound: boolean) => {
   const status = message.status ?? "SENT";
-  return outbound && (status === "FAILED" || status === "PENDING")
+  return outbound && (status === "FAILED" || status === "UNCERTAIN")
     ? status
     : null;
 };
 
+const WAITING_OR_FINAL = new Set(["QUEUED", "SENDING", "DELIVERED", "READ"]);
 const deliveryStatus = ({ status }: Message) =>
-  status === "DELIVERED" || status === "READ" ? status : "SENT";
+  status && WAITING_OR_FINAL.has(status)
+    ? (status as "QUEUED" | "SENDING" | "DELIVERED" | "READ")
+    : "SENT";
 
 /** The message text, unless it is only the stand-in label for media that is shown. */
 function caption({ text, attachments }: Message, appName?: string) {
@@ -189,6 +204,7 @@ export default function MessageList({
   olderHref,
   newerHref,
   appName,
+  resend,
 }: Props) {
   if (messages.length === 0) {
     return (
@@ -200,6 +216,7 @@ export default function MessageList({
   }
   return (
     <div className="flex flex-col gap-6">
+      <MessageStatusAnnouncer messages={messages} />
       {olderHref && (
         <Link href={olderHref} rel="prev" className={linkClass}>
           Load older messages
@@ -241,7 +258,7 @@ export default function MessageList({
                           className={bubbleClass(
                             group.outbound,
                             message === last,
-                            problem !== null,
+                            problem,
                           )}
                         >
                           {message.attachments.map((attachment) => (
@@ -261,6 +278,13 @@ export default function MessageList({
                             status={problem}
                             failureReason={message.failureReason}
                             text={message.text}
+                            resend={
+                              message.attachments.length === 0 &&
+                              resend &&
+                              message.text
+                                ? resend.bind(null, message.text)
+                                : undefined
+                            }
                           />
                         )}
                       </Fragment>
