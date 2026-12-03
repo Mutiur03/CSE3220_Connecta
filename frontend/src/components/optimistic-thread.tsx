@@ -12,6 +12,9 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import type { Message } from "@/lib/inbox-api";
+import type { RealtimeEvent } from "@/lib/realtime";
+import { subscribeRealtime } from "@/lib/realtime-hub";
+import { applyThreadEvents } from "@/lib/status-patch";
 import {
   PENDING_EXPIRES_MS,
   unmatchedReplies,
@@ -38,6 +41,9 @@ type Sender = { id: string; name: string };
 /** How long a queued or sending message waits before the thread is fetched again. */
 const RECHECK_MS = 1500;
 
+/** The socket events kept to apply over a fetched list; the oldest are dropped past this. */
+const MAX_EVENTS = 100;
+
 const queuedReply = (reply: PendingReply, sender: Sender): Message => ({
   id: reply.id,
   direction: "OUTBOUND",
@@ -54,11 +60,15 @@ const queuedReply = (reply: PendingReply, sender: Sender): Message => ({
  * server's own list holds the real message, so nothing blinks between the send and the next fetch.
  */
 export default function OptimisticThread({
+  orgId,
+  conversationId,
   messages,
   live,
   sender,
   children,
 }: {
+  orgId: string;
+  conversationId: string;
   messages: Message[];
   /** False on an older page of history, where a new reply does not belong. */
   live: boolean;
@@ -77,23 +87,46 @@ export default function OptimisticThread({
     [],
   );
 
+  // What the socket says about this thread (our replies, status moves) is applied over whatever list was fetched last.
+  // Applying an event twice, or over a newer list, changes nothing: it only ever moves a message forward.
+  const [events, setEvents] = useState<RealtimeEvent[]>([]);
+  useEffect(
+    () =>
+      subscribeRealtime(orgId, {
+        onEvent: (event) => {
+          if (event.conversationId !== conversationId) return;
+          const ours =
+            event.type === "message.status" ||
+            (event.type === "message.created" &&
+              event.message?.direction === "OUTBOUND");
+          if (ours)
+            setEvents((current) => [...current, event].slice(-MAX_EVENTS));
+        },
+      }),
+    [orgId, conversationId],
+  );
+  const patched = useMemo(
+    () => applyThreadEvents(messages, events),
+    [messages, events],
+  );
+
   const unmatched = useMemo(
-    () => unmatchedReplies(pending, messages),
-    [pending, messages],
+    () => unmatchedReplies(pending, patched),
+    [pending, patched],
   );
   const shown = useMemo(
     () => [
       ...unmatched.map((reply) => queuedReply(reply, sender)).reverse(),
-      ...messages,
+      ...patched,
     ],
-    [unmatched, messages, sender],
+    [unmatched, patched, sender],
   );
 
   // A send's own re-render can land after the worker finished and show an old QUEUED; look again until nothing waits.
   const router = useRouter();
   const waiting =
     unmatched.length > 0 ||
-    messages.some((m) => m.status === "QUEUED" || m.status === "SENDING");
+    patched.some((m) => m.status === "QUEUED" || m.status === "SENDING");
   useEffect(() => {
     if (!waiting) return;
     const timer = setTimeout(() => {
@@ -104,7 +137,7 @@ export default function OptimisticThread({
       router.refresh();
     }, RECHECK_MS);
     return () => clearTimeout(timer);
-  }, [waiting, messages, router]);
+  }, [waiting, patched, router]);
 
   const replies = useMemo(
     () => (live ? { add, drop } : null),

@@ -14,6 +14,7 @@ import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.domain.MessageFailureReason;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
@@ -93,7 +94,8 @@ class OutboundMessageQueueTests {
             assertEquals("hello", claimed.text());
             assertFalse(claimed.hasAttachment());
             assertEquals(conversationId, claimed.conversationId());
-            verify(publisher).publishEvent(new MessageStatusChangedEvent(organizationId, conversationId));
+            verify(publisher).publishEvent(MessageStatusChangedEvent.ofMessage(organizationId, conversationId,
+                    messageId, MessageStatus.SENDING, null));
         }
 
         @Test
@@ -124,7 +126,8 @@ class OutboundMessageQueueTests {
             assertTrue(queue.markSent(job, "mid.1"));
             assertFalse(queue.markSent(job, "mid.1"));
 
-            verify(publisher).publishEvent(new MessageStatusChangedEvent(organizationId, conversationId));
+            verify(publisher).publishEvent(MessageStatusChangedEvent.ofMessage(organizationId, conversationId,
+                    messageId, MessageStatus.SENT, null));
         }
 
         @Test
@@ -223,7 +226,8 @@ class OutboundMessageQueueTests {
 
             ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
             verify(publisher).publishEvent(events.capture());
-            assertEquals(new MessageStatusChangedEvent(organizationId, conversationId), events.getValue());
+            assertEquals(MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId,
+                    MessageStatus.UNCERTAIN, null), events.getValue());
         }
     }
 }

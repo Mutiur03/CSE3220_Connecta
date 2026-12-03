@@ -58,12 +58,11 @@ public class InboxRealtimeListener {
         }
     }
 
-    /** A receipt moved message statuses: open threads of that conversation reload and show them. */
+    /** A message or a receipt moved statuses: open threads patch those marks in place, with no reload. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onMessageStatusChanged(MessageStatusChangedEvent event) {
         try {
-            registry.broadcast(event.organizationId(),
-                    json.writeValueAsString(RealtimeEnvelope.conversationChanged(event.conversationId())));
+            registry.broadcast(event.organizationId(), json.writeValueAsString(RealtimeEnvelope.messageStatus(event)));
         } catch (RuntimeException e) {
             log.warn("Realtime push failed for conversation {}", event.conversationId(), e);
         }

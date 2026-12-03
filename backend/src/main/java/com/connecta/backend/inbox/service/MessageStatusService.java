@@ -54,7 +54,8 @@ public class MessageStatusService {
             int changed = messages.advanceOutbound(organizationId, conversation.getId(),
                     MessageStatus.advanceableByReceiptTo(receipt.status()), receipt.status(), until);
             if (changed > 0) {
-                publisher.publishEvent(new MessageStatusChangedEvent(organizationId, conversation.getId()));
+                publisher.publishEvent(MessageStatusChangedEvent.ofReceipt(organizationId, conversation.getId(),
+                        receipt.status(), until));
             }
         });
     }

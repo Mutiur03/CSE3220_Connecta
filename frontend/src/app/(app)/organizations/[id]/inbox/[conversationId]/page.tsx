@@ -205,6 +205,9 @@ export default async function ConversationPage({
       </header>
 
       <OptimisticThread
+        key={conversationId}
+        orgId={id}
+        conversationId={conversationId}
         messages={messages.content}
         live={history === 0}
         sender={{ id: user.id, name: user.fullName }}
