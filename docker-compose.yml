@@ -14,6 +14,25 @@ services:
       timeout: 3s
       retries: 10
 
+  # Message broker for the webhook and send queues. Login comes from backend/.env: RABBITMQ_DEFAULT_USER and
+  # RABBITMQ_DEFAULT_PASS are what the image reads, so keep them equal to RABBITMQ_USER and RABBITMQ_PASSWORD.
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    container_name: connecta-rabbitmq
+    # Fixed hostname: the data directory is named after the node (rabbit@hostname), so a recreated container
+    # keeps its queues only if the hostname stays the same.
+    hostname: rabbitmq
+    env_file: ./backend/.env
+    ports:
+      - "5672:5672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   app:
     build:
       context: ./backend
@@ -30,10 +49,13 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/connecta
       SPRING_FLYWAY_ENABLED: "true"
       GEOIP_DB_PATH: /opt/geoip/GeoLite2-City.mmdb
+      RABBITMQ_HOST: rabbitmq
     ports:
       - "8080:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   # Local mail catcher for invitation emails. Start it with: docker compose --profile dev up
@@ -96,4 +118,5 @@ services:
 
 volumes:
   postgres-data:
+  rabbitmq-data:
   minio-data:
