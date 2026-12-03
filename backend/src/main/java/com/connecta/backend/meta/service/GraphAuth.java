@@ -26,4 +26,9 @@ final class GraphAuth {
     static URI withoutToken(URI link) {
         return UriComponentsBuilder.fromUri(link).replaceQueryParam(TOKEN_PARAM).build(true).toUri();
     }
+
+    /** The cause to keep on a rethrown exception: same class name and stack, no URL query or credential text. */
+    static Throwable scrubbed(Throwable cause) {
+        return ScrubbedCauseException.of(cause);
+    }
 }

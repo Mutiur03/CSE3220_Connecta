@@ -31,3 +31,46 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: Root disk over 85 percent full (Docker images, logs, database and MinIO data all live on it).
+
+  # Messaging (MSG-13). Meter names are in docs/meta-webhooks.md.
+  - name: connecta-messaging
+    rules:
+      - alert: WebhookBacklogOld
+        expr: max(meta_webhook_backlog_age_seconds) > 300
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The oldest pending webhook event is over 5 minutes old (worker stuck or Meta events arrive faster than they are processed).
+
+      - alert: WebhookEventsFailing
+        expr: sum(rate(meta_webhook_processing_total{result="failed"}[5m])) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Webhook events have been given up on (marked failed) for 10 minutes.
+
+      - alert: SendFailureRatioHigh
+        expr: |
+          sum(rate(messaging_send_total{outcome!~"sent|window_closed"}[15m]))
+            / sum(rate(messaging_send_total[15m])) > 0.2
+          and sum(increase(messaging_send_total[15m])) >= 5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Over 20 percent of sends to Meta failed, were throttled or had their token rejected in the last 15 minutes.
+
+      - alert: TokenRefreshFailing
+        expr: sum(increase(meta_token_refresh_total{result=~"invalid|error"}[6h])) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: An Instagram token refresh was rejected or errored; the connection may need to be reconnected.
+
+      - alert: MessageSyncFailing
+        expr: |
+          sum(increase(meta_sync_runs_total{result="failed"}[30m]))
+            + sum(increase(meta_sync_accounts_total{result="failed"}[30m])) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: The recent-message sync failed a run or an account in the last 30 minutes.

@@ -46,6 +46,7 @@ public class OutgoingAttachmentController {
     @ApiResponse(responseCode = "422", description = "Channel not connected, reply window closed, kind not "
             + "supported on the channel, or PUBLIC_BASE_URL not configured")
     @ApiResponse(responseCode = "502", description = "Meta could not deliver the message")
+    @ApiResponse(responseCode = "504", description = "Delivery not confirmed: check the conversation before sending again")
     @PostMapping(value = "/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<MessageResponse> send(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
             @PathVariable UUID conversationId, @RequestParam("file") MultipartFile file) {

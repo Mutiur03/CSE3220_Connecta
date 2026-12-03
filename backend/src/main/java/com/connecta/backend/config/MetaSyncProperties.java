@@ -16,16 +16,21 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param messagesPerConversation ceiling on messages read per conversation in one run
  * @param overlap how far before the last successful sync a run starts reading, to absorb clock differences
  * @param firstWindow how far back the first run of an account that was never synced reads
+ * @param parallelism accounts synced at once (the size of the sync pool)
+ * @param accountBudget most time one account's read may take in a run; checked between conversations
  */
 @ConfigurationProperties(prefix = "app.meta.sync")
 public record MetaSyncProperties(Boolean enabled, Duration interval, int maxConversations,
-        int messagesPerConversation, Duration overlap, Duration firstWindow) {
+        int messagesPerConversation, Duration overlap, Duration firstWindow, int parallelism,
+        Duration accountBudget) {
 
     static final Duration DEFAULT_INTERVAL = Duration.ofMinutes(10);
     static final int DEFAULT_MAX_CONVERSATIONS = 1000;
     static final int DEFAULT_MESSAGES_PER_CONVERSATION = 200;
     static final Duration DEFAULT_OVERLAP = Duration.ofMinutes(15);
     static final Duration DEFAULT_FIRST_WINDOW = Duration.ofDays(1);
+    static final int DEFAULT_PARALLELISM = 4;
+    static final Duration DEFAULT_ACCOUNT_BUDGET = Duration.ofMinutes(2);
 
     public MetaSyncProperties {
         enabled = enabled == null || enabled;
@@ -35,6 +40,8 @@ public record MetaSyncProperties(Boolean enabled, Duration interval, int maxConv
                 : DEFAULT_MESSAGES_PER_CONVERSATION;
         overlap = positive(overlap) ? overlap : DEFAULT_OVERLAP;
         firstWindow = positive(firstWindow) ? firstWindow : DEFAULT_FIRST_WINDOW;
+        parallelism = parallelism > 0 ? parallelism : DEFAULT_PARALLELISM;
+        accountBudget = positive(accountBudget) ? accountBudget : DEFAULT_ACCOUNT_BUDGET;
     }
 
     private static boolean positive(Duration value) {
@@ -43,7 +50,7 @@ public record MetaSyncProperties(Boolean enabled, Duration interval, int maxConv
 
     /** All defaults, for tests. */
     public static MetaSyncProperties defaults() {
-        return new MetaSyncProperties(null, null, 0, 0, null, null);
+        return new MetaSyncProperties(null, null, 0, 0, null, null, 0, null);
     }
 
     /**

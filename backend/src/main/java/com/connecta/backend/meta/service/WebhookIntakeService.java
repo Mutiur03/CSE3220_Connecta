@@ -18,9 +18,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Receives Meta webhook deliveries (Template Method skeleton: verify, store, process). Verification and storage
- * live here; the per-product parsing and routing are in {@link WebhookEventProcessor}. A delivery is stored only
- * after its signature checks out, and deliveries for other Meta products are acknowledged without being stored.
+ * Receives Meta webhook deliveries (Template Method skeleton: verify, store). Verification and storage live here;
+ * the event is committed and acknowledged at once, and {@link WebhookEventWorker} processes it later, so a failing
+ * entry never turns a delivery into an error that Meta would retry. A delivery is stored only after its signature
+ * checks out, and deliveries for other Meta products are acknowledged without being stored.
  */
 @Slf4j
 @Service
@@ -35,7 +36,6 @@ public class WebhookIntakeService {
     private final WebhookSignatureVerifier verifier;
     private final MetaWebhookProperties properties;
     private final MetaWebhookEventRepository events;
-    private final WebhookEventProcessor processor;
     private final ObjectMapper json;
     private final Clock clock;
     private final MeterRegistry meters;
@@ -60,8 +60,7 @@ public class WebhookIntakeService {
         }
         verifyOrReject(object.get(), rawBody, signatureHeader);
         count("accepted");
-        MetaWebhookEvent event = events.save(new MetaWebhookEvent(object.get(), rawBody, clock.instant()));
-        processor.process(event);
+        events.save(new MetaWebhookEvent(object.get(), rawBody, clock.instant()));
     }
 
     private void verifyOrReject(WebhookObject object, String rawBody, String signatureHeader) {

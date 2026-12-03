@@ -134,6 +134,7 @@ class MetaAuthorizationServiceTests {
             when(tenants.requireRole(acme.getId(), admin.getId(), Roles.ADMIN)).thenReturn(membership(Roles.ADMIN));
             when(meta.exchangeCode("code", REDIRECT)).thenReturn(new MetaUserToken("short", NOW));
             when(meta.extendToken("short")).thenReturn(new MetaUserToken("long-token", expires));
+            when(meta.fetchUserId("long-token")).thenReturn("meta-user-1");
             when(authorizations.findByOrganizationId(acme.getId())).thenReturn(Optional.empty());
             when(authorizations.save(any(MetaAuthorization.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -144,6 +145,7 @@ class MetaAuthorizationServiceTests {
             assertEquals(expires, saved.getExpiresAt());
             assertEquals(admin, saved.getGrantedBy());
             assertEquals(acme.getId(), saved.getOrganization().getId());
+            assertEquals("meta-user-1", saved.getMetaUserId());
         }
 
         @Test

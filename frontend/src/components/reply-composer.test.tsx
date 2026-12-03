@@ -559,4 +559,98 @@ describe("ReplyComposer", () => {
       );
     });
   });
+
+  describe("reply window", () => {
+    function mountWith(props: Partial<Parameters<typeof ReplyComposer>[0]>) {
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      mounted.push({ container, root });
+      act(() =>
+        root.render(
+          <ReplyComposer
+            action={async () => ({})}
+            attachAction={async () => ({})}
+            productShare={{
+              search: async () => ({ message: "unused" }),
+              preview: async () => ({ message: "unused" }),
+              send: async () => ({}),
+            }}
+            {...props}
+          />,
+        ),
+      );
+      const box = container.querySelector("textarea") as HTMLTextAreaElement;
+      const controls = Array.from(
+        container.querySelectorAll<HTMLButtonElement>("fieldset button"),
+      );
+      return { container, box, controls };
+    }
+
+    it.each([
+      ["CLOSED", "Replies are closed because the customer last wrote"],
+      ["NO_CUSTOMER_MESSAGE", "You can reply once the customer messages you."],
+    ] as const)(
+      "switches every control off and says why when %s",
+      (eligibility, reason) => {
+        const { container, box, controls } = mountWith({
+          eligibility,
+          windowEndsAt: null,
+        });
+        expect(box.matches(":disabled")).toBe(true);
+        expect(box.hidden).toBe(true);
+        expect(controls.length).toBeGreaterThan(0);
+        controls.forEach((control) =>
+          expect(control.matches(":disabled")).toBe(true),
+        );
+        const frame = container.querySelector(
+          "fieldset",
+        ) as HTMLFieldSetElement;
+        const notice = container.querySelector(
+          `#${frame.getAttribute("aria-describedby")}`,
+        );
+        expect(notice?.textContent).toContain(reason);
+        expect(container.textContent).not.toContain("Replies allowed until");
+      },
+    );
+
+    it("keeps the composer on and says until when a Human Agent reply is allowed", () => {
+      const { container, box, controls } = mountWith({
+        eligibility: "HUMAN_AGENT",
+        windowEndsAt: "2026-12-08T10:00:00Z",
+      });
+      expect(box.matches(":disabled")).toBe(false);
+      expect(box.hidden).toBe(false);
+      controls
+        .filter((control) => control.type !== "submit")
+        .forEach((control) => expect(control.matches(":disabled")).toBe(false));
+      const time = container.querySelector(
+        'time[datetime="2026-12-08T10:00:00Z"]',
+      );
+      expect(time?.textContent).not.toBe("");
+      const note = time?.closest("p");
+      expect(note?.textContent).toContain("Replies allowed until");
+      expect(box.getAttribute("aria-describedby")).toContain(note?.id);
+      type(box, "hi");
+      expect(
+        (container.querySelector('button[type="submit"]') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+
+    it("shows no note and nothing switched off in the standard window", () => {
+      const { container, box } = mountWith({
+        eligibility: "STANDARD",
+        windowEndsAt: "2026-12-03T10:00:00Z",
+      });
+      expect(box.matches(":disabled")).toBe(false);
+      expect(container.querySelector("time")).toBeNull();
+      expect(container.textContent).not.toContain("Replies are closed");
+      type(box, "hi");
+      expect(
+        (container.querySelector('button[type="submit"]') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+  });
 });

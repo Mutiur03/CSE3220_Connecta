@@ -1,7 +1,6 @@
 package com.connecta.backend.meta.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,16 +8,19 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.config.ViewOnceProperties;
 import com.connecta.backend.inbox.service.DisappearingPhotoService;
 import com.connecta.backend.inbox.service.IncomingMessageService;
+import com.connecta.backend.inbox.domain.MessageStatus;
+import com.connecta.backend.inbox.service.MessageChangeService;
+import com.connecta.backend.inbox.service.MessageStatusService;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.meta.domain.MetaProcessedMessage;
-import com.connecta.backend.meta.domain.MetaWebhookEvent;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.repository.MetaConnectedAccountRepository;
 import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class WebhookEventProcessorTests {
@@ -45,6 +48,8 @@ class WebhookEventProcessorTests {
     private MetaConnectedAccountRepository accounts;
     private MetaProcessedMessageRepository processed;
     private IncomingMessageService inbox;
+    private MessageChangeService changes;
+    private MessageStatusService statuses;
     private MetaViewOnceMarkRepository marks;
     private DisappearingPhotoService storedPhotos;
     private WebhookEventProcessor processor;
@@ -60,6 +65,8 @@ class WebhookEventProcessorTests {
         accounts = mock(MetaConnectedAccountRepository.class);
         processed = mock(MetaProcessedMessageRepository.class);
         inbox = mock(IncomingMessageService.class);
+        changes = mock(MessageChangeService.class);
+        statuses = mock(MessageStatusService.class);
         marks = mock(MetaViewOnceMarkRepository.class);
         storedPhotos = mock(DisappearingPhotoService.class);
         processor = processorWith(false);
@@ -72,8 +79,9 @@ class WebhookEventProcessorTests {
     private WebhookEventProcessor processorWith(boolean hide) {
         ViewOnceService viewOnce = new ViewOnceService(marks, storedPhotos,
                 new ViewOnceProperties(hide, null, null), TestClock.FIXED);
-        return new WebhookEventProcessor(pages, accounts, processed, new MessagingEventParser(), inbox, viewOnce,
-                new ObjectMapper(), TestClock.FIXED);
+        return new WebhookEventProcessor(pages, accounts, processed, new MessagingEventParser(), inbox, changes,
+                statuses, viewOnce,
+                TestClock.FIXED);
     }
 
     private static Organization organization() {
@@ -82,8 +90,11 @@ class WebhookEventProcessorTests {
         return org;
     }
 
-    private static MetaWebhookEvent event(WebhookObject object, String payload) {
-        return new MetaWebhookEvent(object, payload, TestClock.NOW);
+    /** Runs every entry of the payload through the processor, as the worker does. */
+    private void process(WebhookObject object, String payload) {
+        for (JsonNode entry : new ObjectMapper().readTree(payload).path("entry")) {
+            processor.processEntry(object, entry);
+        }
     }
 
     private static final long TS = 1700000000123L;
@@ -113,7 +124,7 @@ class WebhookEventProcessorTests {
 
         @Test
         void anEchoIsRecordedEvenWhenItsAccountIsNotConnected() {
-            processor.process(event(WebhookObject.INSTAGRAM, ECHO));
+            process(WebhookObject.INSTAGRAM, ECHO);
 
             verify(marks).record(TS, TestClock.NOW);
             verify(inbox, never()).receive(any(), any());
@@ -124,7 +135,7 @@ class WebhookEventProcessorTests {
             routeInstagram("ig-1", acme);
             when(marks.existsById(TS)).thenReturn(true);
 
-            processor.process(event(WebhookObject.INSTAGRAM, PHOTO));
+            process(WebhookObject.INSTAGRAM, PHOTO);
 
             assertEquals(1, delivered().attachments().size());
             assertEquals("[Photo]", delivered().text());
@@ -136,7 +147,7 @@ class WebhookEventProcessorTests {
             routeInstagram("ig-1", acme);
             when(marks.existsById(TS)).thenReturn(true);
 
-            processor.process(event(WebhookObject.INSTAGRAM, PHOTO));
+            process(WebhookObject.INSTAGRAM, PHOTO);
 
             assertEquals("[Disappearing photo]", delivered().text());
             assertEquals(List.of(), delivered().attachments());
@@ -148,7 +159,7 @@ class WebhookEventProcessorTests {
             routeInstagram("ig-1", acme);
             when(marks.existsById(TS)).thenReturn(false);
 
-            processor.process(event(WebhookObject.INSTAGRAM, PHOTO));
+            process(WebhookObject.INSTAGRAM, PHOTO);
 
             assertEquals(1, delivered().attachments().size());
         }
@@ -158,7 +169,7 @@ class WebhookEventProcessorTests {
             processor = processorWith(true);
             MetaConnectedAccount sender = routeInstagram("ig-sender", acme);
 
-            processor.process(event(WebhookObject.INSTAGRAM, ECHO));
+            process(WebhookObject.INSTAGRAM, ECHO);
 
             verify(storedPhotos).convert(sender.getOrganization().getId(), java.time.Instant.ofEpochMilli(TS));
             verify(storedPhotos, never()).convert(eq(other.getId()), any());
@@ -168,7 +179,7 @@ class WebhookEventProcessorTests {
         void withTheSwitchOffAnEchoConvertsNothing() {
             routeInstagram("ig-sender", acme);
 
-            processor.process(event(WebhookObject.INSTAGRAM, ECHO));
+            process(WebhookObject.INSTAGRAM, ECHO);
 
             verify(storedPhotos, never()).convert(any(), any());
             verify(marks).record(TS, TestClock.NOW);
@@ -178,7 +189,7 @@ class WebhookEventProcessorTests {
         void ourOwnDisappearingPhotoIsStoredAsTheNote() {
             routeInstagram("ig-sender", acme);
 
-            processor.process(event(WebhookObject.INSTAGRAM, ECHO));
+            process(WebhookObject.INSTAGRAM, ECHO);
 
             assertEquals("[Disappearing photo]", delivered().text());
             assertEquals(List.of(), delivered().attachments());
@@ -194,7 +205,7 @@ class WebhookEventProcessorTests {
             when(processed.existsByOrganizationIdAndObjectAndExternalMessageId(any(), any(), anyString()))
                     .thenReturn(false);
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             ArgumentCaptor<NormalizedMessage> captor = ArgumentCaptor.forClass(NormalizedMessage.class);
             verify(inbox).receive(eq(acmePage), captor.capture());
@@ -207,7 +218,7 @@ class WebhookEventProcessorTests {
             when(processed.existsByOrganizationIdAndObjectAndExternalMessageId(any(), any(), anyString()))
                     .thenReturn(false);
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             verify(inbox).receive(acmePage, new NormalizedMessage(WebhookObject.PAGE, "m.1", "customer-1",
                             NormalizedMessage.Direction.INBOUND, "Hi", SENT_AT, List.of()));
@@ -219,7 +230,7 @@ class WebhookEventProcessorTests {
         void aPageNoOrganizationConnectedIsIgnored() {
             when(pages.findAllByPageId("page-1")).thenReturn(List.of());
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             verify(inbox, never()).receive(any(), any());
             verify(processed, never()).save(any());
@@ -235,19 +246,34 @@ class WebhookEventProcessorTests {
             String payload = "{\"object\":\"instagram\",\"entry\":[{\"id\":\"ig-1\",\"messaging\":["
                     + "{\"sender\":{\"id\":\"ig-customer\"},\"message\":{\"mid\":\"m.9\",\"text\":\"DM\"}}]}]}";
 
-            processor.process(event(WebhookObject.INSTAGRAM, payload));
+            process(WebhookObject.INSTAGRAM, payload);
 
             verify(inbox).receive(any(), any());
         }
 
         @Test
-        void theEventIsMarkedProcessedEvenWhenNothingWasRouted() {
-            MetaWebhookEvent stored = event(WebhookObject.PAGE, PAGE_PAYLOAD);
+        void aReadReceiptIsAppliedForEachOrganizationThatConnectedThePageAndNoMessageIsStored() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage, otherPage));
+            String payload = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
+                    + "{\"sender\":{\"id\":\"customer-1\"},\"read\":{\"watermark\":1700000000000}}]}]}";
+
+            process(WebhookObject.PAGE, payload);
+
+            StatusReceipt read = StatusReceipt.upTo(MessageStatus.READ, WebhookObject.PAGE, "customer-1", SENT_AT);
+            verify(statuses).apply(acme.getId(), read);
+            verify(statuses).apply(other.getId(), read);
+            verify(inbox, never()).receive(any(), any());
+        }
+
+        @Test
+        void aReceiptForAPageNoOrganizationConnectedIsIgnored() {
             when(pages.findAllByPageId("page-1")).thenReturn(List.of());
+            String payload = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
+                    + "{\"sender\":{\"id\":\"customer-1\"},\"delivery\":{\"watermark\":1700000000000}}]}]}";
 
-            processor.process(stored);
+            process(WebhookObject.PAGE, payload);
 
-            assertNotNull(stored.getProcessedAt());
+            verify(statuses, never()).apply(any(), any());
         }
     }
 
@@ -260,7 +286,7 @@ class WebhookEventProcessorTests {
             when(processed.existsByOrganizationIdAndObjectAndExternalMessageId(acme.getId(), WebhookObject.PAGE,
                     "m.1")).thenReturn(true);
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             verify(inbox, never()).receive(any(), any());
             verify(processed, never()).save(any());
@@ -272,7 +298,7 @@ class WebhookEventProcessorTests {
             when(processed.existsByOrganizationIdAndObjectAndExternalMessageId(any(), any(), anyString()))
                     .thenReturn(false);
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             ArgumentCaptor<MetaProcessedMessage> captor = ArgumentCaptor.forClass(MetaProcessedMessage.class);
             verify(processed).save(captor.capture());
@@ -289,7 +315,7 @@ class WebhookEventProcessorTests {
             when(processed.existsByOrganizationIdAndObjectAndExternalMessageId(eq(other.getId()), eq(WebhookObject.PAGE),
                     eq("m.1"))).thenReturn(false);
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             verify(inbox, never()).receive(eq(acmePage), any());
             verify(inbox).receive(eq(otherPage), any());
@@ -304,7 +330,7 @@ class WebhookEventProcessorTests {
         void everyRoutedConnectionRecordsWhenTheWebhookArrived() {
             when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage, otherPage));
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             assertEquals(TestClock.NOW, acmePage.getLastWebhookAt());
             assertEquals(TestClock.NOW, otherPage.getLastWebhookAt());
@@ -317,7 +343,7 @@ class WebhookEventProcessorTests {
             when(accounts.findAllByPlatformAndExternalAccountId("INSTAGRAM", "ig-1")).thenReturn(List.of(account));
             String payload = "{\"object\":\"instagram\",\"entry\":[{\"id\":\"ig-1\"}]}";
 
-            processor.process(event(WebhookObject.INSTAGRAM, payload));
+            process(WebhookObject.INSTAGRAM, payload);
 
             assertEquals(TestClock.NOW, account.getLastWebhookAt());
         }
@@ -327,7 +353,7 @@ class WebhookEventProcessorTests {
             MetaConnectedPage unrelated = new MetaConnectedPage(acme, "page-2");
             when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage));
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             assertNull(unrelated.getLastWebhookAt());
         }
@@ -336,9 +362,66 @@ class WebhookEventProcessorTests {
         void anUnroutedIdChangesNothing() {
             when(pages.findAllByPageId("page-1")).thenReturn(List.of());
 
-            processor.process(event(WebhookObject.PAGE, PAGE_PAYLOAD));
+            process(WebhookObject.PAGE, PAGE_PAYLOAD);
 
             assertNull(acmePage.getLastWebhookAt());
+        }
+    }
+
+    @Nested
+    class EditsAndUnsends {
+
+        private static final String EDIT = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
+                + "{\"sender\":{\"id\":\"customer-1\"},\"timestamp\":1700000000000,"
+                + "\"message_edit\":{\"mid\":\"m.1\",\"text\":\"Hi there\",\"num_edit\":1}}]}]}";
+        private static final String UNSEND = "{\"object\":\"instagram\",\"entry\":[{\"id\":\"ig-1\",\"messaging\":["
+                + "{\"sender\":{\"id\":\"c\"},\"timestamp\":1700000000000,"
+                + "\"message\":{\"mid\":\"m.2\",\"is_deleted\":true}}]}]}";
+
+        @Test
+        void anEditIsAppliedForEveryOwningOrganizationAndBypassesTheNewMessageRecord() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage, otherPage));
+            when(processed.existsByOrganizationIdAndObjectAndExternalMessageId(any(), any(), anyString()))
+                    .thenReturn(true);
+
+            process(WebhookObject.PAGE, EDIT);
+
+            MessageChange edit = MessageChange.edit(WebhookObject.PAGE, "m.1", "Hi there");
+            verify(changes).apply(acme.getId(), edit);
+            verify(changes).apply(other.getId(), edit);
+            verify(inbox, never()).receive(any(), any());
+            verify(processed, never()).save(any());
+        }
+
+        @Test
+        void anUnsendIsAppliedAndNeverStoredAsANewMessage() {
+            routeInstagram("ig-1", acme);
+
+            process(WebhookObject.INSTAGRAM, UNSEND);
+
+            verify(changes).apply(acme.getId(), MessageChange.unsend(WebhookObject.INSTAGRAM, "m.2"));
+            verify(inbox, never()).receive(any(), any());
+        }
+
+        @Test
+        void aChangeForAnUnconnectedAccountIsIgnored() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of());
+
+            process(WebhookObject.PAGE, EDIT);
+
+            verify(changes, never()).apply(any(), any());
+        }
+
+        @Test
+        void aRepeatedChangeIsHandedOnAgainForTheServiceToIgnore() {
+            when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage));
+
+            process(WebhookObject.PAGE, EDIT);
+            process(WebhookObject.PAGE, EDIT);
+
+            verify(changes, times(2)).apply(acme.getId(),
+                    MessageChange.edit(WebhookObject.PAGE, "m.1", "Hi there"));
+            verify(inbox, never()).receive(any(), any());
         }
     }
 }

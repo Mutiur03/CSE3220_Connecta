@@ -4,13 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +27,6 @@ class AttachmentMirrorServiceTests {
 
     private AttachmentMirrorStore store;
     private MediaDownloader downloader;
-    private StoredFileService files;
     private AttachmentMirrorService service;
     private MirrorCandidate image;
 
@@ -35,11 +34,9 @@ class AttachmentMirrorServiceTests {
     void setUp() {
         store = mock(AttachmentMirrorStore.class);
         downloader = mock(MediaDownloader.class);
-        files = mock(StoredFileService.class);
-        service = new AttachmentMirrorService(store, downloader, files);
+        service = new AttachmentMirrorService(store, downloader);
         image = new MirrorCandidate(UUID.randomUUID(), ORG, AttachmentKind.IMAGE,
                 "https://scontent.fbcdn.net/a.png", "a.png");
-        when(files.hasPublicBaseUrl()).thenReturn(true);
         when(store.pendingOfMessage(ORG, MESSAGE)).thenReturn(List.of(image));
         when(store.claim(any())).thenReturn(true);
         when(store.saveCopy(any(), any(), anyString())).thenReturn(true);
@@ -94,23 +91,58 @@ class AttachmentMirrorServiceTests {
     class Failures {
 
         @Test
-        void aFailedDownloadSavesNothingSoTheMetaUrlStays() {
+        void aTransientFailureSavesNothingAndIsLeftForTheRetry() {
             when(downloader.download(image.sourceUrl()))
                     .thenThrow(new MediaDownloadException(MediaDownloadFailure.HTTP_ERROR));
 
             assertEquals(0, service.mirrorMessage(ORG, MESSAGE));
 
             verify(store, never()).saveCopy(any(), any(), anyString());
+            verify(store, never()).giveUp(any());
         }
 
         @Test
-        void bytesOfAnotherTypeThanDeclaredAndKindAreNotStored() {
+        void aPermanentFailureIsGivenUpSoItIsNeverDownloadedAgain() {
+            when(downloader.download(image.sourceUrl()))
+                    .thenThrow(new MediaDownloadException(MediaDownloadFailure.TOO_LARGE));
+
+            assertEquals(0, service.mirrorMessage(ORG, MESSAGE));
+
+            verify(store).giveUp(image);
+            verify(store, never()).saveCopy(any(), any(), anyString());
+        }
+
+        @Test
+        void bytesOfAnotherTypeThanDeclaredAndKindAreNotStoredAndGivenUp() {
             byte[] html = "<html><script>".getBytes();
             when(downloader.download(image.sourceUrl())).thenReturn(new DownloadedMedia(html, "image/png"));
 
             assertEquals(0, service.mirrorMessage(ORG, MESSAGE));
 
             verify(store, never()).saveCopy(any(), any(), anyString());
+            verify(store).giveUp(image);
+        }
+
+        @Test
+        void anUnexpectedErrorIsRetriedLater() {
+            when(downloader.download(image.sourceUrl())).thenThrow(new IllegalStateException("boom"));
+
+            assertEquals(0, service.mirrorMessage(ORG, MESSAGE));
+
+            verify(store, never()).giveUp(any());
+        }
+
+        @Test
+        void aFailedGiveUpDoesNotStopTheNextAttachment() {
+            MirrorCandidate second = new MirrorCandidate(UUID.randomUUID(), ORG, AttachmentKind.IMAGE,
+                    "https://scontent.fbcdn.net/b.png", null);
+            when(store.pendingOfMessage(ORG, MESSAGE)).thenReturn(List.of(image, second));
+            when(downloader.download(image.sourceUrl()))
+                    .thenThrow(new MediaDownloadException(MediaDownloadFailure.EMPTY));
+            doThrow(new IllegalStateException("db down")).when(store).giveUp(image);
+            when(downloader.download(second.sourceUrl())).thenReturn(new DownloadedMedia(PNG, "image/png"));
+
+            assertEquals(1, service.mirrorMessage(ORG, MESSAGE));
         }
 
         @Test
@@ -124,15 +156,6 @@ class AttachmentMirrorServiceTests {
             assertEquals(1, service.mirrorMessage(ORG, MESSAGE));
 
             verify(store).saveCopy(second, PNG, "image/png");
-        }
-
-        @Test
-        void withoutAPublicBaseUrlNothingIsLookedUpOrDownloaded() {
-            when(files.hasPublicBaseUrl()).thenReturn(false);
-
-            assertEquals(0, service.mirrorMessage(ORG, MESSAGE));
-
-            verifyNoInteractions(store, downloader);
         }
     }
 

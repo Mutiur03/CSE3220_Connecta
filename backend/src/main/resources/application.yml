@@ -9,6 +9,8 @@ spring:
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -47,6 +49,8 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+        meta.sync.duration: true
+        meta.history.import.duration: true
 
 # API docs are off unless SWAGGER_ENABLED=true (set it in your local .env).
 springdoc:
@@ -142,6 +146,16 @@ app:
     instagram:
       app-id: "${META_INSTAGRAM_APP_ID:}"
       app-secret: "${META_INSTAGRAM_APP_SECRET:}"
+    # Whether the Meta app is approved for the Human Agent permission, per channel. When true, a reply 24h to 7 days
+    # after the customer's last message is sent with the HUMAN_AGENT tag; when false (default) the reply is refused.
+    human-agent:
+      messenger-approved: ${META_HUMAN_AGENT_MESSENGER_APPROVED:false}
+      instagram-approved: ${META_HUMAN_AGENT_INSTAGRAM_APPROVED:false}
+    # Timeouts of the Meta send and login calls. A send that times out after the request went out answers 504
+    # "Delivery not confirmed" and is never retried automatically.
+    http:
+      connect-timeout: ${META_HTTP_CONNECT_TIMEOUT:5s}
+      read-timeout: ${META_HTTP_READ_TIMEOUT:20s}
     # Customer name lookup after a message commits: Graph call timeout and its bounded executor.
     profile-lookup:
       timeout: 3s
@@ -176,6 +190,29 @@ app:
       messages-per-conversation: 200
       overlap: 15m
       first-window: 1d
+      # Accounts synced at once (round-robin across organizations), and most time one account's read may take.
+      parallelism: 4
+      account-budget: 2m
+    # Graph rate limits (docs/meta-webhooks.md): reads stop when any X-App-Usage or X-Business-Use-Case-Usage
+    # figure reaches the threshold or Meta answers a throttle code; the account or the whole app then waits for
+    # Meta's regain time, else base-backoff doubling up to max-backoff, with full jitter. Sends are never retried.
+    rate-limit:
+      app-usage-threshold: 90
+      base-backoff: 5m
+      max-backoff: 1h
+    # Instagram long-lived tokens last 60 days. Every interval, each valid token that expires within refresh-before
+    # (and is at least 24h old, as Meta requires) is refreshed for another 60 days. A token Meta rejects marks the
+    # connection invalid until it is reconnected.
+    token-refresh:
+      enabled: true
+      interval: 12h
+      refresh-before: 10d
+    # At startup and every interval, each connected Page and Instagram account with a working token is checked with
+    # GET /{id}/subscribed_apps and resubscribed when the app no longer receives its messages. A failure is stored on
+    # the connection (webhookSubscriptionFailedAt) so the admin sees it.
+    subscription-check:
+      enabled: true
+      interval: 6h
     # A view-once photo arrives as the sender's echo (no media) and the receiver's normal image event, with the
     # same timestamp. hide=false keeps the received photo permanently (default); true stores only the note
     # "[Disappearing photo]" and never downloads the file. Marks of echoes expire after mark-ttl.
@@ -186,17 +223,29 @@ app:
     webhook:
       # Verify token Meta sends back when it subscribes the webhook. Blank refuses every subscription.
       verify-token: "${META_WEBHOOK_VERIFY_TOKEN:}"
+      # A delivery is stored and acknowledged at once; this worker processes stored events every delay, batch-size
+      # at a time, each entry in its own transaction. A failing event is retried after retry-backoff and marked
+      # failed after max-attempts, or once it is older than max-age.
+      worker:
+        delay: 2s
+        batch-size: 20
+        max-attempts: 10
+        retry-backoff: 1m
+        max-age: 24h
 
   # This backend's public address, used to build the absolute link of a stored file (/api/files/{id}) that Meta
   # fetches when an agent sends an attachment. Meta cannot reach localhost: use the deployed URL or a tunnel.
   # Blank means attachments cannot be sent (422).
   public-base-url: "${PUBLIC_BASE_URL:}"
+  # That link is signed (HMAC, key derived from JWT_SECRET) and expires after this long. Meta downloads the file
+  # while the send call runs, so an hour leaves plenty of margin. Members read files through an authenticated route.
+  signed-file-url-ttl: ${SIGNED_FILE_URL_TTL:1h}
 
   # Message attachments: largest file an agent may send (8 MB). Stored in PostgreSQL (stored_files).
   attachments:
     max-bytes: 8388608
     # Incoming media is copied from Meta's CDN into stored_files once the message is saved (Meta's links expire).
-    # Needs PUBLIC_BASE_URL. Downloads only over https from these host suffixes, up to mirror-max-bytes (25 MB).
+    # Downloads only over https from these host suffixes, up to mirror-max-bytes (25 MB).
     # A failed copy is retried every mirror-sweep-delay (mirror-batch-size at a time, each attachment at most
     # once per mirror-retry-after) until the attachment is older than mirror-max-age.
     mirror-max-bytes: 26214400

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.connecta.backend.inbox.domain.AttachmentKind;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.service.NormalizedMessage.Direction;
 import java.time.Instant;
@@ -284,6 +285,92 @@ class MessagingEventParserTests {
         @Test
         void aDeliveryWithoutMessagingIsEmpty() {
             assertTrue(parser.parse(WebhookObject.PAGE, json.readTree("{\"id\":\"page-1\",\"changes\":[]}")).isEmpty());
+        }
+    }
+
+    @Nested
+    class Changes {
+
+        @Test
+        void aMessageEditBecomesAnEditWithTheNewText() {
+            JsonNode edit = entry("{\"sender\":{\"id\":\"customer-1\"},\"timestamp\":1700000000000,"
+                    + "\"message_edit\":{\"mid\":\"m.1\",\"text\":\"Fixed typo\",\"num_edit\":1}}");
+
+            assertEquals(List.of(MessageChange.edit(WebhookObject.PAGE, "m.1", "Fixed typo")),
+                    parser.parseChanges(WebhookObject.PAGE, edit));
+            assertTrue(parser.parse(WebhookObject.PAGE, edit).isEmpty());
+        }
+
+        @Test
+        void aDeletedMessageBecomesAnUnsendAndNoNewMessage() {
+            JsonNode unsend = entry("{\"sender\":{\"id\":\"c\"},\"timestamp\":1700000000000,"
+                    + "\"message\":{\"mid\":\"m.2\",\"text\":\"old\",\"is_deleted\":true}}");
+
+            List<MessageChange> changes = parser.parseChanges(WebhookObject.INSTAGRAM, unsend);
+
+            assertEquals(List.of(MessageChange.unsend(WebhookObject.INSTAGRAM, "m.2")), changes);
+            assertEquals(MessageChange.UNSENT, changes.get(0).body());
+            assertTrue(parser.parse(WebhookObject.INSTAGRAM, unsend).isEmpty());
+        }
+
+        @Test
+        void aNormalMessageIsNoChange() {
+            JsonNode message = entry("{\"sender\":{\"id\":\"c\"},\"message\":{\"mid\":\"m.3\",\"text\":\"Hi\"}}");
+
+            assertTrue(parser.parseChanges(WebhookObject.PAGE, message).isEmpty());
+            assertEquals(1, parser.parse(WebhookObject.PAGE, message).size());
+        }
+
+        @Test
+        void anEditWithoutAMessageIdIsSkipped() {
+            assertTrue(parser.parseChanges(WebhookObject.PAGE,
+                    entry("{\"message_edit\":{\"text\":\"x\"}}")).isEmpty());
+        }
+    }
+
+    @Nested
+    class Receipts {
+
+        private static final Instant WATERMARK = Instant.ofEpochMilli(1700000000000L);
+
+        @Test
+        void aMessengerDeliveryIsADeliveredWatermarkForTheCustomer() {
+            JsonNode delivery = entry("{\"sender\":{\"id\":\"psid-1\"},\"recipient\":{\"id\":\"page-1\"},"
+                    + "\"delivery\":{\"mids\":[\"m.1\"],\"watermark\":1700000000000}}");
+
+            assertEquals(List.of(StatusReceipt.upTo(MessageStatus.DELIVERED, WebhookObject.PAGE, "psid-1", WATERMARK)),
+                    parser.parseReceipts(WebhookObject.PAGE, delivery));
+            assertTrue(parser.parse(WebhookObject.PAGE, delivery).isEmpty());
+            assertTrue(parser.parseChanges(WebhookObject.PAGE, delivery).isEmpty());
+        }
+
+        @Test
+        void aMessengerReadIsAReadWatermark() {
+            JsonNode read = entry("{\"sender\":{\"id\":\"psid-1\"},\"timestamp\":1700000000500,"
+                    + "\"read\":{\"watermark\":1700000000000}}");
+
+            assertEquals(List.of(StatusReceipt.upTo(MessageStatus.READ, WebhookObject.PAGE, "psid-1", WATERMARK)),
+                    parser.parseReceipts(WebhookObject.PAGE, read));
+        }
+
+        @Test
+        void anInstagramReadNamesTheMessageSeen() {
+            JsonNode seen = entry("{\"sender\":{\"id\":\"igsid-1\"},\"recipient\":{\"id\":\"ig-1\"},"
+                    + "\"timestamp\":1700000000000,\"read\":{\"mid\":\"m.7\"}}");
+
+            assertEquals(List.of(StatusReceipt.upToMessage(MessageStatus.READ, WebhookObject.INSTAGRAM, "igsid-1",
+                    "m.7")), parser.parseReceipts(WebhookObject.INSTAGRAM, seen));
+        }
+
+        @Test
+        void aReceiptWithoutACustomerOrAPointIsSkippedAndAMessageIsNoReceipt() {
+            assertTrue(parser.parseReceipts(WebhookObject.PAGE,
+                    entry("{\"read\":{\"watermark\":1700000000000}}")).isEmpty());
+            assertTrue(parser.parseReceipts(WebhookObject.PAGE,
+                    entry("{\"sender\":{\"id\":\"c\"},\"delivery\":{}}")).isEmpty());
+            assertTrue(parser.parseReceipts(WebhookObject.PAGE,
+                    entry("{\"sender\":{\"id\":\"c\"},\"message\":{\"mid\":\"m.3\",\"text\":\"Hi\"}}"))
+                    .isEmpty());
         }
     }
 }

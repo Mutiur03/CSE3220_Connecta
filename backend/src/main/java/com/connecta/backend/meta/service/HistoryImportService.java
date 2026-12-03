@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.AdvisoryLockService;
 import com.connecta.backend.config.HistoryImportProperties;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
@@ -8,14 +9,15 @@ import com.connecta.backend.inbox.service.IncomingMessageService;
 import com.connecta.backend.meta.domain.HistoryImportFailure;
 import com.connecta.backend.inbox.service.ParticipantNameService;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Iterator;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,8 +31,11 @@ import org.springframework.stereotype.Service;
  * customers still without a picture get looked up on a reconnect; a failed run publishes it only when it inserted
  * or updated something.
  *
- * <p>Only one import per account runs at a time: the guard is in memory, so it holds for a single server
- * instance. A second instance would only repeat work, since storing is idempotent.
+ * <p>Only one import per account runs at a time across all server instances: the guard is a PostgreSQL advisory
+ * lock per account (see {@link AdvisoryLockService}), held on one pooled connection for the run.
+ *
+ * <p>Rate limits: an account, or the whole app, that {@link GraphRateLimiter} has backed off is not read (a
+ * {@link GraphThrottledException} is thrown before any request), and a throttle met during a read is recorded there.
  */
 @Service
 @Slf4j
@@ -40,7 +45,11 @@ public class HistoryImportService {
     /** A progress line is logged after this many conversations, so a long import is never silent. */
     private static final int PROGRESS_EVERY = 10;
 
+    /** Lock name prefix; the account id follows, so each account has its own cluster-wide lock. */
+    static final String LOCK_PREFIX = "history-import:";
+
     private final HistoryAccountStore store;
+    private final MetaTokenStore tokens;
     private final ConversationHistoryClientFactory clients;
     private final TokenCipher cipher;
     private final IncomingMessageService inbox;
@@ -48,18 +57,22 @@ public class HistoryImportService {
     private final ApplicationEventPublisher publisher;
     private final HistoryImportProperties limits;
     private final Clock clock;
-    private final Set<UUID> running = ConcurrentHashMap.newKeySet();
+    private final GraphRateLimiter rateLimiter;
+    private final MessagingMetrics metrics;
+    private final AdvisoryLockService locks;
 
     /**
      * Imports the account history. Empty when the account no longer exists.
      *
      * @throws HistoryImportInProgressException when this account is already being imported
+     * @throws GraphThrottledException when the account or the app is backed off, or Meta throttles the read
      * @throws HistoryFetchException when Meta fails; what was stored stays, the account is not marked
      *         imported and the failure code is recorded
-     * @throws HistoryPermissionException when Meta refuses to share conversations
+     * @throws HistoryPermissionException when Meta refuses to share conversations; the connection is then
+     *         marked invalid until it is reconnected
      */
     public Optional<HistoryImportResult> importHistory(Channel channel, UUID accountId) {
-        return read(channel, accountId, HistoryBounds.of(limits), true);
+        return read(channel, accountId, HistoryBounds.of(limits), null, true);
     }
 
     /**
@@ -68,39 +81,83 @@ public class HistoryImportService {
      * the full history); on success it records the sync time, and it announces new messages only when it
      * stored some.
      *
+     * <p>{@code budget} bounds the time of the read: it is checked between conversations, so one conversation in
+     * flight (itself bounded by the page and message caps and the request timeout) may run past it. A read that
+     * runs out of time stops like one that reaches a safety ceiling.
+     *
      * @throws HistoryImportInProgressException when this account is already being imported or synced
+     * @throws GraphThrottledException when the account or the app is backed off, or Meta throttles the read
      */
-    public Optional<HistoryImportResult> syncRecent(Channel channel, UUID accountId, HistoryBounds bounds) {
-        return read(channel, accountId, bounds, false);
+    public Optional<HistoryImportResult> syncRecent(Channel channel, UUID accountId, HistoryBounds bounds,
+            Duration budget) {
+        return read(channel, accountId, bounds, clock.instant().plus(budget), false);
     }
 
+    /** Runs the read and counts its result and duration ({@code meta.history.import}). */
     private Optional<HistoryImportResult> read(Channel channel, UUID accountId, HistoryBounds bounds,
-            boolean full) {
+            Instant deadline, boolean full) {
+        long started = System.nanoTime();
+        MessagingMetrics.ImportResult outcome = MessagingMetrics.ImportResult.FAILED;
+        try {
+            Optional<HistoryImportResult> result = readAccount(channel, accountId, bounds, deadline, full);
+            outcome = result.isPresent() ? MessagingMetrics.ImportResult.COMPLETED
+                    : MessagingMetrics.ImportResult.MISSING;
+            return result;
+        } catch (HistoryImportInProgressException e) {
+            outcome = MessagingMetrics.ImportResult.IN_PROGRESS;
+            throw e;
+        } catch (GraphThrottledException e) {
+            outcome = MessagingMetrics.ImportResult.THROTTLED;
+            throw e;
+        } catch (HistoryPermissionException e) {
+            outcome = MessagingMetrics.ImportResult.PERMISSION;
+            throw e;
+        } finally {
+            metrics.historyImport(full ? MessagingMetrics.ImportKind.FULL : MessagingMetrics.ImportKind.SYNC,
+                    outcome, Duration.ofNanos(System.nanoTime() - started));
+        }
+    }
+
+    private Optional<HistoryImportResult> readAccount(Channel channel, UUID accountId, HistoryBounds bounds,
+            Instant deadline, boolean full) {
+        if (rateLimiter.backedOff(accountId)) {
+            throw new GraphThrottledException(rateLimiter.appBackedOff() ? GraphThrottledException.Scope.APP
+                    : GraphThrottledException.Scope.ACCOUNT, null);
+        }
         Optional<HistorySource> source = store.find(channel, accountId);
         if (source.isEmpty()) {
             return Optional.empty();
         }
-        if (!running.add(accountId)) {
-            throw new HistoryImportInProgressException();
-        }
+        AdvisoryLockService.Lease lease = locks.tryLock(LOCK_PREFIX + accountId)
+                .orElseThrow(HistoryImportInProgressException::new);
         try {
-            return Optional.of(full ? run(source.get(), bounds) : runSync(source.get(), bounds));
+            HistoryImportResult result = full ? run(source.get(), bounds)
+                    : runSync(source.get(), bounds, deadline);
+            rateLimiter.recordSuccess(accountId);
+            return Optional.of(result);
+        } catch (GraphThrottledException e) {
+            rateLimiter.record(accountId, e);
+            throw e;
+        } catch (HistoryPermissionException e) {
+            markTokenInvalid(source.get());
+            throw e;
         } finally {
-            running.remove(accountId);
+            lease.close();
         }
     }
 
-    private HistoryImportResult runSync(HistorySource source, HistoryBounds bounds) {
+    private HistoryImportResult runSync(HistorySource source, HistoryBounds bounds, Instant deadline) {
         Tally tally = new Tally();
         try {
-            readAll(source, tally, bounds);
+            readAll(source, tally, bounds, deadline);
         } finally {
             if (tally.changed() > 0) {
                 publisher.publishEvent(new HistoryImportedEvent(source.organizationId()));
             }
         }
         if (tally.limitReached) {
-            log.warn("Message sync of {} account {} stopped at its safety ceiling; older changes may be missing",
+            log.warn("Message sync of {} account {} stopped at its safety ceiling or time budget; older changes may"
+                    + " be missing",
                     source.channel(), source.accountId());
         }
         store.markSynced(source.channel(), source.accountId(), clock.instant());
@@ -111,7 +168,7 @@ public class HistoryImportService {
         Tally tally = new Tally();
         boolean completed = false;
         try {
-            readAll(source, tally, bounds);
+            readAll(source, tally, bounds, null);
             completed = true;
         } catch (HistoryPermissionException e) {
             recordFailure(source, HistoryImportFailure.PERMISSION);
@@ -128,16 +185,26 @@ public class HistoryImportService {
         return tally.result();
     }
 
+    /**
+     * Meta refused the token or a permission: the connection is marked invalid, so the startup import and the sync
+     * skip it until it is reconnected instead of failing the same way every run.
+     */
+    private void markTokenInvalid(HistorySource source) {
+        tokens.markTokenInvalid(source.channel(), source.accountId(), source.encryptedToken());
+    }
+
     private void recordFailure(HistorySource source, HistoryImportFailure failure) {
         store.markFailed(source.channel(), source.accountId(), failure, clock.instant());
     }
 
-    private void readAll(HistorySource source, Tally tally, HistoryBounds bounds) {
+    /** Reads until the history ends, a cap is hit, or {@code deadline} (when set) has passed. */
+    private void readAll(HistorySource source, Tally tally, HistoryBounds bounds, Instant deadline) {
         String token = cipher.decrypt(source.encryptedToken());
         Iterator<HistoryConversation> history = clients.forChannel(source.channel())
                 .conversations(source.externalId(), token, bounds);
         while (!tally.limitReached && history.hasNext()) {
-            if (tally.conversations >= bounds.maxConversations()) {
+            if (tally.conversations >= bounds.maxConversations()
+                    || deadline != null && !clock.instant().isBefore(deadline)) {
                 tally.stop();
                 break;
             }
@@ -157,12 +224,26 @@ public class HistoryImportService {
                 tally.stop();
                 return;
             }
-            tally.count(inbox.importHistorical(source.account(), message));
+            tally.count(storeMessage(source, message));
         }
         names.nameIfAbsent(source.organizationId(), source.channel(), conversation.peerId(), conversation.peerName());
         if (conversation.moreMessages()) {
             // Only this chat has more history than the per-conversation cap; the other chats are still imported.
             tally.truncated = true;
+        }
+    }
+
+    /**
+     * Stores one message in its own transaction. A unique-key violation means the webhook stored the same message
+     * (or its customer or conversation) at the same moment; PostgreSQL raises it only after that write committed,
+     * so one more run in a fresh transaction finds the rows and reconciles instead of failing the import.
+     */
+    private HistoryMessageOutcome storeMessage(HistorySource source, NormalizedMessage message) {
+        try {
+            return inbox.importHistorical(source.account(), message);
+        } catch (DataIntegrityViolationException e) {
+            log.debug("History import raced the webhook on one message; storing it again");
+            return inbox.importHistorical(source.account(), message);
         }
     }
 

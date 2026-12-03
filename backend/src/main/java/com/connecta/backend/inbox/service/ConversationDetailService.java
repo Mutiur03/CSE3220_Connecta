@@ -1,14 +1,18 @@
 package com.connecta.backend.inbox.service;
 
+import com.connecta.backend.inbox.domain.ChannelHealth;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.ConversationStatus;
 import com.connecta.backend.inbox.dto.ConversationDetailResponse;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
+import com.connecta.backend.meta.domain.MetaConnectedAccount;
+import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.org.service.ActiveCaller;
 import com.connecta.backend.org.service.TenantAccessService;
 import com.connecta.backend.user.domain.User;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +31,7 @@ public class ConversationDetailService {
     private final TenantAccessService tenants;
     private final ActiveCaller activeCaller;
     private final Clock clock;
+    private final MessagingEligibilityService eligibility;
 
     @Transactional(readOnly = true)
     public ConversationDetailResponse get(String subject, UUID organizationId, UUID conversationId) {
@@ -70,7 +75,28 @@ public class ConversationDetailService {
     }
 
     private ConversationDetailResponse detail(Conversation conversation) {
+        ReplyWindow window = eligibility.evaluate(conversation);
         return ConversationDetailResponse.from(conversation, participants
-                .findByConversationIdAndOrganizationId(conversation.getId(), conversation.getOrganization().getId()));
+                .findByConversationIdAndOrganizationId(conversation.getId(), conversation.getOrganization().getId()),
+                window.eligibility(), window.endsAt(), channelHealth(conversation));
+    }
+
+    private static ChannelHealth channelHealth(Conversation conversation) {
+        MetaConnectedPage page = conversation.getMetaPage();
+        MetaConnectedAccount account = conversation.getInstagramAccount();
+        if (page != null) {
+            return health(page.getTokenInvalidAt(), page.getWebhookSubscriptionFailedAt());
+        }
+        if (account != null) {
+            return health(account.getTokenInvalidAt(), account.getWebhookSubscriptionFailedAt());
+        }
+        return ChannelHealth.OK;
+    }
+
+    private static ChannelHealth health(Instant tokenInvalidAt, Instant subscriptionFailedAt) {
+        if (tokenInvalidAt != null) {
+            return ChannelHealth.RECONNECT_NEEDED;
+        }
+        return subscriptionFailedAt != null ? ChannelHealth.SUBSCRIPTION_FAILED : ChannelHealth.OK;
     }
 }

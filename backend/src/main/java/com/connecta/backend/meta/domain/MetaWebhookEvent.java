@@ -14,7 +14,10 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** One verified Meta webhook delivery, stored as received until it is processed. */
+/**
+ * One verified Meta webhook delivery, stored as received and queued until the worker processes it. A claim counts
+ * an attempt; an event the worker gives up on is marked failed and never claimed again.
+ */
 @Entity
 @Table(name = "meta_webhook_events")
 @Getter
@@ -38,15 +41,25 @@ public class MetaWebhookEvent {
     @Column(name = "processed_at")
     private Instant processedAt;
 
+    @Column(nullable = false)
+    private int attempts;
+
+    @Column(name = "last_attempt_at")
+    private Instant lastAttemptAt;
+
+    @Column(name = "failed_at")
+    private Instant failedAt;
+
     public MetaWebhookEvent(WebhookObject object, String payload, Instant receivedAt) {
         this.object = object;
         this.payload = payload;
         this.receivedAt = receivedAt;
     }
 
-    /** Records that every message in the event has been handled. */
-    public void markProcessed(Instant now) {
-        this.processedAt = now;
+    /** Records that a worker claimed the event for one processing attempt. */
+    public void recordAttempt(Instant now) {
+        this.attempts++;
+        this.lastAttemptAt = now;
     }
 
     @Override

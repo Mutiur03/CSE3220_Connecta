@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/components/avatar";
+import ChannelHealthBanner from "@/components/channel-health-banner";
 import AssignmentPanel from "@/components/assignment-panel";
 import CompactAssignment from "@/components/compact-assignment";
 import ContactDetailsPane from "@/components/contact-details-pane";
@@ -214,6 +215,11 @@ export default async function ConversationPage({
       </div>
 
       <div className="px-4 pt-1 pb-4">
+        <ChannelHealthBanner
+          health={conversation.channelHealth}
+          orgId={id}
+          isAdmin={await admin}
+        />
         <div className="mx-auto w-full max-w-[680px]">
           <ReplyComposer
             action={sendMessageAction.bind(null, id, conversationId)}
@@ -223,6 +229,8 @@ export default async function ConversationPage({
               preview: previewProductShareAction.bind(null, id, conversationId),
               send: sendProductShareAction.bind(null, id, conversationId),
             }}
+            eligibility={conversation.replyEligibility}
+            windowEndsAt={conversation.replyWindowEndsAt}
             recipient={`${participantsLabel(conversation.participants)} on ${INBOX_CHANNEL_LABELS[conversation.channel]}`}
           />
         </div>

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { MetaAvailablePage } from "@/lib/meta-api";
+import { connectionHealthNotice } from "@/lib/meta-view";
 import MetaPagePicker from "./meta-page-picker";
 
 const noop = async () => ({});
@@ -79,5 +80,45 @@ describe("MetaPagePicker", () => {
     expect(markup).not.toMatch(
       /<button[^>]*disabled=""[^>]*type="submit"|<button[^>]*type="submit"[^>]*disabled=""/,
     );
+  });
+
+  it("shows the reconnect warning under a Page whose token was rejected", () => {
+    const markup = renderToStaticMarkup(
+      <MetaPagePicker
+        pages={pages}
+        notices={{
+          p1: connectionHealthNotice({
+            tokenInvalidAt: "2026-11-01T00:00:00Z",
+          })!,
+        }}
+        action={noop}
+      />,
+    );
+
+    expect(markup.match(/Reconnect it to send and receive/g)).toHaveLength(1);
+  });
+
+  it("shows a connected Page's own action beside it, outside the connect form", () => {
+    const markup = renderToStaticMarkup(
+      <MetaPagePicker
+        pages={pages}
+        action={noop}
+        rowActions={{ p1: <button type="button">Disconnect</button> }}
+      />,
+    );
+
+    expect(markup).toContain("Disconnect");
+    expect(markup.indexOf("Disconnect")).toBeGreaterThan(
+      markup.indexOf("Shop Dhaka"),
+    );
+    expect(markup.indexOf("Disconnect")).toBeLessThan(
+      markup.indexOf("Shop Sylhet"),
+    );
+    // The connect form is empty: its checkboxes and submit join it by id, so a row action never nests a form.
+    expect(markup).toMatch(/<form id="[^"]+"[^>]*><\/form>/);
+    const formId = markup.match(/<form id="([^"]+)"/)?.[1];
+    const checkboxes = markup.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? [];
+    expect(checkboxes).toHaveLength(2);
+    for (const box of checkboxes) expect(box).toContain(`form="${formId}"`);
   });
 });

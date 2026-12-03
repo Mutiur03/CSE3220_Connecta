@@ -19,6 +19,7 @@ import com.connecta.backend.inbox.domain.ConversationParticipant;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.domain.Participant;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
@@ -469,6 +470,69 @@ class IncomingMessageServiceTests {
                     service.importHistorical(acmePage, message(WebhookObject.PAGE, Direction.INBOUND, "h.4")));
             verify(messages).findByOrganizationIdAndExternalMessageId(acme.getId(), "h.4");
             verify(reconciler, never()).reconcile(any(), any());
+        }
+    }
+
+    @Nested
+    class PendingSends {
+
+        private Conversation thread;
+        private Message pending;
+
+        @BeforeEach
+        void existingConversationWithAPendingSend() {
+            thread = withId(new Conversation(acme, Channel.MESSENGER, "customer-1"));
+            pending = withId(Message.pendingOutbound(thread, null, "Hi", SENT_AT.plusSeconds(20)));
+            when(conversations.findByOrganizationIdAndChannelAndExternalThreadId(acme.getId(), Channel.MESSENGER,
+                    "customer-1")).thenReturn(Optional.of(thread));
+        }
+
+        private void pendingMatches() {
+            when(messages.findFirstByOrganizationIdAndConversationIdAndStatusAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                    acme.getId(), thread.getId(), MessageStatus.PENDING, "Hi",
+                    SENT_AT.minus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW),
+                    SENT_AT.plus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW))).thenReturn(Optional.of(pending));
+        }
+
+        @Test
+        void theEchoOfAPendingSendConfirmsItInsteadOfAddingASecondMessage() {
+            pendingMatches();
+
+            service.receive(acmePage, message(WebhookObject.PAGE, Direction.OUTBOUND, "m.echo"));
+
+            verify(messages, never()).save(any(Message.class));
+            assertEquals(MessageStatus.SENT, pending.getStatus());
+            assertEquals("m.echo", pending.getExternalMessageId());
+            assertEquals(pending.getId(), publishedEvent().messageId());
+        }
+
+        @Test
+        void theSyncConfirmsAPendingSendToo() {
+            pendingMatches();
+
+            assertEquals(HistoryMessageOutcome.INSERTED,
+                    service.importHistorical(acmePage, message(WebhookObject.PAGE, Direction.OUTBOUND, "m.echo")));
+
+            verify(messages, never()).save(any(Message.class));
+            assertEquals("m.echo", pending.getExternalMessageId());
+        }
+
+        @Test
+        void anInboundMessageNeverConfirmsAPendingSend() {
+            service.receive(acmePage, message(WebhookObject.PAGE, Direction.INBOUND, "m.in"));
+
+            verify(messages, never())
+                    .findFirstByOrganizationIdAndConversationIdAndStatusAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                            any(), any(), any(), any(), any(), any());
+            assertEquals(MessageStatus.PENDING, pending.getStatus());
+        }
+
+        @Test
+        void anEchoWithNoMatchingPendingSendIsStoredAsUsual() {
+            service.receive(acmePage, message(WebhookObject.PAGE, Direction.OUTBOUND, "m.echo"));
+
+            verify(messages).save(any(Message.class));
+            assertEquals(MessageStatus.PENDING, pending.getStatus());
         }
     }
 }

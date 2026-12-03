@@ -6,6 +6,7 @@ import com.connecta.backend.inbox.domain.ConversationParticipant;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.domain.Participant;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
@@ -32,6 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
  * duplicate webhook delivery leaves the stored row alone.
  * A live customer message marks the conversation unread; history imports leave the read state alone.
  * Every lookup is scoped by organization, so another tenant's rows are never read or reused.
+ * An outbound message (echo or sync) that matches a PENDING send of the same conversation (same text, within
+ * {@link OutgoingMessageRecorder#ECHO_MATCH_WINDOW}) confirms that row instead of adding a second one: it gets
+ * Meta's id and becomes SENT.
  */
 @Slf4j
 @Service
@@ -82,8 +86,16 @@ public class IncomingMessageService {
                 organization.getId(), channel, incoming.peerId());
         Conversation conversation = existing
                 .orElseGet(() -> startConversation(organization, account, channel, customer, incoming.peerId()));
-        Message saved = messages.save(toMessage(conversation, customer, incoming));
-        saveAttachments(saved, incoming);
+        Optional<Message> pending = existing.flatMap(found -> pendingSendOf(found, incoming));
+        Message saved;
+        if (pending.isPresent()) {
+            saved = pending.get();
+            saved.confirmSent(incoming.externalMessageId());
+            log.info("Meta confirmed a send whose outcome was unknown");
+        } else {
+            saved = messages.save(toMessage(conversation, customer, incoming));
+            saveAttachments(saved, incoming);
+        }
         conversation.recordMessageAt(incoming.sentAt());
         if (announce) {
             if (saved.getDirection() == MessageDirection.INBOUND) {
@@ -94,7 +106,18 @@ public class IncomingMessageService {
         }
     }
 
-    private static Channel channelOf(WebhookObject object) {
+    private Optional<Message> pendingSendOf(Conversation conversation, NormalizedMessage incoming) {
+        if (incoming.direction() != NormalizedMessage.Direction.OUTBOUND) {
+            return Optional.empty();
+        }
+        return messages.findFirstByOrganizationIdAndConversationIdAndStatusAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                conversation.getOrganization().getId(), conversation.getId(), MessageStatus.PENDING, incoming.text(),
+                incoming.sentAt().minus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW),
+                incoming.sentAt().plus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW));
+    }
+
+    /** The inbox channel of a Meta webhook product. */
+    static Channel channelOf(WebhookObject object) {
         return switch (object) {
             case PAGE -> Channel.MESSENGER;
             case INSTAGRAM -> Channel.INSTAGRAM;

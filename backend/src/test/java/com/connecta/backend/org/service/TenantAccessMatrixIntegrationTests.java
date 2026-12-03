@@ -7,12 +7,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import com.connecta.backend.config.JwtProperties;
+import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
+import com.connecta.backend.meta.domain.MetaConnectedAccount;
+import com.connecta.backend.meta.domain.MetaConnectedPage;
+import com.connecta.backend.meta.repository.MetaConnectedAccountRepository;
+import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
 import com.connecta.backend.org.domain.Invitation;
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.domain.Organization;
@@ -153,6 +158,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.PUT, CONV + "/read-state", Access.MEMBER, 204, "{\"unread\":false}"),
             row(HttpMethod.POST, CONV + "/messages", Access.MEMBER, 201, "{\"text\":\"hi\"}"),
             row(HttpMethod.POST, CONV + "/messages/attachments", Access.MEMBER, PASSES, FILE),
+            row(HttpMethod.GET, ORG + "/files/{file}", Access.MEMBER, 200),
             row(HttpMethod.POST, CONV + "/assignment", Access.ADMIN, 200, "{\"membershipId\":\"{member}\"}"),
             row(HttpMethod.GET, CONV + "/assignments", Access.ADMIN, 200),
             row(HttpMethod.GET, CONV + "/product-search", Access.MEMBER, 200),
@@ -188,6 +194,8 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.GET, ORG + "/meta/pages", Access.ADMIN, PASSES),
             row(HttpMethod.GET, ORG + "/meta/pages/available", Access.ADMIN, PASSES),
             row(HttpMethod.POST, ORG + "/meta/pages", Access.ADMIN, PASSES, PAGE_BODY),
+            row(HttpMethod.DELETE, ORG + "/meta/pages/{page}", Access.ADMIN, 204),
+            row(HttpMethod.DELETE, ORG + "/meta/instagram/{account}", Access.ADMIN, 204),
             // System owner only
             row(HttpMethod.GET, "/api/admin/organizations", Access.OWNER, 200),
             row(HttpMethod.GET, "/api/admin/users", Access.OWNER, 200),
@@ -246,7 +254,16 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     InvitationRepository invitations;
 
     @Autowired
+    MetaConnectedPageRepository metaPages;
+
+    @Autowired
+    MetaConnectedAccountRepository metaAccounts;
+
+    @Autowired
     ProductImageStorage storage;
+
+    @Autowired
+    StoredFileService storedFiles;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -267,6 +284,9 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     private String movement;
     private String invitation;
     private String member;
+    private String file;
+    private String page;
+    private String account;
 
     @BeforeEach
     void twoTenants() {
@@ -310,12 +330,22 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
         movement = received.getId().toString();
         invitation = pending.getId().toString();
         member = agentMembership.getId().toString();
+        // The stored tokens cannot be decrypted, so a disconnect skips the Meta unsubscribe and no request leaves.
+        MetaConnectedPage connectedPage = new MetaConnectedPage(orgA, "page-1");
+        connectedPage.replace("Page One", "unreadable-token", admin, TestClock.NOW);
+        page = metaPages.saveAndFlush(connectedPage).getId().toString();
+        MetaConnectedAccount connectedAccount = new MetaConnectedAccount(orgA, MetaConnectedAccount.PLATFORM_INSTAGRAM,
+                "ig-" + UUID.randomUUID());
+        connectedAccount.refresh("shop", "unreadable-token", null, admin, TestClock.NOW);
+        account = metaAccounts.saveAndFlush(connectedAccount).getId().toString();
+        file = storedFiles.store(orgA.getId(), ProductImageSamples.PNG, "image/png", "a.png").toString();
     }
 
     private String url(Row row, Organization organization) {
         return row.path().replace("{org}", organization.getId().toString()).replace("{conv}", conv)
                 .replace("{product}", product).replace("{category}", category).replace("{image}", image)
                 .replace("{movement}", movement).replace("{invitation}", invitation).replace("{member}", member)
+                .replace("{file}", file).replace("{page}", page).replace("{account}", account)
                 .replace("{user}", agentGlobal.getId().toString());
     }
 

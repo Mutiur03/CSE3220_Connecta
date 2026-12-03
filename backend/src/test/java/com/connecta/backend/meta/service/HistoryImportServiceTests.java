@@ -1,5 +1,7 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.InMemoryLocks;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.config.HistoryImportProperties;
+import com.connecta.backend.config.MetaRateLimitProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
@@ -40,14 +43,20 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 
 class HistoryImportServiceTests {
 
+    private final InMemoryLocks locks = new InMemoryLocks();
+
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
+    private static final Duration BUDGET = Duration.ofMinutes(2);
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID pageRowId = UUID.randomUUID();
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private HistoryAccountStore store;
+    private MetaTokenStore tokens;
     private ConversationHistoryClient client;
     private IncomingMessageService inbox;
     private ParticipantNameService names;
@@ -55,10 +64,13 @@ class HistoryImportServiceTests {
     private TokenCipher cipher;
     private MetaConnectedPage page;
     private HistorySource source;
+    private GraphRateLimiter rateLimiter;
 
     @BeforeEach
     void setUp() {
         store = mock(HistoryAccountStore.class);
+        rateLimiter = new GraphRateLimiter(MetaRateLimitProperties.defaults(), TestClock.FIXED, () -> 0.5, new MessagingMetrics(meters));
+        tokens = mock(MetaTokenStore.class);
         client = mock(ConversationHistoryClient.class);
         inbox = mock(IncomingMessageService.class);
         names = mock(ParticipantNameService.class);
@@ -74,8 +86,8 @@ class HistoryImportServiceTests {
     }
 
     private HistoryImportService service(HistoryImportProperties limits) {
-        return new HistoryImportService(store, new ConversationHistoryClientFactory(List.of(client)), cipher, inbox,
-                names, publisher, limits, TestClock.FIXED);
+        return new HistoryImportService(store, tokens, new ConversationHistoryClientFactory(List.of(client)), cipher, inbox,
+                names, publisher, limits, TestClock.FIXED, rateLimiter, new MessagingMetrics(meters), locks);
     }
 
     private static HistoryImportProperties limits(int conversations, int messages) {
@@ -115,6 +127,35 @@ class HistoryImportServiceTests {
             order.verify(inbox).importHistorical(eq(page), eq(message("m1", "c1")));
             order.verify(inbox).importHistorical(eq(page), eq(message("m2", "c1")));
             order.verify(inbox).importHistorical(eq(page), eq(message("m3", "c2")));
+        }
+
+        @Test
+        void aMessageTheWebhookStoredAtTheSameMomentIsStoredAgainAndTheImportCompletes() {
+            history(conversation("c1", "Rina", false, "m1", "m2"));
+            when(inbox.importHistorical(any(), eq(message("m1", "c1"))))
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"))
+                    .thenReturn(HistoryMessageOutcome.UNCHANGED);
+            when(inbox.importHistorical(any(), eq(message("m2", "c1")))).thenReturn(HistoryMessageOutcome.INSERTED);
+
+            HistoryImportResult result = service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId)
+                    .orElseThrow();
+
+            assertEquals(new HistoryImportResult(1, 1, 0, 1, false), result);
+            verify(inbox, times(2)).importHistorical(any(), eq(message("m1", "c1")));
+            verify(store).markImported(Channel.MESSENGER, pageRowId, TestClock.NOW);
+        }
+
+        @Test
+        void aSecondViolationOnTheSameMessageStopsTheImport() {
+            history(conversation("c1", "Rina", false, "m1"));
+            when(inbox.importHistorical(any(), any()))
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+            HistoryImportService service = service(limits(50, 1000));
+
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> service.importHistory(Channel.MESSENGER, pageRowId));
+            verify(store, never()).markImported(any(), any(), any());
         }
 
         @Test
@@ -353,6 +394,37 @@ class HistoryImportServiceTests {
         }
 
         @Test
+        void aPermissionFailureMarksTheTokenItUsedInvalid() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryPermissionException());
+
+            assertThrows(HistoryPermissionException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            verify(tokens).markTokenInvalid(Channel.MESSENGER, pageRowId, source.encryptedToken());
+        }
+
+        @Test
+        void aPermissionFailureDuringTheSyncMarksTheTokenInvalidToo() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryPermissionException());
+
+            assertThrows(HistoryPermissionException.class, () -> service(limits(50, 1000))
+                    .syncRecent(Channel.MESSENGER, pageRowId, HistoryBounds.of(limits(50, 1000)), BUDGET));
+
+            verify(tokens).markTokenInvalid(Channel.MESSENGER, pageRowId, source.encryptedToken());
+            verify(store, never()).markSynced(any(), any(), any());
+        }
+
+        @Test
+        void aFetchFailureLeavesTheTokenValid() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryFetchException("x"));
+
+            assertThrows(HistoryFetchException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            verify(tokens, never()).markTokenInvalid(any(), any(), any());
+        }
+
+        @Test
         void aFetchFailureIsRecordedAsFetch() {
             when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryFetchException("x"));
 
@@ -405,7 +477,7 @@ class HistoryImportServiceTests {
             history(conversation("c1", "Rina", false, "m1"), conversation("c2", "Karim", false, "m2"));
             when(inbox.importHistorical(any(), any())).thenReturn(HistoryMessageOutcome.INSERTED);
 
-            HistoryImportResult result = service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small)
+            HistoryImportResult result = service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET)
                     .orElseThrow();
 
             assertEquals(new HistoryImportResult(1, 1, 0, 0, true), result);
@@ -418,7 +490,7 @@ class HistoryImportServiceTests {
             history(conversation("c1", "Rina", false, "m1"));
             when(inbox.importHistorical(any(), any())).thenReturn(HistoryMessageOutcome.UNCHANGED);
 
-            service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small);
+            service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET);
 
             verify(store, never()).markImported(any(), any(), any());
             verify(store, never()).markFailed(any(), any(), any(), any());
@@ -430,7 +502,7 @@ class HistoryImportServiceTests {
                     .thenThrow(new HistoryFetchException("x"));
 
             assertThrows(HistoryFetchException.class,
-                    () -> service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small));
+                    () -> service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET));
 
             verify(store, never()).markSynced(any(), any(), any());
             verify(store, never()).markFailed(any(), any(), any(), any());
@@ -440,12 +512,12 @@ class HistoryImportServiceTests {
         void announcesOnlyWhenItStoredSomething() {
             history(conversation("c1", "Rina", false, "m1"));
             when(inbox.importHistorical(any(), any())).thenReturn(HistoryMessageOutcome.UNCHANGED);
-            service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small);
+            service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET);
             verify(publisher, never()).publishEvent(any(Object.class));
 
             history(conversation("c1", "Rina", false, "m1"));
             when(inbox.importHistorical(any(), any())).thenReturn(HistoryMessageOutcome.INSERTED);
-            service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small);
+            service(limits(50, 1000)).syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET);
             verify(publisher).publishEvent(new HistoryImportedEvent(organizationId));
         }
 
@@ -455,13 +527,161 @@ class HistoryImportServiceTests {
             history(conversation("c1", "Rina", false, "m1"));
             when(inbox.importHistorical(any(), any())).thenAnswer(call -> {
                 assertThrows(HistoryImportInProgressException.class,
-                        () -> service.syncRecent(Channel.MESSENGER, pageRowId, small));
+                        () -> service.syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET));
                 return HistoryMessageOutcome.INSERTED;
             });
 
             service.importHistory(Channel.MESSENGER, pageRowId);
 
             verify(inbox).importHistorical(any(), any());
+        }
+    }
+
+    @Nested
+    class RateLimits {
+
+        private final HistoryBounds small = new HistoryBounds(5, 2, 10);
+
+        @Test
+        void aThrottleDuringTheReadBacksTheAccountOffSoTheNextReadSendsNoRequest() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any()))
+                    .thenThrow(new GraphThrottledException(GraphThrottledException.Scope.ACCOUNT, Duration.ofMinutes(5)));
+            HistoryImportService service = service(limits(50, 1000));
+
+            assertThrows(GraphThrottledException.class,
+                    () -> service.syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET));
+            assertThrows(GraphThrottledException.class,
+                    () -> service.syncRecent(Channel.MESSENGER, pageRowId, small, BUDGET));
+
+            verify(client).conversations(eq("page-1"), eq("page-token"), any());
+            verify(store, never()).markSynced(any(), any(), any());
+        }
+
+        @Test
+        void anAppBackOffStopsEveryAccountBeforeAnyRead() {
+            rateLimiter.record(UUID.randomUUID(),
+                    new GraphThrottledException(GraphThrottledException.Scope.APP, Duration.ofMinutes(5)));
+
+            GraphThrottledException e = assertThrows(GraphThrottledException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            assertEquals(GraphThrottledException.Scope.APP, e.scope());
+            verify(client, never()).conversations(any(), any(), any());
+            verify(store, never()).markFailed(any(), any(), any(), any());
+        }
+
+        @Test
+        void aThrottledFullImportIsRecordedAsAFetchFailureAndRetriedLater() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any()))
+                    .thenThrow(new GraphThrottledException(GraphThrottledException.Scope.ACCOUNT, null));
+
+            assertThrows(GraphThrottledException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            verify(store).markFailed(Channel.MESSENGER, pageRowId, HistoryImportFailure.FETCH,
+                    TestClock.FIXED.instant());
+            verify(store, never()).markImported(any(), any(), any());
+        }
+
+        @Test
+        void aSpentTimeBudgetStopsTheSyncBeforeTheNextConversation() {
+            history(conversation("c1", "Rina", false, "m1"), conversation("c2", "Karim", false, "m2"));
+
+            HistoryImportResult result = service(limits(50, 1000))
+                    .syncRecent(Channel.MESSENGER, pageRowId, small, Duration.ZERO).orElseThrow();
+
+            assertEquals(new HistoryImportResult(0, 0, 0, 0, true), result);
+            verify(inbox, never()).importHistorical(any(), any());
+        }
+    }
+
+    @Nested
+    class Meters {
+
+        private double imports(String kind, String result) {
+            return MeterCounts.of(meters, "meta.history.import", "kind", kind, "result", result);
+        }
+
+        @Test
+        void aCompletedFullImportAndASyncAreCountedByKindWithTheirDurations() {
+            history();
+            HistoryImportService service = service(limits(50, 1000));
+
+            service.importHistory(Channel.MESSENGER, pageRowId);
+            service.syncRecent(Channel.MESSENGER, pageRowId, new HistoryBounds(5, 2, 10), BUDGET);
+
+            assertEquals(1, imports("full", "completed"));
+            assertEquals(1, imports("sync", "completed"));
+            assertEquals(1, meters.get("meta.history.import.duration").tag("kind", "full").timer().count());
+            assertEquals(1, meters.get("meta.history.import.duration").tag("kind", "sync").timer().count());
+        }
+
+        @Test
+        void eachFailureKindHasItsOwnBoundedResult() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any()))
+                    .thenThrow(new GraphThrottledException(GraphThrottledException.Scope.ACCOUNT, null))
+                    .thenThrow(new HistoryPermissionException())
+                    .thenThrow(new HistoryFetchException("down for page-token"));
+            HistoryImportService service = service(limits(50, 1000));
+
+            assertThrows(GraphThrottledException.class, () -> service.importHistory(Channel.MESSENGER, pageRowId));
+            rateLimiter.recordSuccess(pageRowId);
+            assertThrows(HistoryPermissionException.class, () -> service.importHistory(Channel.MESSENGER, pageRowId));
+            assertThrows(HistoryFetchException.class, () -> service.importHistory(Channel.MESSENGER, pageRowId));
+
+            assertEquals(1, imports("full", "throttled"));
+            assertEquals(1, imports("full", "permission"));
+            assertEquals(1, imports("full", "failed"));
+        }
+
+        @Test
+        void anUnknownAccountIsCountedMissing() {
+            when(store.find(Channel.MESSENGER, pageRowId)).thenReturn(Optional.empty());
+
+            service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId);
+
+            assertEquals(1, imports("full", "missing"));
+        }
+    }
+
+    @Nested
+    class AcrossInstances {
+
+        @Test
+        void aSecondInstanceRefusesAnAccountThatTheFirstIsImporting() {
+            HistoryImportService first = service(limits(50, 1000));
+            HistoryImportService second = service(limits(50, 1000));
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenAnswer(call -> {
+                assertThrows(HistoryImportInProgressException.class,
+                        () -> second.importHistory(Channel.MESSENGER, pageRowId));
+                assertThrows(HistoryImportInProgressException.class,
+                        () -> second.syncRecent(Channel.MESSENGER, pageRowId, HistoryBounds.of(limits(50, 1000)),
+                                Duration.ofSeconds(5)));
+                return List.<HistoryConversation>of().iterator();
+            });
+
+            first.importHistory(Channel.MESSENGER, pageRowId);
+
+            assertFalse(second.importHistory(Channel.MESSENGER, pageRowId).isEmpty());
+        }
+
+        @Test
+        void anotherAccountBeingImportedElsewhereDoesNotBlockThisOne() {
+            locks.holdElsewhere(HistoryImportService.LOCK_PREFIX + UUID.randomUUID());
+            when(client.conversations(eq("page-1"), eq("page-token"), any()))
+                    .thenReturn(List.<HistoryConversation>of().iterator());
+
+            assertFalse(service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId).isEmpty());
+        }
+
+        @Test
+        void theLockIsReleasedAfterAFailure() {
+            when(client.conversations(eq("page-1"), eq("page-token"), any())).thenThrow(new HistoryFetchException("x"));
+
+            assertThrows(HistoryFetchException.class,
+                    () -> service(limits(50, 1000)).importHistory(Channel.MESSENGER, pageRowId));
+
+            org.junit.jupiter.api.Assertions.assertFalse(locks.isHeld(HistoryImportService.LOCK_PREFIX + pageRowId));
         }
     }
 }

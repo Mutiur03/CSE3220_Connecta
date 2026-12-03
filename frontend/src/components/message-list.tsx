@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import type { Attachment, Message } from "@/lib/inbox-api";
 import { groupThread, readingOrder } from "@/lib/inbox-view";
 import { FileIcon, InstagramIcon } from "./icons";
 import { LocalTime, LocalTitled } from "./local-time";
-import MessageMedia from "./message-media";
+import MessageMedia, { MediaUnavailable } from "./message-media";
+import { DeliveryMark, SendProblem } from "./message-status";
 
 type Props = {
   /** One page as the backend sends it: newest first. */
@@ -18,6 +20,7 @@ type Props = {
   appName?: string;
 };
 
+const EXTERNAL_SENDER = "Sent outside Connecta";
 const NO_TEXT = "Attachment or unsupported message";
 /** The text the backend stores for a message that is only media; the media itself replaces it. */
 /** The stand-in for a view-once photo, which is never kept or shown. */
@@ -35,16 +38,29 @@ const linkClass =
   "self-center text-sm text-secondary underline-offset-4 hover:text-primary hover:underline";
 
 /** 10px bubbles; the last bubble of a group squares the corner that points at its sender. */
-const bubbleClass = (outbound: boolean, last: boolean) =>
+const bubbleClass = (outbound: boolean, last: boolean, unsent: boolean) =>
   [
     "flex flex-col gap-2 whitespace-pre-wrap break-words rounded-[10px] px-3 py-2 text-message",
-    outbound
-      ? "bg-accent text-accent-ink"
-      : "border border-line bg-surface text-primary",
+    unsent
+      ? "border border-dashed border-danger bg-surface text-primary"
+      : outbound
+        ? "bg-accent text-accent-ink"
+        : "border border-line bg-surface text-primary",
     last && (outbound ? "rounded-br-[4px]" : "rounded-bl-[4px]"),
   ]
     .filter(Boolean)
     .join(" ");
+
+/** FAILED or PENDING on an outbound message; inbound messages never carry a send state. */
+const sendProblem = (message: Message, outbound: boolean) => {
+  const status = message.status ?? "SENT";
+  return outbound && (status === "FAILED" || status === "PENDING")
+    ? status
+    : null;
+};
+
+const deliveryStatus = ({ status }: Message) =>
+  status === "DELIVERED" || status === "READ" ? status : "SENT";
 
 /** The message text, unless it is only the stand-in label for media that is shown. */
 function caption({ text, attachments }: Message, appName?: string) {
@@ -120,6 +136,11 @@ function AttachmentView({
   attachment: Attachment;
   sender: string;
 }) {
+  // Meta media we never copied, past the copy window: its link has expired, so say so instead of a broken player
+  // or a dead download link. A shared post links to a page, which does not expire.
+  if (!attachment.available && attachment.kind !== "LINK") {
+    return <MediaUnavailable />;
+  }
   switch (attachment.kind) {
     case "IMAGE":
     case "VIDEO":
@@ -211,34 +232,52 @@ export default function MessageList({
                       : "items-start self-start"
                   }`}
                 >
-                  {group.messages.map((message) => (
-                    <LocalTitled
-                      key={message.id}
-                      iso={message.sentAt}
-                      className={bubbleClass(group.outbound, message === last)}
-                    >
-                      {message.attachments.map((attachment) => (
-                        <AttachmentView
-                          key={attachment.id}
-                          attachment={attachment}
-                          sender={
-                            message.senderName ??
-                            (group.outbound ? "the team" : "the customer")
-                          }
-                        />
-                      ))}
-                      {caption(message, appName)}
-                    </LocalTitled>
-                  ))}
-                  <p className="mt-1 flex gap-2 text-caption text-secondary">
-                    {group.outbound && group.senderName && (
-                      <span>{group.senderName}</span>
+                  {group.messages.map((message) => {
+                    const problem = sendProblem(message, group.outbound);
+                    return (
+                      <Fragment key={message.id}>
+                        <LocalTitled
+                          iso={message.sentAt}
+                          className={bubbleClass(
+                            group.outbound,
+                            message === last,
+                            problem !== null,
+                          )}
+                        >
+                          {message.attachments.map((attachment) => (
+                            <AttachmentView
+                              key={attachment.id}
+                              attachment={attachment}
+                              sender={
+                                message.senderName ??
+                                (group.outbound ? "the team" : "the customer")
+                              }
+                            />
+                          ))}
+                          {caption(message, appName)}
+                        </LocalTitled>
+                        {problem && (
+                          <SendProblem
+                            status={problem}
+                            failureReason={message.failureReason}
+                            text={message.text}
+                          />
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-caption text-secondary">
+                    {group.outbound && (
+                      <span>{group.senderName ?? EXTERNAL_SENDER}</span>
                     )}
                     <LocalTime
                       iso={last.sentAt}
                       kind="time"
                       className="figure"
                     />
+                    {group.outbound && !sendProblem(last, true) && (
+                      <DeliveryMark status={deliveryStatus(last)} />
+                    )}
                   </p>
                 </li>
               );

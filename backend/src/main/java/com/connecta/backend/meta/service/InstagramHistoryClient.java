@@ -23,13 +23,14 @@ class InstagramHistoryClient extends GraphHistoryClient {
     private static final String SHARES = "shares";
 
     @Autowired
-    InstagramHistoryClient(MetaProperties meta, HistoryImportProperties limits) {
-        this(meta, limits, timedBuilder(limits));
+    InstagramHistoryClient(MetaProperties meta, HistoryImportProperties limits, GraphRateLimiter rateLimiter) {
+        this(meta, limits, timedBuilder(limits), rateLimiter);
     }
 
     /** The builder is a parameter so tests can bind a mock server to it. */
-    InstagramHistoryClient(MetaProperties meta, HistoryImportProperties limits, RestClient.Builder restClients) {
-        super(restClients, GRAPH_HOST, meta.graphVersion(), limits);
+    InstagramHistoryClient(MetaProperties meta, HistoryImportProperties limits, RestClient.Builder restClients,
+            GraphRateLimiter rateLimiter) {
+        super(restClients, GRAPH_HOST, meta.graphVersion(), limits, rateLimiter);
     }
 
     @Override

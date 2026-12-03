@@ -19,6 +19,7 @@ const file = (over: Partial<Attachment>): Attachment => ({
   url: "https://cdn.example/media/1",
   fileName: null,
   contentType: null,
+  available: true,
   ...over,
 });
 const html = (props: Omit<Parameters<typeof MessageList>[0], "now">) =>
@@ -26,6 +27,31 @@ const html = (props: Omit<Parameters<typeof MessageList>[0], "now">) =>
 const NOW = new Date("2026-06-01T12:00:00Z");
 
 describe("MessageList", () => {
+  it("loads stored media and files from the organization's member route", () => {
+    const route = "/api/organizations/o1/files/f1";
+    const markup = html({
+      messages: [
+        msg({
+          attachments: [
+            file({ id: "1", kind: "IMAGE", url: `${route}?1` }),
+            file({ id: "2", kind: "VIDEO", url: `${route}?2` }),
+            file({ id: "3", kind: "AUDIO", url: `${route}?3` }),
+            file({
+              id: "4",
+              kind: "FILE",
+              url: `${route}?4`,
+              fileName: "invoice.pdf",
+            }),
+          ],
+        }),
+      ],
+    });
+    for (const n of [1, 2, 3, 4]) {
+      expect(markup).toContain(`"${route}?${n}"`);
+    }
+    expect(markup).not.toContain("/api/files/");
+  });
+
   it("shows the oldest message first although the page is newest first", () => {
     const markup = html({
       messages: [
@@ -161,6 +187,48 @@ describe("MessageList", () => {
       expect(markup).not.toContain("[Attachment]");
     });
 
+    it("says media past the copy window is no longer available instead of loading its expired link", () => {
+      const markup = html({
+        messages: [
+          msg({
+            text: "[Attachment]",
+            attachments: [
+              file({ id: "i", kind: "IMAGE", available: false }),
+              file({ id: "s", kind: "AUDIO", available: false }),
+              file({
+                id: "f",
+                kind: "FILE",
+                fileName: "invoice.pdf",
+                available: false,
+              }),
+            ],
+          }),
+        ],
+      });
+      expect(markup.match(/Media no longer available/g)).toHaveLength(3);
+      expect(markup).not.toContain("https://cdn.example/media/1");
+      expect(markup).not.toContain("[Attachment]");
+    });
+
+    it("keeps a shared post link even when it is old", () => {
+      const markup = html({
+        messages: [
+          msg({
+            text: "[Shared post]",
+            attachments: [
+              file({
+                kind: "LINK",
+                url: "https://www.instagram.com/p/old/",
+                available: false,
+              }),
+            ],
+          }),
+        ],
+      });
+      expect(markup).toContain('href="https://www.instagram.com/p/old/"');
+      expect(markup).not.toContain("Media no longer available");
+    });
+
     it("shows a shared post as one link card that opens Instagram in a new tab, without the label", () => {
       const markup = html({
         messages: [
@@ -265,7 +333,9 @@ describe("MessageList", () => {
         messages: [msg({ text: "[Disappearing photo]", attachments: [] })],
         appName: "Instagram",
       });
-      expect(markup).toContain("Disappearing photo. It isn’t kept or shown here.");
+      expect(markup).toContain(
+        "Disappearing photo. It isn’t kept or shown here.",
+      );
       expect(markup).not.toContain("[Disappearing photo]");
       expect(markup).not.toContain("Can’t show this attachment here");
     });
@@ -284,6 +354,90 @@ describe("MessageList", () => {
       });
       expect(real).toContain("Hello");
       expect(real).not.toContain("Can’t show this attachment here");
+    });
+  });
+
+  describe("send status", () => {
+    const out = (over: Partial<Message>) =>
+      msg({
+        direction: "OUTBOUND",
+        senderId: "a",
+        senderName: "Dana",
+        ...over,
+      });
+
+    it.each([
+      ["SENT", "Sent"],
+      ["DELIVERED", "Delivered"],
+      ["READ", "Read"],
+    ] as const)(
+      "marks the last outbound message %s with its word",
+      (status, label) => {
+        const markup = html({ messages: [out({ status })] });
+        expect(markup).toContain(label);
+        expect(markup).not.toContain("Not sent");
+      },
+    );
+
+    it("reads a message without a status as sent", () => {
+      expect(html({ messages: [out({})] })).toContain("Sent");
+    });
+
+    it("marks only the last message of a group", () => {
+      const markup = html({
+        messages: [
+          out({ id: "2", status: "READ", sentAt: "2026-06-01T10:01:00Z" }),
+          out({ id: "1", status: "SENT" }),
+        ],
+      });
+      expect(markup.match(/Read/g)).toHaveLength(1);
+      expect(markup).not.toContain("Sent<");
+    });
+
+    it("shows a failed send as not sent, with the reason and Copy text", () => {
+      const markup = html({
+        messages: [
+          out({ status: "FAILED", failureReason: "WINDOW_CLOSED", text: "Hi" }),
+        ],
+      });
+      expect(markup).toContain("Not sent");
+      expect(markup).toContain("The reply window was closed");
+      expect(markup).toContain("Copy text");
+      expect(markup).toContain("border-dashed");
+      expect(markup).not.toContain("Delivered");
+    });
+
+    it("explains a send Meta refused for another reason", () => {
+      const markup = html({
+        messages: [out({ status: "FAILED", failureReason: "SEND_FAILED" })],
+      });
+      expect(markup).toContain("Meta could not deliver this message");
+    });
+
+    it("says a pending send is not confirmed and offers no copy", () => {
+      const markup = html({ messages: [out({ status: "PENDING" })] });
+      expect(markup).toContain("Not confirmed");
+      expect(markup).toContain(
+        "Meta did not confirm this message. Check before sending again.",
+      );
+      expect(markup).not.toContain("Copy text");
+    });
+
+    it("labels an outbound message with no sender as sent outside Connecta", () => {
+      const markup = html({
+        messages: [out({ senderId: null, senderName: null })],
+      });
+      expect(markup).toContain("Sent outside Connecta");
+    });
+
+    it("names the agent and leaves inbound messages without any status", () => {
+      const markup = html({
+        messages: [out({ id: "2" }), msg({ id: "1", status: "FAILED" })],
+      });
+      expect(markup).toContain("Dana");
+      expect(markup).not.toContain("Sent outside Connecta");
+      expect(markup).not.toContain("Not sent");
+      expect(markup.match(/Sent/g)).toHaveLength(1);
     });
   });
 });

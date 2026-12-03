@@ -63,7 +63,7 @@ public class ConversationAnalyticsRepository {
 
     private static final String MESSAGE_COUNTS = """
             SELECT COUNT(*) FILTER (WHERE direction = :inbound) AS received,
-                   COUNT(*) FILTER (WHERE direction = :outbound) AS sent
+                   COUNT(*) FILTER (WHERE direction = :outbound AND status <> 'FAILED') AS sent
             FROM messages
             WHERE organization_id = :organizationId AND sent_at >= :start AND sent_at < :end
             """;
@@ -80,7 +80,8 @@ public class ConversationAnalyticsRepository {
                 SELECT f.inbound_at,
                        (SELECT MIN(o.sent_at) FROM messages o
                         WHERE o.organization_id = :organizationId AND o.conversation_id = f.conversation_id
-                          AND o.direction = :outbound AND o.sent_at > f.inbound_at) AS reply_at
+                          AND o.direction = :outbound AND o.status <> 'FAILED'
+                          AND o.sent_at > f.inbound_at) AS reply_at
                 FROM first_inbound f
                 WHERE f.inbound_at IS NOT NULL
             )

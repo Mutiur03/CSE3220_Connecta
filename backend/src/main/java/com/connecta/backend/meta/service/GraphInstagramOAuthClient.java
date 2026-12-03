@@ -1,8 +1,10 @@
 package com.connecta.backend.meta.service;
 
 import com.connecta.backend.config.InstagramProperties;
+import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -14,6 +16,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
@@ -28,6 +31,8 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     private static final String LOGIN_HOST = "https://www.instagram.com/oauth/authorize";
     private static final String API_HOST = "https://api.instagram.com";
     private static final String GRAPH_HOST = "https://graph.instagram.com/";
+    /** Unversioned, as documented for Instagram API with Instagram Login. */
+    private static final String REFRESH_URL = "https://graph.instagram.com/refresh_access_token";
     private static final String SCOPES = "instagram_business_basic,instagram_business_manage_messages";
     private static final String SUBSCRIBED_APPS_PATH = "/{accountId}/subscribed_apps";
     /** Only messages: the webhook intake does not read reactions or edits. */
@@ -39,11 +44,12 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     private final Clock clock;
 
     @Autowired
-    GraphInstagramOAuthClient(InstagramProperties instagram, MetaProperties meta, Clock clock) {
-        this(instagram, meta, RestClient.builder(), clock);
+    GraphInstagramOAuthClient(InstagramProperties instagram, MetaProperties meta, MetaHttpProperties http,
+            Clock clock) {
+        this(instagram, meta, MetaRestClients.timed(http), clock);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it; production uses the default builder. */
+    /** The builder is a parameter so tests can bind a mock server to it; production uses a timed builder. */
     GraphInstagramOAuthClient(InstagramProperties instagram, MetaProperties meta, RestClient.Builder restClients,
             Clock clock) {
         this.instagram = instagram;
@@ -100,20 +106,42 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
                         .build())
                 .retrieve()
                 .body(GraphMetaOAuthClient.TokenResponse.class));
+        return longLived(body, "Instagram returned no long-lived token");
+    }
+
+    /** The token and its expiry (now plus expires_in) from a long-lived token response. */
+    private MetaOAuthClient.MetaUserToken longLived(GraphMetaOAuthClient.TokenResponse body, String missing) {
         if (body == null || body.accessToken() == null || body.accessToken().isBlank()) {
-            throw new MetaAuthorizationFailedException("Instagram returned no long-lived token");
+            throw new MetaAuthorizationFailedException(missing);
         }
         Instant expiresAt = body.expiresIn() == null ? null : clock.instant().plusSeconds(body.expiresIn());
         return new MetaOAuthClient.MetaUserToken(body.accessToken(), expiresAt);
     }
 
     @Override
+    public MetaOAuthClient.MetaUserToken refreshToken(String longLivedToken) {
+        URI uri = UriComponentsBuilder.fromUriString(REFRESH_URL)
+                .queryParam("grant_type", "ig_refresh_token")
+                .queryParam("access_token", longLivedToken)
+                .build()
+                .encode()
+                .toUri();
+        GraphMetaOAuthClient.TokenResponse body = request(() -> {
+            try {
+                return graph.get().uri(uri).retrieve().body(GraphMetaOAuthClient.TokenResponse.class);
+            } catch (RestClientResponseException e) {
+                rejectToken(e, "token refresh");
+                throw e;
+            }
+        });
+        return longLived(body, "Instagram returned no refreshed token");
+    }
+
+    @Override
     public InstagramAccount fetchAccount(String longLivedToken) {
         AccountResponse body = request(() -> graph.get()
-                .uri(uri -> uri.path("/me")
-                        .queryParam("fields", "user_id,username")
-                        .queryParam("access_token", longLivedToken)
-                        .build())
+                .uri(uri -> uri.path("/me").queryParam("fields", "user_id,username").build())
+                .headers(GraphAuth.bearer(longLivedToken))
                 .retrieve()
                 .body(AccountResponse.class));
         if (body == null || body.userId() == null || body.userId().isBlank()) {
@@ -137,15 +165,44 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     }
 
     @Override
-    public boolean isSubscribedToWebhooks(String accountId, String accessToken) {
-        SubscribedAppsResponse body = request(() -> graph.get()
+    public void unsubscribeFromWebhooks(String accountId, String accessToken) {
+        GraphMetaOAuthClient.SuccessResponse body = request(() -> graph.delete()
                 .uri(SUBSCRIBED_APPS_PATH, accountId)
                 .headers(GraphAuth.bearer(accessToken))
                 .retrieve()
-                .body(SubscribedAppsResponse.class));
+                .body(GraphMetaOAuthClient.SuccessResponse.class));
+        if (body == null || !body.success()) {
+            throw new MetaAuthorizationFailedException("Instagram did not unsubscribe the account");
+        }
+    }
+
+    @Override
+    public boolean isSubscribedToWebhooks(String accountId, String accessToken) {
+        SubscribedAppsResponse body = request(() -> {
+            try {
+                return graph.get()
+                        .uri(SUBSCRIBED_APPS_PATH, accountId)
+                        .headers(GraphAuth.bearer(accessToken))
+                        .retrieve()
+                        .body(SubscribedAppsResponse.class);
+            } catch (RestClientResponseException e) {
+                rejectToken(e, "webhook subscription check");
+                throw e;
+            }
+        });
         return body != null && body.data() != null && body.data().stream()
                 .anyMatch(app -> app.subscribedFields() != null
                         && app.subscribedFields().contains(SUBSCRIBED_FIELDS));
+    }
+
+    /** Throws {@link ChannelTokenExpiredException} when Meta rejected the token itself, else returns. */
+    private static void rejectToken(RestClientResponseException e, String action) {
+        Integer code = GraphErrors.code(e);
+        if (GraphErrors.tokenRejected(code)) {
+            log.warn("Instagram rejected the token on a {}: status {}, graph code {}", action,
+                    e.getStatusCode().value(), code);
+            throw new ChannelTokenExpiredException();
+        }
     }
 
     private static <T> T request(Supplier<T> call) {
@@ -153,7 +210,7 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
             return call.get();
         } catch (RestClientException e) {
             log.warn("Instagram request failed: {}", e.getClass().getSimpleName());
-            throw new MetaAuthorizationFailedException("Instagram request failed", e);
+            throw new MetaAuthorizationFailedException("Instagram request failed", GraphAuth.scrubbed(e));
         }
     }
 

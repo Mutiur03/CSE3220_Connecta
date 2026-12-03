@@ -16,6 +16,7 @@ import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.file.service.PublicBaseUrlMissingException;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.AttachmentResponse;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.AttachmentTooLargeException;
@@ -23,7 +24,9 @@ import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.EmptyAttachmentException;
 import com.connecta.backend.inbox.service.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.UnsupportedAttachmentTypeException;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
+import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import com.connecta.backend.org.service.NotAMemberException;
@@ -32,6 +35,7 @@ import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -79,10 +83,12 @@ class OutgoingAttachmentControllerIntegrationTests {
         return multipart(url).file(file).header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(props, user));
     }
 
+    private final UUID fileId = UUID.randomUUID();
+
     private MessageResponse sent(User by) {
-        AttachmentResponse file = new AttachmentResponse(UUID.randomUUID(), AttachmentKind.IMAGE,
-                "https://api.example.com/api/files/1", "cat.png", "image/png");
-        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, "[Photo]",
+        AttachmentResponse file = new AttachmentResponse(UUID.randomUUID(), AttachmentKind.IMAGE, null, fileId,
+                "cat.png", "image/png");
+        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, MessageStatus.SENT, null, "[Photo]",
                 Instant.parse("2026-11-24T10:00:00Z"), by.getId(), by.getFullName(), List.of(file));
     }
 
@@ -104,7 +110,8 @@ class OutgoingAttachmentControllerIntegrationTests {
                 .andExpect(jsonPath("$.direction").value("OUTBOUND"))
                 .andExpect(jsonPath("$.senderId").value(agent.getId().toString()))
                 .andExpect(jsonPath("$.attachments[0].kind").value("IMAGE"))
-                .andExpect(jsonPath("$.attachments[0].url").value("https://api.example.com/api/files/1"))
+                .andExpect(jsonPath("$.attachments[0].url").doesNotExist())
+                .andExpect(jsonPath("$.attachments[0].fileId").value(fileId.toString()))
                 .andExpect(jsonPath("$.attachments[0].fileName").value("cat.png"))
                 .andExpect(jsonPath("$.attachments[0].contentType").value("image/png"));
     }
@@ -189,12 +196,42 @@ class OutgoingAttachmentControllerIntegrationTests {
     }
 
     @Test
+    void aReplyRefusedByTheEligibilityCheckIs422WithItsReason() throws Exception {
+        String reason = "The customer last wrote too long ago, so Meta no longer allows a reply.";
+        refuses(new MessagingWindowClosedException(reason));
+
+        mvc.perform(upload(agent, png))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").value(reason));
+    }
+
+    @Test
     void aMetaFailureIs502WithoutMetasDetail() throws Exception {
         refuses(new ChannelSendFailedException("secret detail"));
 
         mvc.perform(upload(agent, png))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.detail").value("Meta could not deliver the message. Try again."));
+    }
+
+    @Test
+    void anUnconfirmedDeliveryIs504AskingToCheckBeforeSendingAgain() throws Exception {
+        refuses(new ChannelDeliveryUnknownException(new IOException("secret detail")));
+
+        mvc.perform(upload(agent, png))
+                .andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.status").value(504))
+                .andExpect(jsonPath("$.detail").value("Delivery not confirmed. Check the conversation before sending again."));
+    }
+
+    @Test
+    void anUnreadableStoredTokenIs422AskingToReconnect() throws Exception {
+        refuses(new TokenDecryptionException(new IllegalStateException("secret detail")));
+
+        mvc.perform(upload(agent, png))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("The channel's stored access could not be read. Reconnect the channel."));
     }
 
     @Test

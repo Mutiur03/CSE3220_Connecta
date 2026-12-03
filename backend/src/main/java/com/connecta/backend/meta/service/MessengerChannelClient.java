@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.config.MetaHttpProperties;
 import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
@@ -19,19 +20,19 @@ class MessengerChannelClient extends GraphMessagingClient {
     private static final String GRAPH_HOST = "https://graph.facebook.com/";
 
     private final MetaConnectedPageRepository pages;
-    private final TokenCipher cipher;
     private final RestClient graph;
 
     @Autowired
-    MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaProperties properties) {
-        this(pages, cipher, properties, RestClient.builder());
+    MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaTokenStore tokens,
+            MetaProperties properties, MetaHttpProperties http, MessagingMetrics metrics) {
+        this(pages, cipher, tokens, properties, MetaRestClients.timed(http), metrics);
     }
 
     /** The builder is a parameter so tests can bind a mock server to it. */
-    MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaProperties properties,
-            RestClient.Builder restClients) {
+    MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaTokenStore tokens,
+            MetaProperties properties, RestClient.Builder restClients, MessagingMetrics metrics) {
+        super(cipher, tokens, metrics);
         this.pages = pages;
-        this.cipher = cipher;
         this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
     }
 
@@ -46,9 +47,14 @@ class MessengerChannelClient extends GraphMessagingClient {
     }
 
     @Override
-    protected RestClient.RequestBodySpec messagesRequest(Conversation conversation) {
-        String token = cipher.decrypt(pageOf(conversation).getPageAccessTokenEncrypted());
-        return graph.post().uri("/me/messages").headers(GraphAuth.bearer(token));
+    protected ConnectionToken connectionOf(Conversation conversation) {
+        MetaConnectedPage page = pageOf(conversation);
+        return new ConnectionToken(page.getId(), page.getPageAccessTokenEncrypted());
+    }
+
+    @Override
+    protected RestClient.RequestBodySpec messagesRequest(String accessToken) {
+        return graph.post().uri("/me/messages").headers(GraphAuth.bearer(accessToken));
     }
 
     private MetaConnectedPage pageOf(Conversation conversation) {

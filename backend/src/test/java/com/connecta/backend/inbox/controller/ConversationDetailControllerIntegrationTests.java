@@ -15,9 +15,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.inbox.domain.Channel;
+import com.connecta.backend.inbox.domain.ChannelHealth;
 import com.connecta.backend.inbox.domain.ConversationStatus;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageFailureReason;
+import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.ConversationAssignmentResponse;
 import com.connecta.backend.inbox.dto.ConversationDetailResponse;
 import com.connecta.backend.inbox.dto.AttachmentResponse;
@@ -83,7 +87,8 @@ class ConversationDetailControllerIntegrationTests {
     private ConversationDetailResponse detail(ConversationStatus status) {
         return new ConversationDetailResponse(conversationId, orgId, Channel.MESSENGER, status, false,
                 List.of(new ParticipantResponse(UUID.randomUUID(), "psid", "Rina", "https://cdn.example/r.jpg")),
-                new ConversationAssignmentResponse.Person(UUID.randomUUID(), UUID.randomUUID(), "Mira Das"), now, now, now);
+                new ConversationAssignmentResponse.Person(UUID.randomUUID(), UUID.randomUUID(), "Mira Das"), now, now, now,
+                ReplyEligibility.HUMAN_AGENT, Instant.parse("2026-11-30T10:00:00Z"), ChannelHealth.SUBSCRIPTION_FAILED);
     }
 
     @Nested
@@ -100,10 +105,13 @@ class ConversationDetailControllerIntegrationTests {
                     .andExpect(jsonPath("$.channel").value("MESSENGER"))
                     .andExpect(jsonPath("$.status").value("OPEN"))
                     .andExpect(jsonPath("$.participants[0].displayName").value("Rina"))
+                    .andExpect(jsonPath("$.channelHealth").value("SUBSCRIPTION_FAILED"))
                     .andExpect(jsonPath("$.participants[0].avatarUrl").value("https://cdn.example/r.jpg"))
                     .andExpect(jsonPath("$.assignee.name").value("Mira Das"))
                     .andExpect(jsonPath("$.assignee.membershipId").exists())
-                    .andExpect(jsonPath("$.lastMessageAt").exists());
+                    .andExpect(jsonPath("$.lastMessageAt").exists())
+                    .andExpect(jsonPath("$.replyEligibility").value("HUMAN_AGENT"))
+                    .andExpect(jsonPath("$.replyWindowEndsAt").value("2026-11-30T10:00:00Z"));
         }
 
         @Test
@@ -144,7 +152,8 @@ class ConversationDetailControllerIntegrationTests {
 
         @Test
         void returnsOnePageWithTheDefaultPaging() throws Exception {
-            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND, "hello",
+            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
+                    MessageStatus.SENT, null, "hello",
                     now, UUID.randomUUID(), "Rina", List.of());
             when(history.list(agent.getId().toString(), orgId, conversationId, 0, 20))
                     .thenReturn(new PageResponse<>(List.of(message), 0, 20, 1));
@@ -162,11 +171,30 @@ class ConversationDetailControllerIntegrationTests {
         }
 
         @Test
+        void returnsTheDeliveryStatusAndTheFailureReason() throws Exception {
+            MessageResponse failed = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
+                    MessageStatus.FAILED, MessageFailureReason.WINDOW_CLOSED, "late reply", now, null, null,
+                    List.of());
+            MessageResponse read = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
+                    MessageStatus.READ, null, "seen", now, null, null, List.of());
+            when(history.list(any(), any(), any(), eq(0), eq(20)))
+                    .thenReturn(new PageResponse<>(List.of(failed, read), 0, 20, 2));
+
+            mvc.perform(get(base + "/messages").header(HttpHeaders.AUTHORIZATION, bearer(agent)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].status").value("FAILED"))
+                    .andExpect(jsonPath("$.content[0].failureReason").value("WINDOW_CLOSED"))
+                    .andExpect(jsonPath("$.content[1].status").value("READ"))
+                    .andExpect(jsonPath("$.content[1].failureReason").doesNotExist());
+        }
+
+        @Test
         void returnsEachAttachmentWithItsKindUrlNameAndType() throws Exception {
             UUID attachmentId = UUID.randomUUID();
-            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND, "[Attachment]",
+            MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
+                    MessageStatus.SENT, null, "[Attachment]",
                     now, null, null, List.of(new AttachmentResponse(attachmentId, AttachmentKind.FILE,
-                            "https://cdn.example/i.pdf", "invoice.pdf", "application/pdf")));
+                            "https://cdn.example/i.pdf", null, "invoice.pdf", "application/pdf")));
             when(history.list(any(), any(), any(), eq(0), eq(20))).thenReturn(new PageResponse<>(List.of(message), 0,
                     20, 1));
 
@@ -183,8 +211,9 @@ class ConversationDetailControllerIntegrationTests {
         @Test
         void returnsASharedPostAsALinkWithItsTitleAndNoContentType() throws Exception {
             MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
+                    MessageStatus.SENT, null,
                     "[Shared post]", now, null, null, List.of(new AttachmentResponse(UUID.randomUUID(),
-                            AttachmentKind.LINK, "https://www.instagram.com/p/abc/", "Shared post", null)));
+                            AttachmentKind.LINK, "https://www.instagram.com/p/abc/", null, "Shared post", null)));
             when(history.list(any(), any(), any(), eq(0), eq(20))).thenReturn(new PageResponse<>(List.of(message), 0,
                     20, 1));
 

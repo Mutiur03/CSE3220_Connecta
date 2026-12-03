@@ -20,12 +20,18 @@ export type HistoryImportError = "PERMISSION" | "FETCH";
 
 /** A Facebook Page this organization has connected for Messenger. */
 export type MetaConnectedPage = {
+  /** The connection id, used to disconnect the Page. */
+  id: string;
   pageId: string;
   name: string;
   connectedAt: string;
   historyImportError: HistoryImportError | null;
   historyImportFailedAt: string | null;
   lastWebhookAt: string | null;
+  webhookSubscriptionFailedAt: string | null;
+  lastSyncedAt: string | null;
+  /** Set while Meta rejects the Page token: the Page must be reconnected. */
+  tokenInvalidAt: string | null;
 };
 
 /** An Instagram professional account this organization has connected. */
@@ -37,6 +43,11 @@ export type MetaInstagramAccount = {
   historyImportError: HistoryImportError | null;
   historyImportFailedAt: string | null;
   lastWebhookAt: string | null;
+  webhookSubscriptionFailedAt: string | null;
+  lastSyncedAt: string | null;
+  /** When the Instagram token expires; null when unknown. */
+  tokenExpiresAt: string | null;
+  tokenInvalidAt: string | null;
 };
 
 const metaPath = (orgId: string) =>
@@ -86,6 +97,28 @@ export const startInstagramConnection = (accessToken: string, orgId: string) =>
     method: "POST",
     accessToken,
   });
+
+/** Disconnects a Page: Meta stops sending its messages and its token is deleted. Conversations stay. */
+export const disconnectPage = (
+  accessToken: string,
+  orgId: string,
+  connectionId: string,
+) =>
+  request<void>(
+    `${metaPath(orgId)}/pages/${encodeURIComponent(connectionId)}`,
+    { method: "DELETE", accessToken },
+  );
+
+/** Disconnects an Instagram account, as {@link disconnectPage} does for a Page. */
+export const disconnectInstagramAccount = (
+  accessToken: string,
+  orgId: string,
+  connectionId: string,
+) =>
+  request<void>(
+    `${metaPath(orgId)}/instagram/${encodeURIComponent(connectionId)}`,
+    { method: "DELETE", accessToken },
+  );
 
 export const listInstagramAccounts = (
   accessToken: string,

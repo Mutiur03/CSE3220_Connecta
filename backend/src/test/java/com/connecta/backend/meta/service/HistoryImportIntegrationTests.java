@@ -15,6 +15,9 @@ import com.connecta.backend.inbox.domain.Participant;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
 import com.connecta.backend.inbox.service.IncomingMessageService;
+import com.connecta.backend.inbox.service.MediaDownloadException;
+import com.connecta.backend.inbox.service.MediaDownloadFailure;
+import com.connecta.backend.inbox.service.MediaDownloader;
 import com.connecta.backend.inbox.service.MessageReceivedEvent;
 import com.connecta.backend.meta.domain.HistoryImportFailure;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
@@ -23,11 +26,20 @@ import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
 import com.connecta.backend.meta.service.NormalizedMessage.Direction;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.OrganizationRepository;
+import com.connecta.backend.support.LockWaits;
 import com.connecta.backend.support.RandomJwtSecret;
+import jakarta.persistence.EntityManager;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.connecta.backend.support.TestClock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -59,6 +71,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @RecordApplicationEvents
 class HistoryImportIntegrationTests {
 
+    private static final long RACE_WAIT_SECONDS = 20;
+
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
@@ -71,6 +85,15 @@ class HistoryImportIntegrationTests {
 
     @MockitoBean
     ConversationHistoryClientFactory clients;
+
+    /** Media copies fail as a network error would, so attachments stay pending with their Meta source. */
+    @MockitoBean
+    MediaDownloader downloader;
+
+    @BeforeEach
+    void noMediaDownloads() {
+        when(downloader.download(any())).thenThrow(new MediaDownloadException(MediaDownloadFailure.NETWORK));
+    }
 
     @Autowired
     HistoryImportService imports;
@@ -101,6 +124,12 @@ class HistoryImportIntegrationTests {
 
     @Autowired
     ApplicationEvents published;
+
+    @Autowired
+    PlatformTransactionManager transactions;
+
+    @Autowired
+    EntityManager entityManager;
 
     private static NormalizedMessage message(String id, String peer, Direction direction, String sentAt) {
         return new NormalizedMessage(WebhookObject.PAGE, id, peer, direction, "text " + id, Instant.parse(sentAt),
@@ -357,6 +386,53 @@ class HistoryImportIntegrationTests {
         awaitMarked(pending.getId());
         assertEquals(0, count("messages", done.getOrganization().getId()));
         assertEquals(2, count("messages", pending.getOrganization().getId()));
+    }
+
+    @Test
+    void anImportThatRacesTheWebhookOnTheSameMessageCompletes() throws Exception {
+        MetaConnectedPage page = connectPage("p-" + UUID.randomUUID());
+        UUID orgId = page.getOrganization().getId();
+        HistoryConversation conversation = rina(UUID.randomUUID().toString());
+        NormalizedMessage raced = conversation.messages().get(0);
+        stubHistory(conversation);
+        CountDownLatch written = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        // The webhook has stored the first message (and its customer and conversation) but not committed yet.
+        CompletableFuture<Void> webhook = CompletableFuture.runAsync(() ->
+                new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+                    inbox.receive(page, raced);
+                    entityManager.flush();
+                    written.countDown();
+                    awaitRelease(release);
+                }));
+        try {
+            assertTrue(written.await(RACE_WAIT_SECONDS, TimeUnit.SECONDS));
+            CompletableFuture<Optional<HistoryImportResult>> run = CompletableFuture.supplyAsync(() ->
+                    imports.importHistory(Channel.MESSENGER, page.getId()));
+            LockWaits.awaitBlockedSession(jdbc);
+            release.countDown();
+            webhook.get(RACE_WAIT_SECONDS, TimeUnit.SECONDS);
+
+            HistoryImportResult result = run.get(RACE_WAIT_SECONDS, TimeUnit.SECONDS).orElseThrow();
+
+            assertEquals(new HistoryImportResult(1, 1, 0, 1, false), result);
+        } finally {
+            release.countDown();
+        }
+        assertEquals(2, count("messages", orgId));
+        assertEquals(1, count("conversations", orgId));
+        assertNotNull(pages.findById(page.getId()).orElseThrow().getHistoryImportedAt());
+    }
+
+    private static void awaitRelease(CountDownLatch latch) {
+        try {
+            if (!latch.await(RACE_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Never released");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     private List<UUID> pendingIds() {

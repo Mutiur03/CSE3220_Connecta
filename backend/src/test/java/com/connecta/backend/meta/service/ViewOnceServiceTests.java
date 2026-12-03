@@ -1,5 +1,6 @@
 package com.connecta.backend.meta.service;
 
+import com.connecta.backend.common.service.InMemoryLocks;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +25,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class ViewOnceServiceTests {
+
+    private final InMemoryLocks locks = new InMemoryLocks();
 
     private static final Instant SENT = Instant.ofEpochMilli(1700000000123L);
 
@@ -105,12 +108,22 @@ class ViewOnceServiceTests {
     @Test
     void theSweepJobDeletesExpiredMarksAndSurvivesAFailure() {
         ViewOnceService viewOnce = mock(ViewOnceService.class);
-        ViewOnceMarkSweepJob job = new ViewOnceMarkSweepJob(viewOnce);
+        ViewOnceMarkSweepJob job = new ViewOnceMarkSweepJob(viewOnce, locks);
 
         job.sweep();
         verify(viewOnce).deleteExpiredMarks();
 
         when(viewOnce.deleteExpiredMarks()).thenThrow(new IllegalStateException("db down"));
         job.sweep();
+    }
+
+    @Test
+    void theSweepJobSkipsWhileAnotherInstanceHoldsTheLock() {
+        ViewOnceService viewOnce = mock(ViewOnceService.class);
+        locks.holdElsewhere(ViewOnceMarkSweepJob.LOCK);
+
+        new ViewOnceMarkSweepJob(viewOnce, locks).sweep();
+
+        org.mockito.Mockito.verifyNoInteractions(viewOnce);
     }
 }

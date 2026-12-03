@@ -53,7 +53,8 @@ public class MetaAuthorizationService {
 
     /**
      * Completes the connection from the Meta callback: verifies the state, re-checks that the admin still holds
-     * ADMIN, exchanges the code for a long-lived token and stores it encrypted.
+     * ADMIN, exchanges the code for a long-lived token, reads the Meta user id (for Meta's deauthorize and
+     * data-deletion callbacks) and stores both, the token encrypted.
      */
     public MetaAuthorization completeAuthorization(String code, String state) {
         requireConfigured();
@@ -66,7 +67,8 @@ public class MetaAuthorizationService {
         }
         MetaUserToken shortLived = meta.exchangeCode(code, redirectUri());
         MetaUserToken longLived = meta.extendToken(shortLived.accessToken());
-        return save(membership, caller, longLived);
+        String metaUserId = meta.fetchUserId(longLived.accessToken());
+        return save(membership, caller, longLived, metaUserId);
     }
 
     /** The organization's grant, or empty when it has never connected. The caller must be an ADMIN of it. */
@@ -77,10 +79,11 @@ public class MetaAuthorizationService {
         return authorizations.findByOrganizationId(organizationId);
     }
 
-    private MetaAuthorization save(Membership membership, User grantedBy, MetaUserToken token) {
+    private MetaAuthorization save(Membership membership, User grantedBy, MetaUserToken token, String metaUserId) {
         MetaAuthorization grant = authorizations.findByOrganizationId(membership.getOrganization().getId())
                 .orElseGet(() -> new MetaAuthorization(membership.getOrganization()));
         grant.replaceToken(cipher.encrypt(token.accessToken()), grantedBy, token.expiresAt(), clock.instant());
+        grant.recordMetaUser(metaUserId);
         return authorizations.save(grant);
     }
 

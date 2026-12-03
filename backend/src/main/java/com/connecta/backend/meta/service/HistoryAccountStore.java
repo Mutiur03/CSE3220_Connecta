@@ -70,23 +70,27 @@ class HistoryAccountStore {
         }
     }
 
+    /** Connections never imported to the end, without those whose token Meta rejected (they wait for a reconnect). */
     @Transactional(readOnly = true)
     List<PendingHistoryImport> pending() {
         return Stream.concat(
-                pages.findAllByHistoryImportedAtIsNull().stream()
+                pages.findAllByHistoryImportedAtIsNullAndTokenInvalidAtIsNull().stream()
                         .map(page -> new PendingHistoryImport(Channel.MESSENGER, page.getId())),
-                accounts.findAllByHistoryImportedAtIsNull().stream()
+                accounts.findAllByHistoryImportedAtIsNullAndTokenInvalidAtIsNull().stream()
                         .map(account -> new PendingHistoryImport(Channel.INSTAGRAM, account.getId())))
                 .toList();
     }
 
-    /** Every connected Page and Instagram account, for the recent-message sync. */
+    /** Every connected Page and Instagram account whose token still works, with its organization, for the sync. */
     @Transactional(readOnly = true)
     List<PendingHistoryImport> connected() {
         return Stream.concat(
-                pages.findAll().stream().map(page -> new PendingHistoryImport(Channel.MESSENGER, page.getId())),
-                accounts.findAll().stream()
-                        .map(account -> new PendingHistoryImport(Channel.INSTAGRAM, account.getId())))
+                pages.findAllByTokenInvalidAtIsNull().stream()
+                        .map(page -> new PendingHistoryImport(Channel.MESSENGER, page.getId(),
+                                page.getOrganization().getId())),
+                accounts.findAllByTokenInvalidAtIsNull().stream()
+                        .map(account -> new PendingHistoryImport(Channel.INSTAGRAM, account.getId(),
+                                account.getOrganization().getId())))
                 .toList();
     }
 

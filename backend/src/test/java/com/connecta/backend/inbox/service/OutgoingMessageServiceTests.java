@@ -5,17 +5,22 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.MessageDirection;
+import com.connecta.backend.inbox.domain.MessageStatus;
+import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.meta.service.ChannelClient;
 import com.connecta.backend.meta.service.ChannelClientFactory;
+import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
@@ -41,6 +46,9 @@ class OutgoingMessageServiceTests {
     ConversationDetailService conversations;
 
     @Mock
+    MessagingEligibilityService eligibility;
+
+    @Mock
     ChannelClientFactory channels;
 
     @Mock
@@ -57,15 +65,16 @@ class OutgoingMessageServiceTests {
     private final String subject = UUID.randomUUID().toString();
     private final Conversation thread = new Conversation(organization, Channel.MESSENGER, "psid-1");
     private final MessageResponse stored = new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND,
-            "hello", null, UUID.randomUUID(), "Agent", List.of());
+            MessageStatus.SENT, null, "hello", null, UUID.randomUUID(), "Agent", List.of());
 
     @BeforeEach
     void setUp() {
-        service = new OutgoingMessageService(conversations, channels, recorder);
+        service = new OutgoingMessageService(conversations, eligibility, channels, recorder);
     }
 
     private void conversationFound() {
         when(conversations.find(subject, organizationId, conversationId)).thenReturn(thread);
+        when(eligibility.requireReplyAllowed(thread)).thenReturn(ReplyEligibility.STANDARD);
         when(channels.forChannel(Channel.MESSENGER)).thenReturn(client);
     }
 
@@ -75,14 +84,15 @@ class OutgoingMessageServiceTests {
         @Test
         void loadsTheConversationSendsThroughMetaThenRecordsInThatOrder() {
             conversationFound();
-            when(client.send(thread, "hello")).thenReturn("mid.1");
+            when(client.send(thread, "hello", ReplyEligibility.STANDARD)).thenReturn("mid.1");
             when(recorder.record(subject, organizationId, conversationId, "mid.1", "hello")).thenReturn(stored);
 
             MessageResponse sent = service.send(subject, organizationId, conversationId, "hello");
 
-            InOrder order = inOrder(conversations, client, recorder);
+            InOrder order = inOrder(conversations, eligibility, client, recorder);
             order.verify(conversations).find(subject, organizationId, conversationId);
-            order.verify(client).send(thread, "hello");
+            order.verify(eligibility).requireReplyAllowed(thread);
+            order.verify(client).send(thread, "hello", ReplyEligibility.STANDARD);
             order.verify(recorder).record(subject, organizationId, conversationId, "mid.1", "hello");
             assertEquals(stored, sent);
         }
@@ -105,7 +115,7 @@ class OutgoingMessageServiceTests {
         @Test
         void aConstraintViolationFallsBackToTheStoredRowInANewTransaction() {
             conversationFound();
-            when(client.send(any(), any())).thenReturn("mid.1");
+            when(client.send(any(), any(), any())).thenReturn("mid.1");
             when(recorder.record(subject, organizationId, conversationId, "mid.1", "hello"))
                     .thenThrow(new DataIntegrityViolationException("uq_messages_external"));
             when(recorder.attributeStored(subject, organizationId, "mid.1")).thenReturn(Optional.of(stored));
@@ -116,7 +126,7 @@ class OutgoingMessageServiceTests {
         @Test
         void aViolationWithNoStoredRowIsRethrown() {
             conversationFound();
-            when(client.send(any(), any())).thenReturn("mid.1");
+            when(client.send(any(), any(), any())).thenReturn("mid.1");
             DataIntegrityViolationException other = new DataIntegrityViolationException("not null");
             when(recorder.record(any(), any(), any(), any(), any())).thenThrow(other);
             when(recorder.attributeStored(subject, organizationId, "mid.1")).thenReturn(Optional.empty());
@@ -156,7 +166,7 @@ class OutgoingMessageServiceTests {
         @Test
         void aChannelWithoutAConnectedAccountStoresNothing() {
             conversationFound();
-            when(client.send(any(), any())).thenThrow(new ChannelNotConnectedException());
+            when(client.send(any(), any(), any())).thenThrow(new ChannelNotConnectedException());
 
             assertThrows(ChannelNotConnectedException.class,
                     () -> service.send(subject, organizationId, conversationId, "hi"));
@@ -165,26 +175,84 @@ class OutgoingMessageServiceTests {
         }
 
         @Test
-        void aMetaFailureStoresNothing() {
+        void aMetaFailureIsRecordedAsRefusedAndTheSameExceptionIsThrown() {
             conversationFound();
-            when(client.send(any(), any())).thenThrow(new ChannelSendFailedException("boom"));
+            ChannelSendFailedException failure = new ChannelSendFailedException("boom");
+            when(client.send(any(), any(), any())).thenThrow(failure);
 
-            assertThrows(ChannelSendFailedException.class,
-                    () -> service.send(subject, organizationId, conversationId, "hi"));
+            assertSame(failure, assertThrows(ChannelSendFailedException.class,
+                    () -> service.send(subject, organizationId, conversationId, "hi")));
 
+            verify(recorder).recordRefused(subject, organizationId, conversationId, "hi", failure);
             verify(recorder, never()).record(any(), any(), any(), any(), any());
             verify(recorder, never()).attributeStored(any(), any(), any());
         }
 
         @Test
-        void aClosedReplyWindowStoresNothing() {
+        void aClosedReplyWindowFromMetaIsRecordedAsRefused() {
             conversationFound();
-            when(client.send(any(), any())).thenThrow(new MessagingWindowClosedException());
+            MessagingWindowClosedException refused = new MessagingWindowClosedException();
+            when(client.send(any(), any(), any())).thenThrow(refused);
 
             assertThrows(MessagingWindowClosedException.class,
                     () -> service.send(subject, organizationId, conversationId, "hi"));
 
+            verify(recorder).recordRefused(subject, organizationId, conversationId, "hi", refused);
             verify(recorder, never()).record(any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void anUnknownOutcomeIsRecordedAsPendingAndTheSameExceptionIsThrown() {
+            conversationFound();
+            ChannelDeliveryUnknownException unknown = new ChannelDeliveryUnknownException(new RuntimeException());
+            when(client.send(any(), any(), any())).thenThrow(unknown);
+
+            assertSame(unknown, assertThrows(ChannelDeliveryUnknownException.class,
+                    () -> service.send(subject, organizationId, conversationId, "hi")));
+
+            verify(recorder).recordPending(subject, organizationId, conversationId, "hi", List.of());
+            verify(recorder, never()).recordRefused(any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void aFailedRecordNeverReplacesTheSendFailure() {
+            conversationFound();
+            ChannelSendFailedException failure = new ChannelSendFailedException("boom");
+            when(client.send(any(), any(), any())).thenThrow(failure);
+            IllegalStateException databaseDown = new IllegalStateException("db");
+            doThrow(databaseDown).when(recorder).recordRefused(any(), any(), any(), any(), any());
+
+            ChannelSendFailedException thrown = assertThrows(ChannelSendFailedException.class,
+                    () -> service.send(subject, organizationId, conversationId, "hi"));
+
+            assertSame(failure, thrown);
+            assertSame(databaseDown, thrown.getSuppressed()[0]);
+        }
+    }
+
+    @Nested
+    class Eligibility {
+
+        @Test
+        void aHumanAgentDecisionIsPassedToTheChannel() {
+            when(conversations.find(subject, organizationId, conversationId)).thenReturn(thread);
+            when(eligibility.requireReplyAllowed(thread)).thenReturn(ReplyEligibility.HUMAN_AGENT);
+            when(channels.forChannel(Channel.MESSENGER)).thenReturn(client);
+            when(client.send(thread, "hello", ReplyEligibility.HUMAN_AGENT)).thenReturn("mid.1");
+            when(recorder.record(subject, organizationId, conversationId, "mid.1", "hello")).thenReturn(stored);
+
+            assertEquals(stored, service.send(subject, organizationId, conversationId, "hello"));
+        }
+
+        @Test
+        void aRefusedReplyCallsNoChannelAndStoresNothing() {
+            when(conversations.find(subject, organizationId, conversationId)).thenReturn(thread);
+            when(eligibility.requireReplyAllowed(thread)).thenThrow(new MessagingWindowClosedException("closed"));
+
+            assertThrows(MessagingWindowClosedException.class,
+                    () -> service.send(subject, organizationId, conversationId, "hello"));
+
+            verifyNoInteractions(channels, client, recorder);
         }
     }
 }

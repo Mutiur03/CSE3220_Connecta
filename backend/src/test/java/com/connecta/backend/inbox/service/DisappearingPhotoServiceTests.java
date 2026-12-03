@@ -65,7 +65,7 @@ class DisappearingPhotoServiceTests {
         MessageAttachment photo = withId(MessageAttachment.fromProvider(message, AttachmentKind.IMAGE,
                 "https://cdn.example/a.jpg", null, null));
         UUID fileId = UUID.randomUUID();
-        photo.mirrored(fileId, "https://app.example/api/files/" + fileId);
+        photo.storedAs(fileId);
         when(attachments.findByMessage(acme.getId(), List.of(message.getId())))
                 .thenReturn(Map.of(message.getId(), List.of(photo)));
 

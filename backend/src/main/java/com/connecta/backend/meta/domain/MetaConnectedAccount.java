@@ -49,6 +49,14 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
     @Column(name = "access_token_encrypted", nullable = false, columnDefinition = "TEXT")
     private String accessTokenEncrypted;
 
+    /** When the long-lived token expires; null when Meta did not say (rows connected before this was stored). */
+    @Column(name = "token_expires_at")
+    private Instant tokenExpiresAt;
+
+    /** When Meta rejected the token (expired or revoked); null while it works. A reconnect clears it. */
+    @Column(name = "token_invalid_at")
+    private Instant tokenInvalidAt;
+
     /** The admin who connected the account. Null once that user is deleted. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "granted_by_user_id")
@@ -74,6 +82,10 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
     @Column(name = "last_webhook_at")
     private Instant lastWebhookAt;
 
+    /** When subscribing the app to this connection's message webhooks last failed; null while it is subscribed. */
+    @Column(name = "webhook_subscription_failed_at")
+    private Instant webhookSubscriptionFailedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -86,15 +98,26 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
         this.externalAccountId = externalAccountId;
     }
 
-    /** Stores a (re)connection: the new username, the encrypted token and the admin who connected it. */
-    public void refresh(String username, String accessTokenEncrypted, User grantedBy, Instant now) {
+    /**
+     * Stores a (re)connection: the new username, the encrypted token, its expiry and the admin who connected it.
+     * A reconnect gives a working token, so an earlier invalid mark is cleared.
+     */
+    public void refresh(String username, String accessTokenEncrypted, Instant tokenExpiresAt, User grantedBy,
+            Instant now) {
         this.username = username;
         this.accessTokenEncrypted = accessTokenEncrypted;
+        this.tokenExpiresAt = tokenExpiresAt;
+        this.tokenInvalidAt = null;
         this.grantedBy = grantedBy;
         this.updatedAt = now;
         if (createdAt == null) {
             this.createdAt = now;
         }
+    }
+
+    /** Records the outcome of a webhook subscription: null when it succeeded, else when it failed. */
+    public void recordWebhookSubscription(Instant failedAt) {
+        this.webhookSubscriptionFailedAt = failedAt;
     }
 
     public void markSynced(Instant at) {

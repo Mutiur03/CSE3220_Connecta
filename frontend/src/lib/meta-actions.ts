@@ -72,3 +72,26 @@ export async function connectPagesAction(
     return { message: actionErrorMessage(error) };
   }
 }
+
+/**
+ * Disconnects a Page or an Instagram account. The backend unsubscribes it at Meta and deletes its token; its
+ * conversations stay in the inbox. Bound to the connection, so the form sends nothing.
+ */
+export async function disconnectChannelAction(
+  orgId: string,
+  channel: "page" | "instagram",
+  connectionId: string,
+): Promise<OrgActionState> {
+  const accessToken = await getAccessToken(integrationsPath(orgId));
+  const disconnect =
+    channel === "page"
+      ? metaApi.disconnectPage
+      : metaApi.disconnectInstagramAccount;
+  try {
+    await disconnect(accessToken, orgId, connectionId);
+  } catch (error) {
+    return { message: actionErrorMessage(error) };
+  }
+  revalidatePath(integrationsPath(orgId));
+  return {};
+}

@@ -1,6 +1,5 @@
 package com.connecta.backend.inbox.service;
 
-import com.connecta.backend.file.service.StoredFileService;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,9 +12,11 @@ import org.springframework.stereotype.Service;
  * Keeps our own copy of media that arrived from Meta, because Meta's links expire. Not transactional: each
  * attachment is claimed, downloaded outside any transaction through {@link MediaDownloader} (Adapter), checked
  * against the attachment allow-list (type by magic bytes, of the attachment's kind) and saved by
- * {@link AttachmentMirrorStore}. A failure keeps the Meta URL, is logged by reason only (never the URL, which
- * can carry a token) and is retried by the sweep. Without PUBLIC_BASE_URL nothing is copied, since the copy
- * could not be linked. Attachments our agents sent have no source URL and are never candidates.
+ * {@link AttachmentMirrorStore}. A failure keeps the Meta URL and is logged by reason only (never the URL, which
+ * can carry a token). A transient failure is retried by the sweep; a permanent one (see
+ * {@link MediaDownloadFailure#isPermanent()}, and bytes of no allowed type) is given up, so the same large or
+ * unusable file is never downloaded again. Attachments our agents sent have no source URL and are never
+ * candidates.
  */
 @Slf4j
 @Service
@@ -24,7 +25,6 @@ public class AttachmentMirrorService {
 
     private final AttachmentMirrorStore store;
     private final MediaDownloader downloader;
-    private final StoredFileService files;
 
     /** Copies the message's attachments (right after it was received). Returns how many were copied. */
     public int mirrorMessage(UUID organizationId, UUID messageId) {
@@ -42,10 +42,6 @@ public class AttachmentMirrorService {
     }
 
     private int mirrorAll(Supplier<List<MirrorCandidate>> candidates) {
-        if (!files.hasPublicBaseUrl()) {
-            log.debug("PUBLIC_BASE_URL is not set; incoming media is not copied");
-            return 0;
-        }
         int copied = 0;
         for (MirrorCandidate candidate : candidates.get()) {
             if (mirror(candidate)) {
@@ -60,20 +56,38 @@ public class AttachmentMirrorService {
             return false;
         }
         try {
-            DownloadedMedia media = downloader.download(candidate.sourceUrl());
-            Optional<AttachmentType> type = AttachmentType.resolve(media.contentType(), candidate.kind(),
-                    media.bytes());
-            if (type.isEmpty()) {
-                log.info("Attachment {} not copied: unsupported type (declared {}, kind {}, {} bytes)",
-                        candidate.attachmentId(), media.contentType(), candidate.kind(), media.bytes().length);
-                return false;
-            }
-            return store.saveCopy(candidate, media.bytes(), type.get().contentType());
-        } catch (MediaDownloadException e) {
-            log.info("Attachment {} not copied: {}", candidate.attachmentId(), e.reason());
+            return copy(candidate);
         } catch (RuntimeException e) {
             log.warn("Attachment {} not copied: {}", candidate.attachmentId(), e.getClass().getSimpleName());
+            return false;
         }
-        return false;
+    }
+
+    private boolean copy(MirrorCandidate candidate) {
+        DownloadedMedia media;
+        try {
+            media = downloader.download(candidate.sourceUrl());
+        } catch (MediaDownloadException e) {
+            failed(candidate, e.reason());
+            return false;
+        }
+        Optional<AttachmentType> type = AttachmentType.resolve(media.contentType(), candidate.kind(), media.bytes());
+        if (type.isEmpty()) {
+            // The same bytes come back on every try, so this is permanent.
+            log.info("Attachment {} not copied, given up: unsupported type (declared {}, kind {}, {} bytes)",
+                    candidate.attachmentId(), media.contentType(), candidate.kind(), media.bytes().length);
+            store.giveUp(candidate);
+            return false;
+        }
+        return store.saveCopy(candidate, media.bytes(), type.get().contentType());
+    }
+
+    private void failed(MirrorCandidate candidate, MediaDownloadFailure reason) {
+        if (reason.isPermanent()) {
+            log.info("Attachment {} not copied, given up: {}", candidate.attachmentId(), reason);
+            store.giveUp(candidate);
+        } else {
+            log.info("Attachment {} not copied, will retry: {}", candidate.attachmentId(), reason);
+        }
     }
 }

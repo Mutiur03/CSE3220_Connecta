@@ -18,6 +18,7 @@ import com.connecta.backend.file.service.StoredFileContent;
 import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageAttachment;
+import com.connecta.backend.inbox.dto.AttachmentResponse;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
@@ -32,6 +33,8 @@ import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.OrganizationRepository;
 import com.connecta.backend.support.RandomJwtSecret;
 import com.connecta.backend.support.TestClock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,11 +44,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.data.domain.Limit;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -53,22 +58,22 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * The whole copy on real PostgreSQL with a fake downloader and a same-thread mirror executor: a received message is
  * committed, the after-commit listener copies its attachment into stored_files for the same organization, and the
- * attachment then serves our URL while keeping the Meta link. A replay stores nothing twice, a failed copy keeps
- * the Meta URL and waits for the retry window, and a history import is copied in its own batch. Skipped without
+ * attachment then points at that copy (the API answers its file id, not a link) while keeping the Meta link. No
+ * PUBLIC_BASE_URL is needed, since members read the copy through the authenticated files route. A replay stores nothing twice, a failed copy keeps
+ * the Meta URL and waits for the retry window (a permanent failure is given up for good and a reconcile then
+ * adds no duplicate), and a history import is copied in its own batch. Skipped without
  * Docker. Nothing touches the network.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
-        "spring.jpa.open-in-view=false",
-        "app.public-base-url=https://api.example.com"})
+        "spring.jpa.open-in-view=false"})
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AttachmentMirrorServiceIntegrationTests {
 
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 7, 7};
-    private static final String PUBLIC_FILES = "https://api.example.com/api/files/";
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
@@ -121,6 +126,9 @@ class AttachmentMirrorServiceIntegrationTests {
     @Autowired
     TokenCipher cipher;
 
+    @Autowired
+    TransactionTemplate transactions;
+
     private Organization acme;
     private MetaConnectedPage page;
 
@@ -158,9 +166,11 @@ class AttachmentMirrorServiceIntegrationTests {
 
         MessageAttachment copied = attachmentOf(mid);
         assertNotNull(copied.getStoredFileId());
-        assertEquals(PUBLIC_FILES + copied.getStoredFileId(), copied.getUrl());
+        AttachmentResponse served = AttachmentResponse.from(copied, TestClock.NOW);
+        assertEquals(copied.getStoredFileId(), served.fileId());
+        assertNull(served.url());
         assertEquals(source, copied.getSourceUrl());
-        StoredFileContent stored = files.load(copied.getStoredFileId());
+        StoredFileContent stored = files.load(acme.getId(), copied.getStoredFileId());
         assertArrayEquals(PNG, stored.bytes());
         assertEquals("image/png", stored.contentType());
         assertEquals("cat.png", stored.fileName());
@@ -187,6 +197,61 @@ class AttachmentMirrorServiceIntegrationTests {
     }
 
     @Test
+    void aTransientFailureStaysACandidateOnceTheRetryWindowHasPassed() {
+        String source = metaUrl();
+        when(downloader.download(source)).thenThrow(new MediaDownloadException(MediaDownloadFailure.NETWORK));
+        String mid = "mid-" + UUID.randomUUID();
+
+        inbox.receive(page, photo(mid, source));
+
+        MessageAttachment kept = attachmentOf(mid);
+        assertEquals(source, kept.getSourceUrl());
+        assertTrue(pendingAfterTheRetryWindow().contains(kept.getId()));
+    }
+
+    @Test
+    void aPermanentFailureIsGivenUpAndNeverClaimedAgain() {
+        String source = metaUrl();
+        when(downloader.download(source)).thenThrow(new MediaDownloadException(MediaDownloadFailure.TOO_LARGE));
+        String mid = "mid-" + UUID.randomUUID();
+
+        inbox.receive(page, photo(mid, source));
+
+        MessageAttachment givenUp = attachmentOf(mid);
+        assertNull(givenUp.getSourceUrl());
+        assertNull(givenUp.getStoredFileId());
+        assertEquals(source, givenUp.getUrl());
+        assertFalse(pendingAfterTheRetryWindow().contains(givenUp.getId()));
+        assertTrue(store.pendingOfMessage(acme.getId(), givenUp.getMessage().getId()).isEmpty());
+        Integer claimed = transactions.execute(status -> attachments.claimMirror(givenUp.getId(), acme.getId(),
+                TestClock.NOW.plus(Duration.ofDays(1)), TestClock.NOW.plus(Duration.ofDays(1))));
+        assertEquals(0, claimed);
+        verify(downloader, times(1)).download(source);
+    }
+
+    @Test
+    void aReconcileAfterAGiveUpAddsNoDuplicate() {
+        String source = metaUrl();
+        when(downloader.download(source)).thenThrow(new MediaDownloadException(MediaDownloadFailure.EMPTY));
+        String mid = "mid-" + UUID.randomUUID();
+        inbox.receive(page, photo(mid, source));
+        assertNull(attachmentOf(mid).getSourceUrl());
+
+        assertEquals(HistoryMessageOutcome.UNCHANGED, inbox.importHistorical(page, photo(mid, source)));
+
+        UUID messageId = attachmentOf(mid).getMessage().getId();
+        assertEquals(1, attachments.findByMessage(acme.getId(), List.of(messageId)).get(messageId).size());
+        assertEquals(0, mirror.mirrorPending(acme.getId()));
+        verify(downloader, times(1)).download(source);
+    }
+
+    /** This organization's candidates as the sweep would see them long after every attempt. */
+    private List<UUID> pendingAfterTheRetryWindow() {
+        return attachments.findMirrorPending(acme.getId(), Instant.EPOCH, TestClock.NOW.plus(Duration.ofDays(1)),
+                Limit.of(100)).stream().map(MessageAttachment::getId).toList();
+    }
+
+    @Test
     void aHistoryImportIsCopiedInItsOwnBatchOnlyForItsOrganization() {
         String source = metaUrl();
         when(downloader.download(source)).thenReturn(new DownloadedMedia(PNG, "image/png"));
@@ -199,7 +264,7 @@ class AttachmentMirrorServiceIntegrationTests {
 
         MessageAttachment copied = attachmentOf(mid);
         assertTrue(copied.isMirrored());
-        assertFalse(copied.getUrl().contains("fbcdn"));
+        assertNull(AttachmentResponse.from(copied, TestClock.NOW).url());
     }
 
     @Test

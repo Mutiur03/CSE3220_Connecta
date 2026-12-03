@@ -3,8 +3,12 @@ package com.connecta.backend.meta.controller;
 import com.connecta.backend.support.SharedPostgres;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.hamcrest.Matchers.nullValue;
@@ -12,6 +16,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.connecta.backend.config.JwtProperties;
+import com.connecta.backend.inbox.domain.Channel;
+import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.meta.domain.HistoryImportFailure;
 import com.connecta.backend.meta.domain.MetaAuthorization;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
@@ -94,6 +101,9 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
 
     @Autowired
     TokenCipher cipher;
+
+    @Autowired
+    ConversationRepository conversations;
 
     private static String path(Organization organization) {
         return "/api/organizations/" + organization.getId() + "/meta/pages";
@@ -241,6 +251,20 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
         }
 
         @Test
+        void healthFieldsAreExposed() throws Exception {
+            Seeded s = seedAcmeWithGrant();
+            MetaConnectedPage page = new MetaConnectedPage(s.acme(), "p1");
+            page.replace("Page One", cipher.encrypt("page-token-1"), s.admin(), TestClock.NOW);
+            page.markSynced(TestClock.NOW);
+            pages.saveAndFlush(page);
+
+            mvc.perform(get(path(s.acme())).header(AUTH, bearer(s.admin())))
+                    .andExpect(jsonPath("$.content[0].lastSyncedAt").value(TestClock.NOW.toString()))
+                    .andExpect(jsonPath("$.content[0].tokenInvalidAt").value(nullValue()))
+                    .andExpect(jsonPath("$.content[0].webhookSubscriptionFailedAt").value(nullValue()));
+        }
+
+        @Test
         void lastWebhookAtIsNullUntilAWebhookArrivesThenShowsWhen() throws Exception {
             Seeded s = seedAcmeWithGrant();
             MetaConnectedPage page = new MetaConnectedPage(s.acme(), "p1");
@@ -295,6 +319,78 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
             Seeded s = seedAcmeWithGrant();
 
             mvc.perform(get(path(s.acme()))).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Nested
+    class Disconnect {
+
+        private MetaConnectedPage connectedPage(Organization organization, User by) {
+            MetaConnectedPage page = new MetaConnectedPage(organization, "p-" + UUID.randomUUID());
+            page.replace("Page One", cipher.encrypt("page-token-1"), by, TestClock.NOW);
+            return pages.saveAndFlush(page);
+        }
+
+        private String pagePath(Organization organization, MetaConnectedPage page) {
+            return path(organization) + "/" + page.getId();
+        }
+
+        @Test
+        void anAdminDisconnectsAPageAndItsConversationsStayUnlinked() throws Exception {
+            Seeded s = seedAcmeWithGrant();
+            MetaConnectedPage page = connectedPage(s.acme(), s.admin());
+            Conversation conversation = new Conversation(s.acme(), Channel.MESSENGER, "thread-" + UUID.randomUUID());
+            conversation.linkToPage(page);
+            conversation = conversations.saveAndFlush(conversation);
+
+            mvc.perform(delete(pagePath(s.acme(), page)).header(AUTH, bearer(s.admin())))
+                    .andExpect(status().isNoContent());
+
+            verify(meta).unsubscribePage(page.getPageId(), "page-token-1");
+            assertTrue(pages.findById(page.getId()).isEmpty());
+            Conversation kept = conversations.findById(conversation.getId()).orElseThrow();
+            assertNull(kept.getMetaPage());
+        }
+
+        @Test
+        void anAgentIsForbidden() throws Exception {
+            Seeded s = seedAcmeWithGrant();
+            MetaConnectedPage page = connectedPage(s.acme(), s.admin());
+
+            mvc.perform(delete(pagePath(s.acme(), page)).header(AUTH, bearer(s.agent())))
+                    .andExpect(status().isForbidden());
+            assertTrue(pages.findById(page.getId()).isPresent());
+        }
+
+        @Test
+        void aNonMemberGetsNotFound() throws Exception {
+            Seeded s = seedAcmeWithGrant();
+            MetaConnectedPage page = connectedPage(s.acme(), s.admin());
+
+            mvc.perform(delete(pagePath(s.acme(), page)).header(AUTH, bearer(newUser(Roles.ADMIN))))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void anotherOrganizationsPageIsNotFoundAndStays() throws Exception {
+            Seeded s = seedAcmeWithGrant();
+            Organization other = organization("Other");
+            User otherAdmin = newUser(Roles.ADMIN);
+            join(other, otherAdmin, Roles.ADMIN);
+            MetaConnectedPage theirs = connectedPage(other, otherAdmin);
+
+            mvc.perform(delete(pagePath(s.acme(), theirs)).header(AUTH, bearer(s.admin())))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.detail").value("Connection not found"));
+            assertTrue(pages.findById(theirs.getId()).isPresent());
+        }
+
+        @Test
+        void anUnauthenticatedCallerGetsUnauthorized() throws Exception {
+            Seeded s = seedAcmeWithGrant();
+            MetaConnectedPage page = connectedPage(s.acme(), s.admin());
+
+            mvc.perform(delete(pagePath(s.acme(), page))).andExpect(status().isUnauthorized());
         }
     }
 }

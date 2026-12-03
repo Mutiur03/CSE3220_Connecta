@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.common.dto.PageResponse;
+import com.connecta.backend.config.AttachmentMirrorProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.Conversation;
@@ -22,6 +23,7 @@ import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
@@ -29,10 +31,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -51,8 +53,13 @@ class MessageHistoryServiceTests {
     @Mock
     MessageAttachmentRepository attachments;
 
-    @InjectMocks
     MessageHistoryService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new MessageHistoryService(conversations, messages, attachments, new AttachmentMirrorProperties(null, null, null, null, null, null, null, null),
+                TestClock.FIXED);
+    }
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();

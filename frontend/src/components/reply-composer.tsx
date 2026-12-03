@@ -13,13 +13,14 @@ import {
 import { flushSync } from "react-dom";
 import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/attachment-rules";
 import { insertAtCaret } from "@/lib/caret";
-import { MESSAGE_MAX_LENGTH } from "@/lib/inbox-api";
+import { MESSAGE_MAX_LENGTH, type ReplyEligibility } from "@/lib/inbox-api";
 import type { OrgActionState } from "@/lib/org-actions";
 import { alertText } from "@/lib/org-form-state";
 import AttachmentChip from "./attachment-chip";
 import EmojiPicker from "./emoji-picker";
 import { Alert } from "./ui/alert";
 import { MicrophoneIcon, PaperclipIcon, SendIcon } from "./icons";
+import { LocalTime } from "./local-time";
 import { Button, PendingLabel } from "./ui/button";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
@@ -41,12 +42,24 @@ type Props = {
     ComponentProps<typeof ProductShareDialog>,
     "search" | "preview" | "send"
   >;
+  /** Whether Meta allows a reply now. CLOSED and NO_CUSTOMER_MESSAGE switch the composer off. */
+  eligibility?: ReplyEligibility;
+  /** When a HUMAN_AGENT window ends (ISO instant). */
+  windowEndsAt?: string | null;
 };
 
 /** Show the remaining characters only when the limit is near. */
 const COUNTER_FROM = 100;
 const BOX_ID = "reply-text";
 const STOP_ID = "reply-recording-stop";
+const NOTICE_ID = "reply-window";
+
+/** Why no reply can be sent. The backend refuses these sends too; this only says so before trying. */
+const BLOCKED: Partial<Record<ReplyEligibility, string>> = {
+  CLOSED:
+    "Replies are closed because the customer last wrote outside Meta's reply window. You can reply again once they write.",
+  NO_CUSTOMER_MESSAGE: "You can reply once the customer messages you.",
+};
 const SECONDS_PER_MINUTE = 60;
 
 /** 75 -> "1:15". */
@@ -78,7 +91,12 @@ export default function ReplyComposer({
   attachAction,
   recipient,
   productShare,
+  eligibility = "STANDARD",
+  windowEndsAt,
 }: Props) {
+  const blocked = BLOCKED[eligibility];
+  // The Human Agent tag stretches the window to 7 days; say when it ends.
+  const humanAgent = eligibility === "HUMAN_AGENT" ? windowEndsAt : null;
   const formRef = useRef<HTMLFormElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -171,7 +189,11 @@ export default function ReplyComposer({
   const remaining = MESSAGE_MAX_LENGTH - text.length;
   const over = remaining < 0;
   const canSend =
-    !pending && !micBusy && !over && (text.trim().length > 0 || file !== null);
+    !blocked &&
+    !pending &&
+    !micBusy &&
+    !over &&
+    (text.trim().length > 0 || file !== null);
   const alert = alertText(state);
   const error = over
     ? `Remove ${-remaining} characters to send.`
@@ -195,6 +217,7 @@ export default function ReplyComposer({
 
   const onDragOver = (event: DragEvent<HTMLElement>) => {
     if (
+      blocked ||
       pending ||
       micBusy ||
       !Array.from(event.dataTransfer.types).includes("Files")
@@ -211,7 +234,7 @@ export default function ReplyComposer({
   const onDrop = (event: DragEvent<HTMLElement>) => {
     setDragging(false);
     const dropped = event.dataTransfer.files[0];
-    if (pending || micBusy || !dropped) return;
+    if (blocked || pending || micBusy || !dropped) return;
     event.preventDefault();
     attach(dropped);
   };
@@ -253,7 +276,8 @@ export default function ReplyComposer({
         Reply
       </label>
       <fieldset
-        disabled={pending}
+        disabled={pending || Boolean(blocked)}
+        aria-describedby={blocked ? NOTICE_ID : undefined}
         data-dragging={dragging || undefined}
         onDragEnter={onDragOver}
         onDragOver={onDragOver}
@@ -307,9 +331,17 @@ export default function ReplyComposer({
             </Button>
           </div>
         )}
+        {blocked && (
+          <p
+            id={NOTICE_ID}
+            className="min-h-14 px-3 pt-2.5 pb-1 text-sm text-secondary"
+          >
+            {blocked}
+          </p>
+        )}
         <textarea
           ref={boxRef}
-          hidden={recording}
+          hidden={recording || Boolean(blocked)}
           disabled={micBusy}
           id={BOX_ID}
           name="text"
@@ -320,7 +352,7 @@ export default function ReplyComposer({
           onPaste={onPaste}
           placeholder={recipient ? `Reply to ${recipient}` : "Write a reply"}
           aria-invalid={error ? true : undefined}
-          aria-describedby={`${BOX_ID}-hint${error ? ` ${BOX_ID}-error` : ""}`}
+          aria-describedby={`${BOX_ID}-hint${humanAgent ? ` ${NOTICE_ID}` : ""}${error ? ` ${BOX_ID}-error` : ""}`}
           className="max-h-48 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm text-primary [field-sizing:content] placeholder:text-secondary focus:outline-hidden"
         />
         <div className="flex items-center gap-3 py-2 pr-2 pl-2">
@@ -371,7 +403,7 @@ export default function ReplyComposer({
           </div>
           <p
             id={`${BOX_ID}-hint`}
-            className={`mr-auto text-caption ${nearLimit ? "figure text-secondary" : "flex flex-wrap items-center gap-1 text-secondary max-sm:invisible pointer-coarse:invisible"}`}
+            className={`mr-auto text-caption ${blocked ? "invisible " : ""}${nearLimit ? "figure text-secondary" : "flex flex-wrap items-center gap-1 text-secondary max-sm:invisible pointer-coarse:invisible"}`}
           >
             {nearLimit ? (
               `${remaining} characters left`
@@ -395,6 +427,12 @@ export default function ReplyComposer({
           </Button>
         </div>
       </fieldset>
+      {humanAgent && (
+        <p id={NOTICE_ID} className="text-caption text-secondary">
+          Replies allowed until{" "}
+          <LocalTime iso={humanAgent} kind="dateTime" className="figure" />
+        </p>
+      )}
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>

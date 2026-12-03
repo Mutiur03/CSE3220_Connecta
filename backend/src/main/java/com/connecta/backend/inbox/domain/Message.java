@@ -23,7 +23,9 @@ import lombok.NoArgsConstructor;
 /**
  * One message in a conversation. An inbound message names the customer who sent it, an outbound one the
  * agent (user) who sent it. The Meta message id is unique per organization, so a duplicate webhook event
- * cannot create a second row.
+ * cannot create a second row. An outbound message carries a {@link MessageStatus} that only moves forward; a
+ * FAILED one names its {@link MessageFailureReason}. A FAILED or PENDING message has no Meta id: Meta refused it,
+ * or did not confirm it yet ({@link #confirmSent} attaches the id later).
  */
 @Entity
 @Table(name = "messages")
@@ -59,8 +61,17 @@ public class Message {
     @JoinColumn(name = "sent_by_user_id")
     private User sentByUser;
 
-    @Column(name = "external_message_id", length = EXTERNAL_MESSAGE_ID_MAX_LENGTH, updatable = false)
+    /** Set once, by the constructor or by {@link #confirmSent}; null only while PENDING or FAILED. */
+    @Column(name = "external_message_id", length = EXTERNAL_MESSAGE_ID_MAX_LENGTH)
     private String externalMessageId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private MessageStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_reason", length = 32, updatable = false)
+    private MessageFailureReason failureReason;
 
     /** The only column a history reconcile may change, through {@link #correctBody}. */
     @Column(nullable = false, columnDefinition = "TEXT")
@@ -73,7 +84,8 @@ public class Message {
     private Instant createdAt;
 
     private Message(Conversation conversation, MessageDirection direction, Participant senderParticipant,
-            User sentByUser, String externalMessageId, String body, Instant sentAt) {
+            User sentByUser, String externalMessageId, String body, Instant sentAt, MessageStatus status,
+            MessageFailureReason failureReason) {
         this.organization = conversation.getOrganization();
         this.conversation = conversation;
         this.direction = direction;
@@ -82,16 +94,60 @@ public class Message {
         this.externalMessageId = externalMessageId;
         this.body = body;
         this.sentAt = sentAt;
+        this.status = status;
+        this.failureReason = failureReason;
     }
 
     public static Message inbound(Conversation conversation, Participant sender, String externalMessageId,
             String body, Instant sentAt) {
-        return new Message(conversation, MessageDirection.INBOUND, sender, null, externalMessageId, body, sentAt);
+        return new Message(conversation, MessageDirection.INBOUND, sender, null, externalMessageId, body, sentAt,
+                MessageStatus.SENT, null);
     }
 
+    /** A message Meta accepted (SENT). */
     public static Message outbound(Conversation conversation, User sentBy, String externalMessageId,
             String body, Instant sentAt) {
-        return new Message(conversation, MessageDirection.OUTBOUND, null, sentBy, externalMessageId, body, sentAt);
+        return new Message(conversation, MessageDirection.OUTBOUND, null, sentBy, externalMessageId, body, sentAt,
+                MessageStatus.SENT, null);
+    }
+
+    /** A send Meta did not confirm (PENDING): it may still arrive, so the echo or the sync confirms it. */
+    public static Message pendingOutbound(Conversation conversation, User sentBy, String body, Instant sentAt) {
+        return new Message(conversation, MessageDirection.OUTBOUND, null, sentBy, null, body, sentAt,
+                MessageStatus.PENDING, null);
+    }
+
+    /** A send Meta refused (FAILED, terminal). */
+    public static Message failedOutbound(Conversation conversation, User sentBy, String body, Instant sentAt,
+            MessageFailureReason reason) {
+        return new Message(conversation, MessageDirection.OUTBOUND, null, sentBy, null, body, sentAt,
+                MessageStatus.FAILED, reason);
+    }
+
+    /**
+     * Moves the status forward (see {@link MessageStatus#canMoveTo}); a backwards or repeated move is ignored.
+     *
+     * @return true when the status changed
+     */
+    public boolean advanceTo(MessageStatus next) {
+        if (direction != MessageDirection.OUTBOUND || !status.canMoveTo(next)) {
+            return false;
+        }
+        this.status = next;
+        return true;
+    }
+
+    /**
+     * Confirms a PENDING message with the Meta id its echo or the sync reported: it becomes SENT.
+     *
+     * @return true when the message was PENDING and is now SENT
+     */
+    public boolean confirmSent(String metaMessageId) {
+        if (status != MessageStatus.PENDING || !advanceTo(MessageStatus.SENT)) {
+            return false;
+        }
+        this.externalMessageId = metaMessageId;
+        return true;
     }
 
     /**

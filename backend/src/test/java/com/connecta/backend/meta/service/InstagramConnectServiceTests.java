@@ -2,12 +2,14 @@ package com.connecta.backend.meta.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import org.springframework.context.ApplicationEventPublisher;
 import static org.mockito.Mockito.times;
@@ -32,13 +34,18 @@ import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Role;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 class InstagramConnectServiceTests {
+
+    private static final Instant EXPIRES_AT = TestClock.NOW.plusSeconds(5_184_000);
 
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String BASE = "https://api.example.com";
@@ -69,7 +76,7 @@ class InstagramConnectServiceTests {
         publisher = mock(ApplicationEventPublisher.class);
         service = new InstagramConnectService(meta, new InstagramProperties("ig-app", "ig-secret"), states, client,
                 cipher, tenants, callers, accounts, TestClock.FIXED, publisher,
-                new InstagramWebhookSubscriber(client, accounts, cipher));
+                new InstagramWebhookSubscriber(client));
 
         acme = new Organization("Acme", "acme");
         TestUsers.set(acme, "id", UUID.randomUUID());
@@ -125,7 +132,7 @@ class InstagramConnectServiceTests {
             String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
             adminIsAMember();
             when(client.exchangeCode("code", REDIRECT)).thenReturn(new MetaUserToken("short", TestClock.NOW));
-            when(client.extendToken("short")).thenReturn(new MetaUserToken("long-token", null));
+            when(client.extendToken("short")).thenReturn(new MetaUserToken("long-token", EXPIRES_AT));
             when(client.fetchAccount("long-token")).thenReturn(new InstagramAccount("17841", "acme_shop"));
             when(accounts.findByOrganizationIdAndPlatformAndExternalAccountId(
                     acme.getId(), MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841")).thenReturn(Optional.empty());
@@ -140,6 +147,7 @@ class InstagramConnectServiceTests {
             assertEquals(admin, saved.getGrantedBy());
             assertEquals("long-token", cipher.decrypt(saved.getAccessTokenEncrypted()));
             assertFalse(saved.getAccessTokenEncrypted().contains("long-token"));
+            assertEquals(EXPIRES_AT, saved.getTokenExpiresAt());
         }
 
         @Test
@@ -163,6 +171,37 @@ class InstagramConnectServiceTests {
 
             assertEquals("17841", saved.getExternalAccountId());
             verify(accounts).save(saved);
+            assertEquals(TestClock.NOW, saved.getWebhookSubscriptionFailedAt());
+        }
+
+        @Test
+        void subscribesBeforeSavingSoTheImportStartsSubscribed() {
+            String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
+            connectsAccount17841();
+
+            MetaConnectedAccount saved = service.completeConnection("code", state);
+
+            InOrder order = inOrder(client, accounts, publisher);
+            order.verify(client).subscribeToWebhooks("17841", "long-token");
+            order.verify(accounts).save(saved);
+            order.verify(publisher).publishEvent(any(ChannelConnectedEvent.class));
+            assertNull(saved.getWebhookSubscriptionFailedAt());
+        }
+
+        @Test
+        void aSuccessfulReconnectClearsAnEarlierSubscriptionFailure() {
+            String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
+            connectsAccount17841();
+            MetaConnectedAccount existing = new MetaConnectedAccount(acme, MetaConnectedAccount.PLATFORM_INSTAGRAM,
+                    "17841");
+            existing.refresh("acme_shop", cipher.encrypt("old"), null, admin, TestClock.NOW);
+            existing.recordWebhookSubscription(TestClock.NOW.minusSeconds(60));
+            when(accounts.findByOrganizationIdAndPlatformAndExternalAccountId(
+                    acme.getId(), MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841")).thenReturn(Optional.of(existing));
+
+            MetaConnectedAccount saved = service.completeConnection("code", state);
+
+            assertNull(saved.getWebhookSubscriptionFailedAt());
         }
 
         private void connectsAccount17841() {
@@ -180,7 +219,8 @@ class InstagramConnectServiceTests {
             String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
             MetaConnectedAccount existing = new MetaConnectedAccount(acme, MetaConnectedAccount.PLATFORM_INSTAGRAM,
                     "17841");
-            existing.refresh("old_name", cipher.encrypt("old"), admin, TestClock.NOW);
+            existing.refresh("old_name", cipher.encrypt("old"), null, admin, TestClock.NOW);
+            TestUsers.set(existing, "tokenInvalidAt", TestClock.NOW);
             adminIsAMember();
             when(client.exchangeCode(anyString(), anyString())).thenReturn(new MetaUserToken("short", TestClock.NOW));
             when(client.extendToken("short")).thenReturn(new MetaUserToken("fresh", null));
@@ -194,6 +234,7 @@ class InstagramConnectServiceTests {
             assertSame(existing, saved);
             assertEquals("new_name", saved.getUsername());
             assertEquals("fresh", cipher.decrypt(saved.getAccessTokenEncrypted()));
+            assertNull(saved.getTokenInvalidAt());
         }
 
         @Test
@@ -251,6 +292,77 @@ class InstagramConnectServiceTests {
 
             assertThrows(MetaAuthorizationDeniedException.class, () -> service.completeConnection(null, state));
             verify(client, never()).exchangeCode(anyString(), anyString());
+        }
+    }
+
+    @Nested
+    class Disconnect {
+
+        private final UUID connectionId = UUID.randomUUID();
+
+        private MetaConnectedAccount storedAccount() {
+            MetaConnectedAccount account = new MetaConnectedAccount(acme, MetaConnectedAccount.PLATFORM_INSTAGRAM,
+                    "17841");
+            account.refresh("acme_shop", cipher.encrypt("ig-token"), null, admin, TestClock.NOW);
+            when(accounts.findByIdAndOrganizationId(connectionId, acme.getId())).thenReturn(Optional.of(account));
+            when(accounts.findAllByPlatformAndExternalAccountId(MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841"))
+                    .thenReturn(List.of(account));
+            return account;
+        }
+
+        @Test
+        void unsubscribesAtMetaThenDeletesTheAccount() {
+            adminIsAMember();
+            MetaConnectedAccount account = storedAccount();
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(client).unsubscribeFromWebhooks("17841", "ig-token");
+            verify(accounts).delete(account);
+        }
+
+        @Test
+        void aFailedUnsubscribeStillDeletesTheAccount() {
+            adminIsAMember();
+            MetaConnectedAccount account = storedAccount();
+            doThrow(new MetaAuthorizationFailedException("revoked")).when(client)
+                    .unsubscribeFromWebhooks(anyString(), anyString());
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(accounts).delete(account);
+        }
+
+        @Test
+        void anAccountAnotherOrganizationStillConnectsStaysSubscribed() {
+            adminIsAMember();
+            MetaConnectedAccount account = storedAccount();
+            when(accounts.findAllByPlatformAndExternalAccountId(MetaConnectedAccount.PLATFORM_INSTAGRAM, "17841"))
+                    .thenReturn(List.of(account, account));
+
+            service.disconnect("sub", acme.getId(), connectionId);
+
+            verify(client, never()).unsubscribeFromWebhooks(anyString(), anyString());
+            verify(accounts).delete(account);
+        }
+
+        @Test
+        void anAccountOfAnotherOrganizationIsNotFound() {
+            adminIsAMember();
+            when(accounts.findByIdAndOrganizationId(connectionId, acme.getId())).thenReturn(Optional.empty());
+
+            assertThrows(ChannelConnectionNotFoundException.class,
+                    () -> service.disconnect("sub", acme.getId(), connectionId));
+            verify(client, never()).unsubscribeFromWebhooks(anyString(), anyString());
+        }
+
+        @Test
+        void aNonMemberIsRefused() {
+            when(callers.load("sub")).thenReturn(admin);
+            when(tenants.requireRole(acme.getId(), admin.getId(), Roles.ADMIN)).thenThrow(new NotAMemberException());
+
+            assertThrows(NotAMemberException.class, () -> service.disconnect("sub", acme.getId(), connectionId));
+            verify(accounts, never()).delete(any());
         }
     }
 }

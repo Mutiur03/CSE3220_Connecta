@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
@@ -16,6 +17,7 @@ import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.meta.service.InstagramOAuthClient.InstagramAccount;
 import com.connecta.backend.meta.service.MetaOAuthClient.MetaUserToken;
 import com.connecta.backend.support.TestClock;
+import java.io.IOException;
 import java.time.Clock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -67,6 +70,7 @@ class GraphInstagramOAuthClientTests {
         @Test
         void readsAFlatResponse() {
             server.expect(requestTo(SHORT_URL)).andExpect(method(HttpMethod.POST))
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("client_secret=ig-secret")))
                     .andRespond(withSuccess("{\"access_token\":\"short\",\"user_id\":17841}", MediaType.APPLICATION_JSON));
 
             assertEquals("short", client.exchangeCode("code", "https://api.example.com/cb").accessToken());
@@ -108,7 +112,8 @@ class GraphInstagramOAuthClientTests {
 
         @Test
         void readsTheProfessionalAccountFromMe() {
-            server.expect(requestTo(startsWithUrl(ME_URL)))
+            server.expect(requestTo(ME_URL + "?fields=user_id,username"))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer long"))
                     .andRespond(withSuccess("{\"user_id\":\"17841\",\"username\":\"acme_shop\"}",
                             MediaType.APPLICATION_JSON));
 
@@ -133,6 +138,56 @@ class GraphInstagramOAuthClientTests {
     }
 
     @Nested
+    class RefreshToken {
+
+        private static final String REFRESH_URL = "https://graph.instagram.com/refresh_access_token";
+
+        @Test
+        void refreshesThroughTheUnversionedEndpointAndStoresTheNewExpiry() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL))).andExpect(method(HttpMethod.GET))
+                    .andExpect(queryParam("grant_type", "ig_refresh_token"))
+                    .andExpect(queryParam("access_token", "long"))
+                    .andRespond(withSuccess("{\"access_token\":\"renewed\",\"token_type\":\"bearer\","
+                            + "\"expires_in\":5183944}", MediaType.APPLICATION_JSON));
+
+            MetaUserToken token = client.refreshToken("long");
+
+            server.verify();
+            assertEquals("renewed", token.accessToken());
+            assertEquals(CLOCK.instant().plusSeconds(5_183_944), token.expiresAt());
+        }
+
+        @Test
+        void aTokenMetaRejectsIsExpiredWithoutTheTokenInTheMessage() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL)))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Error validating access token\",\"code\":190}}"));
+
+            ChannelTokenExpiredException e = assertThrows(ChannelTokenExpiredException.class,
+                    () -> client.refreshToken("secret-long-token"));
+
+            assertFalse(e.getMessage().contains("secret-long-token"));
+        }
+
+        @Test
+        void anyOtherFailureIsAGenericFailure() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL)))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Please retry\",\"code\":2}}"));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.refreshToken("long"));
+        }
+
+        @Test
+        void anAnswerWithoutATokenIsAGenericFailure() {
+            server.expect(requestTo(startsWithUrl(REFRESH_URL)))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.refreshToken("long"));
+        }
+    }
+
+    @Nested
     class WebhookSubscription {
 
         private static final String SUBSCRIBED_APPS_URL = "https://graph.instagram.com/v27.0/17841/subscribed_apps";
@@ -145,6 +200,18 @@ class GraphInstagramOAuthClientTests {
                     .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
 
             client.subscribeToWebhooks("17841", "ig-token");
+
+            server.verify();
+        }
+
+        @Test
+        void unsubscribeDeletesTheSubscriptionWithTheTokenAsBearerHeader() {
+            server.expect(requestTo(SUBSCRIBED_APPS_URL))
+                    .andExpect(method(HttpMethod.DELETE))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer ig-token"))
+                    .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
+
+            client.unsubscribeFromWebhooks("17841", "ig-token");
 
             server.verify();
         }
@@ -185,6 +252,69 @@ class GraphInstagramOAuthClientTests {
                     .andRespond(withSuccess("{\"data\":[]}", MediaType.APPLICATION_JSON));
 
             assertFalse(client.isSubscribedToWebhooks("17841", "ig-token"));
+        }
+
+        @Test
+        void aRejectedTokenOnTheCheckIsAnExpiredToken() {
+            server.expect(requestTo(SUBSCRIBED_APPS_URL))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Invalid OAuth access token\",\"code\":190}}"));
+
+            assertThrows(ChannelTokenExpiredException.class, () -> client.isSubscribedToWebhooks("17841", "bad"));
+        }
+
+        @Test
+        void anotherCheckErrorIsTheGenericFailure() {
+            server.expect(requestTo(SUBSCRIBED_APPS_URL))
+                    .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                            .body("{\"error\":{\"message\":\"Temporary\",\"code\":2}}"));
+
+            assertThrows(MetaAuthorizationFailedException.class, () -> client.isSubscribedToWebhooks("17841", "t"));
+        }
+    }
+
+    @Nested
+    class NoTokenInExceptions {
+
+        @Test
+        void aTransportFailureOnEveryCallLeaksNoTokenOrSecret() {
+            server.expect(ExpectedCount.manyTimes(), request -> { }).andRespond(request -> {
+                throw new IOException("I/O error on GET request for \"" + request.getURI() + "\": reset");
+            });
+
+            assertScrubbed(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.extendToken("short-token-value")));
+            assertScrubbed(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.fetchAccount("long-token-value")));
+            assertScrubbed(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.subscribeToWebhooks("17841", "long-token-value")));
+            assertScrubbed(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.refreshToken("long-token-value")));
+            assertScrubbed(assertThrows(MetaAuthorizationFailedException.class,
+                    () -> client.exchangeCode("auth-code-value", "https://api.example.com/cb")));
+        }
+
+        @Test
+        void theBearerCallsCarryNoCredentialInTheUrl() {
+            server.expect(ExpectedCount.twice(), request -> {
+                String uri = request.getURI().toString();
+                assertFalse(uri.contains("access_token") || uri.contains("client_secret"), uri);
+            }).andRespond(withSuccess("{\"user_id\":\"1\",\"success\":true}", MediaType.APPLICATION_JSON));
+
+            client.fetchAccount("long");
+            client.subscribeToWebhooks("17841", "long");
+
+            server.verify();
+        }
+
+        private void assertScrubbed(Throwable error) {
+            for (Throwable t = error; t != null; t = t.getCause()) {
+                String message = String.valueOf(t.getMessage());
+                for (String secret : new String[] {"short-token-value", "long-token-value", "auth-code-value",
+                        "ig-secret"}) {
+                    assertFalse(message.contains(secret), message);
+                }
+            }
         }
     }
 

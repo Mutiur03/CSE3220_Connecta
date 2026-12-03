@@ -16,6 +16,20 @@ public interface MetaOAuthClient {
     /** Subscribes the app to a Page's messages and message echoes (POST /{page-id}/subscribed_apps). */
     void subscribePage(String pageId, String pageAccessToken);
 
+    /** Removes the app from a Page's webhooks (DELETE /{page-id}/subscribed_apps). */
+    void unsubscribePage(String pageId, String pageAccessToken);
+
+    /**
+     * Whether the app receives every message field of the Page (GET /{page-id}/subscribed_apps).
+     *
+     * @throws ChannelTokenExpiredException when Meta rejects the Page token itself
+     * @throws MetaAuthorizationFailedException on any other failure
+     */
+    boolean isPageSubscribed(String pageId, String pageAccessToken);
+
+    /** The app-scoped id of the Meta user the token belongs to (GET /me), as Meta's user callbacks name them. */
+    String fetchUserId(String userAccessToken);
+
     /** A Facebook Page from /me/accounts: its id, name and Page access token. */
     record MetaPage(String id, String name, @JsonProperty("access_token") String accessToken) {
     }

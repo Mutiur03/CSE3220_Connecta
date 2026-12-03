@@ -24,6 +24,7 @@ import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -46,6 +47,10 @@ import tools.jackson.databind.JsonNode;
  * logged by reason and leaves that message label-only; it never fails the import.
  *
  * <p>Never logs the token or a paging URL (it can carry a token). A paging URL on another host is refused.
+ *
+ * <p>Every answer is checked for a rate limit ({@link GraphRateLimiter#throttleOf}): a throttle code, or usage
+ * headers at the threshold even on a successful answer, ends the read with {@link GraphThrottledException}, so no
+ * further request is sent; the caller records the back-off.
  */
 @Slf4j
 abstract class GraphHistoryClient implements ConversationHistoryClient {
@@ -61,17 +66,16 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
     private static final DateTimeFormatter GRAPH_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssZ");
     private static final int HTTPS_PORT = 443;
     private static final int PERMISSION_CODE_DENIED = 10;
-    private static final int TOKEN_CODE = 190;
-    private static final int PERMISSION_CODE_FIRST = 200;
-    private static final int PERMISSION_CODE_LAST = 299;
 
     private final HistoryImportProperties limits;
+    private final GraphRateLimiter rateLimiter;
     private final RestClient graph;
     private final String hostName;
 
     protected GraphHistoryClient(RestClient.Builder restClients, String host, String graphVersion,
-            HistoryImportProperties limits) {
+            HistoryImportProperties limits, GraphRateLimiter rateLimiter) {
         this.limits = limits;
+        this.rateLimiter = rateLimiter;
         this.hostName = URI.create(host).getHost();
         this.graph = restClients.baseUrl(host + graphVersion).build();
     }
@@ -235,6 +239,8 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
             }
             try {
                 return linksOf(messageId, this::read);
+            } catch (GraphThrottledException e) {
+                throw e;
             } catch (HistoryFetchException | HistoryPermissionException e) {
                 log.info("Meta message lookup skipped: {}", e.getClass().getSimpleName());
                 return List.of();
@@ -269,8 +275,13 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
                 graphRequests++;
             }
             try {
-                JsonNode body = request.headers(GraphAuth.bearer(token)).accept(MediaType.APPLICATION_JSON)
-                        .retrieve().body(JsonNode.class);
+                ResponseEntity<JsonNode> response = request.headers(GraphAuth.bearer(token))
+                        .accept(MediaType.APPLICATION_JSON).retrieve().toEntity(JsonNode.class);
+                Optional<GraphThrottledException> throttle = rateLimiter.throttleOf(response.getHeaders(), null);
+                if (throttle.isPresent()) {
+                    throw throttle.get();
+                }
+                JsonNode body = response.getBody();
                 if (body == null) {
                     throw new HistoryFetchException("Meta returned an empty history response");
                 }
@@ -279,7 +290,7 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
                 throw e;
             } catch (RestClientException e) {
                 log.warn("Meta history request failed: {}", e.getClass().getSimpleName());
-                throw new HistoryFetchException("Meta history request failed", e);
+                throw new HistoryFetchException("Meta history request failed", GraphAuth.scrubbed(e));
             }
         }
 
@@ -359,9 +370,13 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
         return GraphAuth.withoutToken(link);
     }
 
-    private static RuntimeException mapError(RestClientResponseException e) {
-        Integer code = graphCode(e);
+    private RuntimeException mapError(RestClientResponseException e) {
+        Integer code = GraphErrors.code(e);
         log.warn("Meta history rejected: status {}, graph code {}", e.getStatusCode().value(), code);
+        Optional<GraphThrottledException> throttle = rateLimiter.throttleOf(e.getResponseHeaders(), code);
+        if (throttle.isPresent()) {
+            return throttle.get();
+        }
         if (code != null && isPermissionCode(code)) {
             return new HistoryPermissionException();
         }
@@ -370,24 +385,13 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
 
     /** A 400 with Graph code 100: a field Graph does not know or support on this host. */
     private static boolean rejectsFields(RestClientResponseException e) {
-        Integer code = graphCode(e);
+        Integer code = GraphErrors.code(e);
         return e.getStatusCode().value() == HttpStatus.BAD_REQUEST.value() && code != null
                 && code == INVALID_FIELD_CODE;
     }
 
     private static boolean isPermissionCode(int code) {
-        return code == PERMISSION_CODE_DENIED || code == TOKEN_CODE
-                || code >= PERMISSION_CODE_FIRST && code <= PERMISSION_CODE_LAST;
-    }
-
-    private static Integer graphCode(RestClientResponseException e) {
-        try {
-            JsonNode error = e.getResponseBodyAs(JsonNode.class);
-            return error == null || !error.path("error").path("code").isNumber() ? null
-                    : error.path("error").path("code").asInt();
-        } catch (RestClientException unreadable) {
-            return null;
-        }
+        return code == PERMISSION_CODE_DENIED || GraphErrors.tokenRejected(code);
     }
 
     private Optional<HistoryConversation> parse(JsonNode conversation, String accountId, Pages pages) {

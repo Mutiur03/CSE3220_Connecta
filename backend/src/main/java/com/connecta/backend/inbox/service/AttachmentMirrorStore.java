@@ -73,10 +73,21 @@ public class AttachmentMirrorStore {
             return false;
         }
         UUID fileId = files.store(candidate.organizationId(), bytes, contentType, candidate.fileName());
-        attachment.mirrored(fileId, files.publicUrl(fileId));
+        attachment.storedAs(fileId);
         publisher.publishEvent(new AttachmentMirroredEvent(candidate.organizationId(),
                 attachment.getMessage().getConversation().getId()));
         return true;
+    }
+
+    /**
+     * The copy failed for good: the attachment is never claimed again. Its Meta link stays in {@code url}. Nothing
+     * changes when the attachment is gone or was copied meanwhile.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void giveUp(MirrorCandidate candidate) {
+        attachments.findForMirrorUpdate(candidate.attachmentId(), candidate.organizationId())
+                .filter(attachment -> !attachment.isMirrored())
+                .ifPresent(MessageAttachment::giveUpMirror);
     }
 
     private static List<MirrorCandidate> toCandidates(List<MessageAttachment> found) {

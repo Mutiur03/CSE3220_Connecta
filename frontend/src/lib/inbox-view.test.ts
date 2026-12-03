@@ -129,7 +129,8 @@ describe("groupThread", () => {
     sentAt: string,
     direction: "INBOUND" | "OUTBOUND" = "INBOUND",
     senderId: string | null = null,
-  ) => ({ id, sentAt, direction, senderId, senderName: null });
+    status?: string,
+  ) => ({ id, sentAt, direction, senderId, senderName: null, status });
 
   it("joins same-sender messages within five minutes and splits on a longer gap", () => {
     const [day] = groupThread(
@@ -157,6 +158,25 @@ describe("groupThread", () => {
     );
     expect(day.groups).toHaveLength(3);
     expect(day.groups[1].outbound).toBe(true);
+  });
+
+  it("keeps a failed or unconfirmed send out of a group of normal messages", () => {
+    const [day] = groupThread(
+      [
+        m("1", "2026-06-01T10:00:00Z", "OUTBOUND", "a", "SENT"),
+        m("2", "2026-06-01T10:01:00Z", "OUTBOUND", "a", "FAILED"),
+        m("3", "2026-06-01T10:02:00Z", "OUTBOUND", "a", "PENDING"),
+        m("4", "2026-06-01T10:03:00Z", "OUTBOUND", "a", "DELIVERED"),
+        m("5", "2026-06-01T10:04:00Z", "OUTBOUND", "a", "READ"),
+      ],
+      NOW,
+    );
+    expect(day.groups.map((g) => g.messages.map((x) => x.id))).toEqual([
+      ["1"],
+      ["2"],
+      ["3"],
+      ["4", "5"],
+    ]);
   });
 
   it("starts a new day with its own label", () => {

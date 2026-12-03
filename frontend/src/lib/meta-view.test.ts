@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   canConnectMeta,
   connectionFlash,
+  connectionHealthNotice,
+  instagramExpiryLine,
+  lastSyncLine,
   facebookDetailLine,
   facebookStatus,
   historyImportNotice,
@@ -118,5 +121,66 @@ describe("webhookLine", () => {
 
   it("says none arrived when the time is null", () => {
     expect(webhookLine(null, now)).toBe("No webhook received yet");
+  });
+});
+
+describe("connectionHealthNotice", () => {
+  it("says to reconnect when the token was rejected, even if the subscription also failed", () => {
+    const notice = connectionHealthNotice({
+      tokenInvalidAt: "2026-11-01T00:00:00Z",
+      webhookSubscriptionFailedAt: "2026-11-01T00:00:00Z",
+    });
+    expect(notice).toContain("Reconnect");
+  });
+
+  it("reports a failed subscription on its own", () => {
+    expect(
+      connectionHealthNotice({
+        webhookSubscriptionFailedAt: "2026-11-01T00:00:00Z",
+      }),
+    ).toContain("Live message delivery");
+  });
+
+  it("is null for a healthy connection", () => {
+    expect(connectionHealthNotice({})).toBeNull();
+    expect(
+      connectionHealthNotice({
+        tokenInvalidAt: null,
+        webhookSubscriptionFailedAt: null,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("lastSyncLine", () => {
+  const now = new Date("2026-11-24T12:00:00Z");
+
+  it("says when it last synced", () => {
+    expect(lastSyncLine("2026-11-24T11:00:00Z", now)).toMatch(/^Last synced /);
+  });
+
+  it("says so when it never synced", () => {
+    expect(lastSyncLine(null, now)).toBe("Not synced yet");
+  });
+});
+
+describe("instagramExpiryLine", () => {
+  const formatDate = (iso: string) => `date(${iso})`;
+  const now = new Date("2026-11-24T00:00:00Z");
+
+  it("says until when access lasts", () => {
+    expect(instagramExpiryLine("2027-01-01T00:00:00Z", now, formatDate)).toBe(
+      "Access lasts until date(2027-01-01T00:00:00Z).",
+    );
+  });
+
+  it("asks to reconnect once expired", () => {
+    expect(
+      instagramExpiryLine("2026-11-01T00:00:00Z", now, formatDate),
+    ).toContain("Reconnect");
+  });
+
+  it("is null when no expiry is known", () => {
+    expect(instagramExpiryLine(null, now, formatDate)).toBeNull();
   });
 });

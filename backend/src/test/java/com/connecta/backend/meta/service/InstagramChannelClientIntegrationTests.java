@@ -1,11 +1,15 @@
 package com.connecta.backend.meta.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.connecta.backend.support.SharedPostgres;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.connecta.backend.config.MetaProperties;
@@ -72,8 +76,9 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
         @Bean
         @Primary
         ChannelClientFactory instagramOnlyFactory(MetaConnectedAccountRepository accounts, TokenCipher cipher,
-                MetaProperties properties) {
-            return new ChannelClientFactory(List.of(new InstagramChannelClient(accounts, cipher, properties, builder)));
+                MetaTokenStore tokens, MetaProperties properties) {
+            return new ChannelClientFactory(List.of(
+                    new InstagramChannelClient(accounts, cipher, tokens, properties, builder, new MessagingMetrics(new SimpleMeterRegistry()))));
         }
     }
 
@@ -133,7 +138,7 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
     private MetaConnectedAccount account(String externalId, String token) {
         MetaConnectedAccount account = new MetaConnectedAccount(acme, MetaConnectedAccount.PLATFORM_INSTAGRAM,
                 externalId);
-        account.refresh(externalId, cipher.encrypt(token), agent, Instant.EPOCH);
+        account.refresh(externalId, cipher.encrypt(token), null, agent, Instant.EPOCH);
         return accounts.saveAndFlush(account);
     }
 
@@ -182,5 +187,20 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
                 () -> service.send(agent.getId().toString(), acme.getId(), unlinked.getId(), "hello"));
 
         meta.server.verify();
+    }
+
+    @Test
+    void aRejectedTokenMarksTheLinkedAccountInvalidInTheDatabase() {
+        MetaConnectedAccount other = account("ig-1", "first-token");
+        MetaConnectedAccount linked = account("ig-2", "second-token");
+        Conversation conversation = linkedTo(linked);
+        meta.server.expect(requestTo(SEND_URL)).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"Error validating access token\",\"code\":190}}"));
+
+        assertThrows(ChannelTokenExpiredException.class,
+                () -> service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello"));
+
+        assertNotNull(accounts.findById(linked.getId()).orElseThrow().getTokenInvalidAt());
+        assertNull(accounts.findById(other.getId()).orElseThrow().getTokenInvalidAt());
     }
 }

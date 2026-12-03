@@ -2,6 +2,7 @@ package com.connecta.backend.inbox.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -104,6 +105,45 @@ class AttachmentMirrorStoreTests {
     }
 
     @Nested
+    class GiveUp {
+
+        @Test
+        void dropsTheSourceSoItIsNoLongerACandidateAndKeepsTheMetaLink() {
+            when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
+                    .thenReturn(Optional.of(attachment));
+
+            store.giveUp(candidate);
+
+            assertNull(attachment.getSourceUrl());
+            assertEquals(SOURCE, attachment.getUrl());
+            assertNull(attachment.getStoredFileId());
+        }
+
+        @Test
+        void anAttachmentCopiedMeanwhileKeepsItsSource() {
+            attachment.storedAs(UUID.randomUUID());
+            when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
+                    .thenReturn(Optional.of(attachment));
+
+            store.giveUp(candidate);
+
+            assertEquals(SOURCE, attachment.getSourceUrl());
+        }
+
+        @Test
+        void isScopedToTheCandidatesOrganization() {
+            MirrorCandidate foreign = new MirrorCandidate(attachment.getId(), UUID.randomUUID(),
+                    AttachmentKind.IMAGE, SOURCE, null);
+            when(attachments.findForMirrorUpdate(any(), any())).thenReturn(Optional.empty());
+
+            store.giveUp(foreign);
+
+            verify(attachments).findForMirrorUpdate(attachment.getId(), foreign.organizationId());
+            assertEquals(SOURCE, attachment.getSourceUrl());
+        }
+    }
+
+    @Nested
     class SaveCopy {
 
         @Test
@@ -112,19 +152,18 @@ class AttachmentMirrorStoreTests {
             when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
                     .thenReturn(Optional.of(attachment));
             when(files.store(acme.getId(), PNG, "image/png", "a.png")).thenReturn(fileId);
-            when(files.publicUrl(fileId)).thenReturn("https://api.example.com/api/files/" + fileId);
 
             assertTrue(store.saveCopy(candidate, PNG, "image/png"));
 
             assertEquals(fileId, attachment.getStoredFileId());
-            assertEquals("https://api.example.com/api/files/" + fileId, attachment.getUrl());
+            assertEquals(SOURCE, attachment.getUrl());
             assertEquals(SOURCE, attachment.getSourceUrl());
             verify(publisher).publishEvent(new AttachmentMirroredEvent(acme.getId(), conversation.getId()));
         }
 
         @Test
         void anAttachmentCopiedMeanwhileGetsNoSecondFile() {
-            attachment.mirrored(UUID.randomUUID(), "https://api.example.com/api/files/x");
+            attachment.storedAs(UUID.randomUUID());
             when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
                     .thenReturn(Optional.of(attachment));
 

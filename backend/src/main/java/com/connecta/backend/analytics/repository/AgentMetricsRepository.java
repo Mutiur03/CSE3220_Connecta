@@ -63,7 +63,7 @@ public class AgentMetricsRepository {
                     FROM messages o
                     WHERE o.organization_id = :organizationId
                       AND o.conversation_id = f.conversation_id
-                      AND o.direction = 'OUTBOUND'
+                      AND o.direction = 'OUTBOUND' AND o.status <> 'FAILED'
                       AND o.sent_at > f.inbound_at
                     ORDER BY o.sent_at, o.id
                     LIMIT 1
@@ -84,7 +84,7 @@ public class AgentMetricsRepository {
                       AND c.status = 'OPEN') AS open_now,
                    (SELECT count(*) FROM messages msg
                     WHERE msg.organization_id = :organizationId AND msg.sent_by_user_id = mb.user_id
-                      AND msg.direction = 'OUTBOUND'
+                      AND msg.direction = 'OUTBOUND' AND msg.status <> 'FAILED'
                       AND msg.sent_at >= :start AND msg.sent_at < :end) AS replies_sent,
                    (SELECT COALESCE(sum(GREATEST(EXTRACT(EPOCH FROM
                                LEAST(COALESCE(i.ended_at, :now), :end) - GREATEST(i.started_at, :start)), 0)),

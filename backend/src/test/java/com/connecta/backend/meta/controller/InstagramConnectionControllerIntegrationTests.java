@@ -3,8 +3,12 @@ package com.connecta.backend.meta.controller;
 import com.connecta.backend.support.SharedPostgres;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -13,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.connecta.backend.config.JwtProperties;
+import com.connecta.backend.inbox.domain.Channel;
+import com.connecta.backend.inbox.domain.Conversation;
+import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
 import com.connecta.backend.meta.repository.MetaConnectedAccountRepository;
 import com.connecta.backend.meta.service.InstagramConnectService;
@@ -96,6 +103,9 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
     @Autowired
     TokenCipher cipher;
 
+    @Autowired
+    ConversationRepository conversations;
+
     private static String path(Organization organization) {
         return "/api/organizations/" + organization.getId() + "/meta/instagram";
     }
@@ -135,7 +145,7 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
     private MetaConnectedAccount connectAccount(Organization organization, User by, String externalId, String token) {
         MetaConnectedAccount account = new MetaConnectedAccount(organization, MetaConnectedAccount.PLATFORM_INSTAGRAM,
                 externalId);
-        account.refresh("acme_shop", cipher.encrypt(token), by, TestClock.NOW);
+        account.refresh("acme_shop", cipher.encrypt(token), null, by, TestClock.NOW);
         return accounts.saveAndFlush(account);
     }
 
@@ -203,6 +213,20 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
 
             assertFalse(body.contains("ig-secret-token"));
             assertFalse(body.contains("accessToken"));
+        }
+
+        @Test
+        void healthFieldsAreExposed() throws Exception {
+            Seeded s = seedAcme();
+            MetaConnectedAccount account = connectAccount(s.acme(), s.admin(), "17841", "ig-secret-token");
+            account.markSynced(TestClock.NOW);
+            accounts.saveAndFlush(account);
+
+            mvc.perform(get(path(s.acme())).header(AUTH, bearer(s.admin())))
+                    .andExpect(jsonPath("$.content[0].lastSyncedAt").value(TestClock.NOW.toString()))
+                    .andExpect(jsonPath("$.content[0].tokenExpiresAt").value(nullValue()))
+                    .andExpect(jsonPath("$.content[0].tokenInvalidAt").value(nullValue()))
+                    .andExpect(jsonPath("$.content[0].webhookSubscriptionFailedAt").value(nullValue()));
         }
 
         @Test
@@ -297,6 +321,61 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
             assertFalse(accounts.findByOrganizationIdAndPlatform(s.acme().getId(),
                     MetaConnectedAccount.PLATFORM_INSTAGRAM, org.springframework.data.domain.Pageable.unpaged())
                     .hasContent());
+        }
+    }
+
+    @Nested
+    class Disconnect {
+
+        private String accountPath(Organization organization, MetaConnectedAccount account) {
+            return path(organization) + "/" + account.getId();
+        }
+
+        @Test
+        void anAdminDisconnectsAnAccountAndItsConversationsStayUnlinked() throws Exception {
+            Seeded s = seedAcme();
+            MetaConnectedAccount account = connectAccount(s.acme(), s.admin(), "ig-" + UUID.randomUUID(), "ig-token");
+            Conversation conversation = new Conversation(s.acme(), Channel.INSTAGRAM, "thread-" + UUID.randomUUID());
+            conversation.linkToInstagramAccount(account);
+            conversation = conversations.saveAndFlush(conversation);
+
+            mvc.perform(delete(accountPath(s.acme(), account)).header(AUTH, bearer(s.admin())))
+                    .andExpect(status().isNoContent());
+
+            verify(instagram).unsubscribeFromWebhooks(account.getExternalAccountId(), "ig-token");
+            assertTrue(accounts.findById(account.getId()).isEmpty());
+            assertNull(
+                    conversations.findById(conversation.getId()).orElseThrow().getInstagramAccount());
+        }
+
+        @Test
+        void anAgentIsForbidden() throws Exception {
+            Seeded s = seedAcme();
+            MetaConnectedAccount account = connectAccount(s.acme(), s.admin(), "ig-" + UUID.randomUUID(), "ig-token");
+
+            mvc.perform(delete(accountPath(s.acme(), account)).header(AUTH, bearer(s.agent())))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void anotherOrganizationsAccountIsNotFoundAndStays() throws Exception {
+            Seeded s = seedAcme();
+            Organization other = organization("Other");
+            User otherAdmin = newUser(Roles.ADMIN);
+            join(other, otherAdmin, Roles.ADMIN);
+            MetaConnectedAccount theirs = connectAccount(other, otherAdmin, "ig-" + UUID.randomUUID(), "ig-token");
+
+            mvc.perform(delete(accountPath(s.acme(), theirs)).header(AUTH, bearer(s.admin())))
+                    .andExpect(status().isNotFound());
+            assertTrue(accounts.findById(theirs.getId()).isPresent());
+        }
+
+        @Test
+        void anUnauthenticatedCallerGetsUnauthorized() throws Exception {
+            Seeded s = seedAcme();
+            MetaConnectedAccount account = connectAccount(s.acme(), s.admin(), "ig-" + UUID.randomUUID(), "ig-token");
+
+            mvc.perform(delete(accountPath(s.acme(), account))).andExpect(status().isUnauthorized());
         }
     }
 }
