@@ -96,10 +96,33 @@ To go back to an older version, merge a revert of the bad change into `main`; th
 ```bash
 cd /opt/connecta
 docker compose --env-file .env -f docker-compose.prod.yml ps
-docker compose --env-file .env -f docker-compose.prod.yml logs -f --tail 100 app     # or caddy, frontend, postgres, minio
+docker compose --env-file .env -f docker-compose.prod.yml logs -f --tail 100 app     # or caddy, frontend, postgres, rabbitmq, minio
 ```
 Logs rotate (3 files of 10 MB per container). `/actuator/*` is not reachable from the internet; check health on the server with
 `docker inspect -f '{{.State.Health.Status}}' connecta-app`.
+
+## 6a. RabbitMQ
+RabbitMQ (`rabbitmq:4-alpine`, container `connecta-rabbitmq`) is the broker for the webhook queue and, later, the outgoing send jobs.
+- **What it carries:** only ids of stored webhook events (and later send-job ids). The payloads stay in PostgreSQL, so the
+  broker holds no customer data of its own.
+- **Settings** (in `/opt/connecta/.env`): `RABBITMQ_PASSWORD` is required, with no default: the first deploy fails with
+  "set RABBITMQ_PASSWORD" until it is added. `RABBITMQ_USER` (default `connecta`) and `WEBHOOK_CONSUMERS` (default 2) are optional.
+  The login is created when the volume is first used; to change the password later run
+  `docker exec connecta-rabbitmq rabbitmqctl change_password <user> <new>` (and update `.env`), or recreate the volume.
+- **No published port.** Only the backend reaches it over the `connecta` network.
+- **Data:** named volume `rabbitmq-data` (`/var/lib/rabbitmq`). A redeploy or restart keeps the queues. Back it up by stopping
+  the broker and archiving the volume (the volume name is prefixed with the compose project, see `docker volume ls`):
+  ```bash
+  docker compose --env-file .env -f docker-compose.prod.yml stop rabbitmq
+  docker run --rm -v connecta_rabbitmq-data:/d -v "$PWD":/b alpine tar czf /b/rabbitmq-data.tgz -C /d .
+  docker compose --env-file .env -f docker-compose.prod.yml start rabbitmq
+  ```
+  Losing the volume loses no customer data: the events are still in PostgreSQL and the sweeper publishes them again.
+- **Memory:** about 150-300 MB. Check the VPS has room (`free -m`) before the first deploy.
+- **If the broker is down:** received webhook events wait in PostgreSQL and a sweeper republishes them once the broker is
+  back. The health endpoint stays green. Check with `docker inspect -f '{{.State.Health.Status}}' connecta-rabbitmq`.
+- **Deploy and rollback:** the workflow runs `pull` and `up -d --remove-orphans` on the whole compose file and lists no
+  services, so it needs no change. The first deploy after this lands fails until `RABBITMQ_PASSWORD` is in the env file.
 
 ## 7. Meta and other manual settings
 - Webhook callback URL: `https://<API_DOMAIN>/api/meta/webhooks`, verify token = `META_WEBHOOK_VERIFY_TOKEN`.
@@ -123,8 +146,8 @@ Safe (nothing to configure):
 - **One history import per account across instances**: a lock named after the account id; a second import of the same
   account gets `HistoryImportInProgressException` (the sync skips the account), on any instance. The startup catch-up is not locked as a
   whole: each instance submits the unfinished accounts and this per-account lock lets only one of them run.
-- **The webhook queue** (`WebhookEventWorker`) needs no job lock: it claims rows with `FOR UPDATE SKIP LOCKED`, so
-  instances share the backlog without taking the same event.
+- **The webhook consumers** (`WebhookEventConsumer`) need no job lock: each takes an event with `FOR UPDATE SKIP LOCKED`, so
+  instances share the queue without processing the same event. The sweeper and the retention job each hold a job lock.
 
 Not yet safe (run a single instance, or route realtime traffic to one):
 - **Realtime (WebSocket)**: the session registry and the one-time connection tickets are in the memory of one

@@ -47,7 +47,7 @@ const sendErrorMessage = (error: unknown) =>
     ? error.message
     : actionErrorMessage(error);
 
-/** Sends a reply. On failure the typed text is echoed back so the agent can retry. */
+/** Queues a reply. On failure the typed text is echoed back so the agent can retry. */
 export async function sendMessageAction(
   orgId: string,
   conversationId: string,
@@ -72,9 +72,22 @@ export async function sendMessageAction(
   } catch (error) {
     return { message: sendErrorMessage(error), values: { text } };
   }
-  revalidatePath(path);
-  revalidatePath(`/organizations/${orgId}/inbox`);
+  // No revalidation: the saved message reaches open pages through the realtime event, and the thread already
+  // shows it. Re-rendering the page here made every send wait for it, so quick replies queued behind each other.
   return {};
+}
+
+/** Sends an earlier message's text again as a new message; the original is never edited. */
+export async function resendMessageAction(
+  orgId: string,
+  conversationId: string,
+  text: string,
+): Promise<OrgActionState> {
+  const form = new FormData();
+  form.set("text", text);
+  const result = await sendMessageAction(orgId, conversationId, {}, form);
+  const message = result.message ?? result.errors?.text;
+  return message ? { message } : {};
 }
 
 /** Sends one file as its own message. The file is checked again here: the browser's check can be skipped. */

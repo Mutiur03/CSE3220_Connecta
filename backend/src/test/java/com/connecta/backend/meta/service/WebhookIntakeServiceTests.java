@@ -15,15 +15,18 @@ import com.connecta.backend.meta.domain.MetaWebhookEvent;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.repository.MetaWebhookEventRepository;
 import com.connecta.backend.support.TestClock;
+import com.connecta.backend.support.TestUsers;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
+import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import tools.jackson.databind.ObjectMapper;
 
 class WebhookIntakeServiceTests {
@@ -34,19 +37,27 @@ class WebhookIntakeServiceTests {
     private static final String PAGE_BODY = "{\"object\":\"page\",\"entry\":[{\"id\":\"1\"}]}";
     private static final String INSTAGRAM_BODY = "{\"object\":\"instagram\",\"entry\":[{\"id\":\"2\"}]}";
 
+    private static final UUID STORED_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e1");
+
     private MetaWebhookEventRepository events;
+    private ApplicationEventPublisher publisher;
     private WebhookIntakeService service;
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
         events = mock(MetaWebhookEventRepository.class);
-        when(events.save(any(MetaWebhookEvent.class))).thenAnswer(call -> call.getArgument(0));
+        publisher = mock(ApplicationEventPublisher.class);
+        when(events.save(any(MetaWebhookEvent.class))).thenAnswer(call -> {
+            MetaWebhookEvent event = call.getArgument(0);
+            TestUsers.set(event, "id", STORED_ID);
+            return event;
+        });
         WebhookSignatureVerifier verifier = new WebhookSignatureVerifier(
                 new MetaProperties("app", PAGE_SECRET, null, "config", "https://api.example.com", "unused"),
                 new InstagramProperties("ig-app", INSTAGRAM_SECRET));
         service = new WebhookIntakeService(verifier, new MetaWebhookProperties(VERIFY_TOKEN), events,
-                new ObjectMapper(), TestClock.FIXED, meters);
+                new ObjectMapper(), TestClock.FIXED, meters, publisher);
     }
 
     private static String sign(String secret, String body) {
@@ -75,6 +86,20 @@ class WebhookIntakeServiceTests {
             assertEquals(WebhookObject.PAGE, captor.getValue().getObject());
             assertEquals(PAGE_BODY, captor.getValue().getPayload());
             assertEquals(TestClock.NOW, captor.getValue().getReceivedAt());
+        }
+
+        @Test
+        void announcesTheStoredEventSoThePublishWaitsForTheCommit() {
+            service.receive(PAGE_BODY, sign(PAGE_SECRET, PAGE_BODY));
+
+            verify(publisher).publishEvent(new WebhookEventStored(STORED_ID));
+        }
+
+        @Test
+        void aRejectedDeliveryAnnouncesNothing() {
+            assertThrows(InvalidWebhookSignatureException.class, () -> service.receive(PAGE_BODY, null));
+
+            verify(publisher, never()).publishEvent(any(Object.class));
         }
 
         @Test
@@ -171,7 +196,7 @@ class WebhookIntakeServiceTests {
                     new WebhookSignatureVerifier(
                             new MetaProperties("", "", null, "", "", "unused"), new InstagramProperties("", "")),
                     new MetaWebhookProperties(""), events, new ObjectMapper(), TestClock.FIXED,
-                    meters);
+                    meters, publisher);
 
             assertThrows(WebhookVerificationFailedException.class,
                     () -> unconfigured.confirmSubscription("subscribe", "", "12345"));

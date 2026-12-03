@@ -383,15 +383,30 @@ describe("MessageList", () => {
       expect(html({ messages: [out({})] })).toContain("Sent");
     });
 
-    it("marks only the last message of a group", () => {
+    it("marks a group once when every message has the same status", () => {
       const markup = html({
         messages: [
           out({ id: "2", status: "READ", sentAt: "2026-06-01T10:01:00Z" }),
-          out({ id: "1", status: "SENT" }),
+          out({ id: "1", status: "READ" }),
         ],
       });
       expect(markup.match(/Read/g)).toHaveLength(1);
-      expect(markup).not.toContain("Sent<");
+    });
+
+    it("marks the end of each run of equal status, then the group footer", () => {
+      const at = (minute: number) => `2026-06-01T10:0${minute}:00Z`;
+      const markup = html({
+        messages: [
+          out({ id: "5", status: "QUEUED", sentAt: at(5) }),
+          out({ id: "4", status: "QUEUED", sentAt: at(4) }),
+          out({ id: "3", status: "SENT", sentAt: at(3) }),
+          out({ id: "2", status: "DELIVERED", sentAt: at(2) }),
+          out({ id: "1", status: "DELIVERED", sentAt: at(1) }),
+        ],
+      });
+      expect(markup.match(/Delivered/g)).toHaveLength(1);
+      expect(markup.match(/Sent</g)).toHaveLength(1);
+      expect(markup.match(/Queued/g)).toHaveLength(1);
     });
 
     it("shows a failed send as not sent, with the reason and Copy text", () => {
@@ -414,13 +429,36 @@ describe("MessageList", () => {
       expect(markup).toContain("Meta could not deliver this message");
     });
 
-    it("says a pending send is not confirmed and offers no copy", () => {
-      const markup = html({ messages: [out({ status: "PENDING" })] });
-      expect(markup).toContain("Not confirmed");
-      expect(markup).toContain(
-        "Meta did not confirm this message. Check before sending again.",
+    it("says an uncertain send may not have been delivered, with copy and no resend by default", () => {
+      const markup = html({ messages: [out({ status: "UNCERTAIN" })] });
+      expect(markup).toContain("May not have been delivered");
+      expect(markup).toContain("Check the app before sending again");
+      expect(markup).toContain("Copy text");
+      expect(markup).toContain("border-line-strong");
+      expect(markup).not.toContain("Resend");
+    });
+
+    it("offers Resend on failed and uncertain text, not on media or inbound", () => {
+      const resend = async () => ({});
+      const markup = html({
+        resend,
+        messages: [
+          out({ id: "1", status: "FAILED" }),
+          out({ id: "2", status: "UNCERTAIN" }),
+          out({ id: "3", status: "FAILED", attachments: [file({})] }),
+        ],
+      });
+      expect(markup.match(/Resending…/g)).toHaveLength(2);
+    });
+
+    it("shows a queued and a sending message with their own mark", () => {
+      expect(html({ messages: [out({ status: "QUEUED" })] })).toContain(
+        "Queued",
       );
-      expect(markup).not.toContain("Copy text");
+      const sending = html({ messages: [out({ status: "SENDING" })] });
+      expect(sending).toContain("Sending");
+      expect(sending).not.toContain("Sent");
+      expect(sending).not.toContain("border-dashed");
     });
 
     it("labels an outbound message with no sender as sent outside Connecta", () => {

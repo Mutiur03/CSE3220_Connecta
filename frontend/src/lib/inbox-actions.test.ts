@@ -69,12 +69,11 @@ describe("sendMessageAction", () => {
   };
   const send = (text: string) => sendMessageAction("o1", "c1", {}, form(text));
 
-  it("sends the trimmed text and refreshes the thread and the list", async () => {
+  it("sends the trimmed text and leaves refreshing to the realtime event", async () => {
     api.sendMessage.mockResolvedValue({});
     expect(await send("  hi  ")).toEqual({});
     expect(api.sendMessage).toHaveBeenCalledWith("tok", "o1", "c1", "hi");
-    expect(revalidatePath).toHaveBeenCalledWith("/organizations/o1/inbox/c1");
-    expect(revalidatePath).toHaveBeenCalledWith("/organizations/o1/inbox");
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("rejects blank and too long text on the field without calling the API", async () => {

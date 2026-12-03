@@ -9,7 +9,9 @@ import ContactDetailsPane from "@/components/contact-details-pane";
 import InboxListPane from "@/components/inbox-list-pane";
 import InboxShell from "@/components/inbox-shell";
 import MarkReadOnOpen from "@/components/mark-read-on-open";
-import MessageList from "@/components/message-list";
+import OptimisticThread, {
+  ThreadMessages,
+} from "@/components/optimistic-thread";
 import OrgActionButton from "@/components/org-action-button";
 import RealtimeInboxRefresher from "@/components/realtime-inbox-refresher";
 import ReplyComposer from "@/components/reply-composer";
@@ -26,6 +28,7 @@ import { MAX_PAGE_SIZE } from "@/lib/org-api";
 import { section } from "@/lib/inventory-view";
 import {
   markConversationUnreadAction,
+  resendMessageAction,
   sendAttachmentAction,
   sendMessageAction,
   setConversationStatusAction,
@@ -62,7 +65,7 @@ export default async function ConversationPage({
   if (!isUuid(id) || !isUuid(conversationId)) notFound();
   const query = await searchParams;
   const history = parsePageParam(query.history);
-  const { accessToken } = await loadSession(id);
+  const { user, accessToken } = await loadSession(id);
   // Only an admin may list the team and the history, so only then are those requests made; they run in
   // parallel with the rest, and each section fails on its own.
   const admin = loadOrganization(id).then(
@@ -201,40 +204,57 @@ export default async function ConversationPage({
         </span>
       </header>
 
-      {/* column-reverse starts the scroll at the newest message, with no script. */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain">
-        <div className="mx-auto w-full max-w-[680px] px-4 py-6">
-          <MessageList
-            messages={messages.content}
-            now={new Date()}
-            olderHref={hasOlder ? historyLink(history + 1) : undefined}
-            newerHref={history > 0 ? historyLink(history - 1) : undefined}
-            appName={INBOX_CHANNEL_LABELS[conversation.channel]}
-          />
+      <OptimisticThread
+        key={conversationId}
+        orgId={id}
+        conversationId={conversationId}
+        messages={messages.content}
+        live={history === 0}
+        sender={{ id: user.id, name: user.fullName }}
+      >
+        {/* column-reverse starts the scroll at the newest message, with no script. */}
+        <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain">
+          <div className="mx-auto w-full max-w-[680px] px-4 py-6">
+            <ThreadMessages
+              now={new Date()}
+              resend={resendMessageAction.bind(null, id, conversationId)}
+              olderHref={hasOlder ? historyLink(history + 1) : undefined}
+              newerHref={history > 0 ? historyLink(history - 1) : undefined}
+              appName={INBOX_CHANNEL_LABELS[conversation.channel]}
+            />
+          </div>
         </div>
-      </div>
 
-      <div className="px-4 pt-1 pb-4">
-        <ChannelHealthBanner
-          health={conversation.channelHealth}
-          orgId={id}
-          isAdmin={await admin}
-        />
-        <div className="mx-auto w-full max-w-[680px]">
-          <ReplyComposer
-            action={sendMessageAction.bind(null, id, conversationId)}
-            attachAction={sendAttachmentAction.bind(null, id, conversationId)}
-            productShare={{
-              search: searchShareProductsAction.bind(null, id, conversationId),
-              preview: previewProductShareAction.bind(null, id, conversationId),
-              send: sendProductShareAction.bind(null, id, conversationId),
-            }}
-            eligibility={conversation.replyEligibility}
-            windowEndsAt={conversation.replyWindowEndsAt}
-            recipient={`${participantsLabel(conversation.participants)} on ${INBOX_CHANNEL_LABELS[conversation.channel]}`}
+        <div className="px-4 pt-1 pb-4">
+          <ChannelHealthBanner
+            health={conversation.channelHealth}
+            orgId={id}
+            isAdmin={await admin}
           />
+          <div className="mx-auto w-full max-w-[680px]">
+            <ReplyComposer
+              action={sendMessageAction.bind(null, id, conversationId)}
+              attachAction={sendAttachmentAction.bind(null, id, conversationId)}
+              productShare={{
+                search: searchShareProductsAction.bind(
+                  null,
+                  id,
+                  conversationId,
+                ),
+                preview: previewProductShareAction.bind(
+                  null,
+                  id,
+                  conversationId,
+                ),
+                send: sendProductShareAction.bind(null, id, conversationId),
+              }}
+              eligibility={conversation.replyEligibility}
+              windowEndsAt={conversation.replyWindowEndsAt}
+              recipient={`${participantsLabel(conversation.participants)} on ${INBOX_CHANNEL_LABELS[conversation.channel]}`}
+            />
+          </div>
         </div>
-      </div>
+      </OptimisticThread>
     </InboxShell>
   );
 }

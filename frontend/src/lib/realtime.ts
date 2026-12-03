@@ -1,11 +1,14 @@
 // Pure logic for the live inbox socket (backend protocol: README "Realtime"). No React here, so it
 // is testable with a fake socket and fake timers.
 
+import type { Message } from "./inbox-api";
+
 export type RealtimeEvent = {
   type:
     | "message.created"
     | "participant.updated"
     | "conversation.assigned"
+    | "message.status"
     | "inbox.refresh";
   /** Empty for inbox.refresh (many conversations changed: a history import). */
   conversationId: string;
@@ -14,6 +17,14 @@ export type RealtimeEvent = {
   channel: string;
   direction: string;
   newConversation: boolean;
+  /** message.status only: the new status of one message, or of every message a receipt covers. */
+  status?: string;
+  /** message.status only: why a FAILED message was refused. */
+  failureReason?: string | null;
+  /** message.status only: a receipt (no messageId) covers every outbound message sent up to this ISO instant. */
+  upTo?: string | null;
+  /** message.created only: the message itself, so an open thread can show it without a reload. */
+  message?: Message | null;
 };
 
 export type SocketLike = {
@@ -90,6 +101,20 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
       newConversation: false,
     };
   }
+  if (e.type === "message.status" && typeof e.status === "string") {
+    return {
+      type: e.type,
+      conversationId: e.conversationId,
+      messageId: typeof e.messageId === "string" ? e.messageId : "",
+      channel: "",
+      direction: "",
+      newConversation: false,
+      status: e.status,
+      failureReason:
+        typeof e.failureReason === "string" ? e.failureReason : null,
+      upTo: typeof e.upTo === "string" ? e.upTo : null,
+    };
+  }
   if (e.type !== "message.created" || typeof e.messageId !== "string") {
     return null;
   }
@@ -100,12 +125,27 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
     channel: String(e.channel ?? ""),
     direction: String(e.direction ?? ""),
     newConversation: e.newConversation === true,
+    message: asMessage(e.message),
   };
+}
+
+/** The pushed message when it has the fields the thread reads, else null (the thread then reloads instead). */
+function asMessage(value: unknown): Message | null {
+  if (typeof value !== "object" || value === null) return null;
+  const m = value as Record<string, unknown>;
+  return typeof m.id === "string" &&
+    typeof m.sentAt === "string" &&
+    (m.direction === "INBOUND" || m.direction === "OUTBOUND") &&
+    Array.isArray(m.attachments)
+    ? (m as unknown as Message)
+    : null;
 }
 
 /** The list (no conversation) wants every event; a thread only its own conversation's. */
 export function isRelevant(event: RealtimeEvent, conversationId?: string) {
   if (event.type === "inbox.refresh") return true;
+  // A status move names the message and its new status: the open thread patches it in place, nothing reloads.
+  if (event.type === "message.status") return false;
   return !conversationId || event.conversationId === conversationId;
 }
 

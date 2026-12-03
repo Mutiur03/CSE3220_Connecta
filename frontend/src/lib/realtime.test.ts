@@ -97,6 +97,49 @@ describe("parseRealtimeEvent", () => {
   });
 });
 
+describe("message.status frames", () => {
+  it("parses a one-message move with its status and failure reason", () => {
+    expect(
+      parseRealtimeEvent(
+        '{"type":"message.status","conversationId":"c1","messageId":"m1","status":"FAILED","failureReason":"WINDOW_CLOSED","upTo":null}',
+      ),
+    ).toMatchObject({
+      type: "message.status",
+      conversationId: "c1",
+      messageId: "m1",
+      status: "FAILED",
+      failureReason: "WINDOW_CLOSED",
+      upTo: null,
+    });
+  });
+
+  it("parses a receipt: no message id, a time it covers", () => {
+    expect(
+      parseRealtimeEvent(
+        '{"type":"message.status","conversationId":"c1","messageId":null,"status":"READ","failureReason":null,"upTo":"2026-06-01T10:00:05Z"}',
+      ),
+    ).toMatchObject({
+      messageId: "",
+      status: "READ",
+      upTo: "2026-06-01T10:00:05Z",
+    });
+  });
+
+  it("drops a frame without a status", () => {
+    expect(
+      parseRealtimeEvent('{"type":"message.status","conversationId":"c1"}'),
+    ).toBeNull();
+  });
+
+  it("is never a reason to reload: the thread patches it in place", () => {
+    const moved = parseRealtimeEvent(
+      '{"type":"message.status","conversationId":"c1","messageId":"m1","status":"SENT"}',
+    )!;
+    expect(isRelevant(moved)).toBe(false);
+    expect(isRelevant(moved, "c1")).toBe(false);
+  });
+});
+
 describe("isRelevant", () => {
   const event = parseRealtimeEvent(frame("c1"))!;
   it("matches everything for the list and only its own conversation for a thread", () => {

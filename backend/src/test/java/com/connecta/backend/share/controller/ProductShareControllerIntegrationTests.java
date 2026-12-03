@@ -14,8 +14,6 @@ import com.connecta.backend.inbox.dto.SendMessageRequest;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.meta.service.ChannelTokenExpiredException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
-import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
-import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.org.service.NotAMemberException;
 import com.connecta.backend.product.service.ProductNotFoundException;
@@ -40,7 +38,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Sharing a product with the service mocked: 201 body, 401, ADMIN and AGENT allowed, 400, 404s, 422, 502 and 504. */
+/** Sharing a product with the service mocked: 201 body, 401, ADMIN and AGENT allowed, 400, 404s and 422. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
@@ -148,23 +146,6 @@ class ProductShareControllerIntegrationTests {
         when(shares.share(any(), any(), any(), any(), any())).thenThrow(new ChannelNotConnectedException());
 
         mvc.perform(share(agent, body("Hi"))).andExpect(status().isUnprocessableEntity());
-    }
-
-    @Test
-    void aMetaFailureIs502() throws Exception {
-        when(shares.share(any(), any(), any(), any(), any())).thenThrow(new ChannelSendFailedException("meta"));
-
-        mvc.perform(share(agent, body("Hi"))).andExpect(status().isBadGateway());
-    }
-
-    @Test
-    void anUnconfirmedDeliveryIs504AskingToCheckBeforeSharingAgain() throws Exception {
-        when(shares.share(any(), any(), any(), any(), any()))
-                .thenThrow(new ChannelDeliveryUnknownException(new IOException("meta")));
-
-        mvc.perform(share(agent, body("Hi")))
-                .andExpect(status().isGatewayTimeout())
-                .andExpect(jsonPath("$.detail").value("Delivery not confirmed. Check the conversation before sending again."));
     }
 
     @Test

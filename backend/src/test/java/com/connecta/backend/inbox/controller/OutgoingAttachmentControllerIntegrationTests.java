@@ -24,8 +24,6 @@ import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.EmptyAttachmentException;
 import com.connecta.backend.inbox.service.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.UnsupportedAttachmentTypeException;
-import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
-import com.connecta.backend.meta.service.ChannelSendFailedException;
 import com.connecta.backend.meta.service.TokenDecryptionException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.meta.service.UnsupportedAttachmentException;
@@ -51,8 +49,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 
 /**
- * Sending a file with the service mocked: 201 with Location and the attachment, ADMIN and AGENT allowed, 401,
- * a non-member and another tenant 404, and the problem detail of every refusal (400, 413, 415, 422, 502).
+ * Sending a file with the service mocked: 202 with the queued message and the attachment, ADMIN and AGENT allowed, 401,
+ * a non-member and another tenant 404, and the problem detail of every refusal (400, 413, 415, 422).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -88,7 +86,7 @@ class OutgoingAttachmentControllerIntegrationTests {
     private MessageResponse sent(User by) {
         AttachmentResponse file = new AttachmentResponse(UUID.randomUUID(), AttachmentKind.IMAGE, null, fileId,
                 "cat.png", "image/png");
-        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, MessageStatus.SENT, null, "[Photo]",
+        return new MessageResponse(UUID.randomUUID(), MessageDirection.OUTBOUND, MessageStatus.QUEUED, null, "[Photo]",
                 Instant.parse("2026-11-24T10:00:00Z"), by.getId(), by.getFullName(), List.of(file));
     }
 
@@ -97,15 +95,16 @@ class OutgoingAttachmentControllerIntegrationTests {
     }
 
     @Test
-    void anAgentSendsAFileAndGets201WithLocationAndTheAttachment() throws Exception {
+    void anAgentSendsAFileAndGets202WithTheQueuedMessageAndTheAttachment() throws Exception {
         MessageResponse response = sent(agent);
         when(attachments.send(eq(agent.getId().toString()), eq(orgId), eq(conversationId),
                 argThat(upload -> Arrays.equals(PNG, upload.bytes()) && "image/png".equals(upload.contentType())
                         && "cat.png".equals(upload.fileName())))).thenReturn(response);
 
         mvc.perform(upload(agent, png))
-                .andExpect(status().isCreated())
-                .andExpect(header().string("Location", messagesUrl + "/" + response.id()))
+                .andExpect(status().isAccepted())
+                .andExpect(header().doesNotExist("Location"))
+                .andExpect(jsonPath("$.status").value("QUEUED"))
                 .andExpect(jsonPath("$.text").value("[Photo]"))
                 .andExpect(jsonPath("$.direction").value("OUTBOUND"))
                 .andExpect(jsonPath("$.senderId").value(agent.getId().toString()))
@@ -121,7 +120,7 @@ class OutgoingAttachmentControllerIntegrationTests {
         when(attachments.send(eq(admin.getId().toString()), eq(orgId), eq(conversationId), any()))
                 .thenReturn(sent(admin));
 
-        mvc.perform(upload(admin, png)).andExpect(status().isCreated());
+        mvc.perform(upload(admin, png)).andExpect(status().isAccepted());
     }
 
     @Test
@@ -204,25 +203,6 @@ class OutgoingAttachmentControllerIntegrationTests {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.detail").value(reason));
-    }
-
-    @Test
-    void aMetaFailureIs502WithoutMetasDetail() throws Exception {
-        refuses(new ChannelSendFailedException("secret detail"));
-
-        mvc.perform(upload(agent, png))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.detail").value("Meta could not deliver the message. Try again."));
-    }
-
-    @Test
-    void anUnconfirmedDeliveryIs504AskingToCheckBeforeSendingAgain() throws Exception {
-        refuses(new ChannelDeliveryUnknownException(new IOException("secret detail")));
-
-        mvc.perform(upload(agent, png))
-                .andExpect(status().isGatewayTimeout())
-                .andExpect(jsonPath("$.status").value(504))
-                .andExpect(jsonPath("$.detail").value("Delivery not confirmed. Check the conversation before sending again."));
     }
 
     @Test

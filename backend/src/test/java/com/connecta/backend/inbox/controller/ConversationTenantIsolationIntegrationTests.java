@@ -299,9 +299,9 @@ class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
         @Test
         void aStillSendsOnItsOwnConversationExactlyOnce() throws Exception {
             mvc.perform(json(post(conversation(orgA) + "/messages"), asA(), "{\"text\":\"hi\"}"))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isAccepted());
 
-            assertEquals(1, meta.sends());
+            assertEquals(0, meta.sends(), "queued, not sent in the request");
             assertEquals(messagesBefore + 1, messages.count());
         }
 

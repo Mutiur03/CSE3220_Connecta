@@ -6,7 +6,6 @@ import com.connecta.backend.inbox.domain.ConversationParticipant;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.domain.MessageDirection;
-import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.domain.Participant;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
@@ -33,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  * duplicate webhook delivery leaves the stored row alone.
  * A live customer message marks the conversation unread; history imports leave the read state alone.
  * Every lookup is scoped by organization, so another tenant's rows are never read or reused.
- * An outbound message (echo or sync) that matches a PENDING send of the same conversation (same text, within
+ * An outbound message (echo or sync) that matches a SENDING or UNCERTAIN send of the same conversation (same text, within
  * {@link OutgoingMessageRecorder#ECHO_MATCH_WINDOW}) confirms that row instead of adding a second one: it gets
  * Meta's id and becomes SENT.
  */
@@ -110,8 +109,9 @@ public class IncomingMessageService {
         if (incoming.direction() != NormalizedMessage.Direction.OUTBOUND) {
             return Optional.empty();
         }
-        return messages.findFirstByOrganizationIdAndConversationIdAndStatusAndBodyAndSentAtBetweenOrderBySentAtAsc(
-                conversation.getOrganization().getId(), conversation.getId(), MessageStatus.PENDING, incoming.text(),
+        return messages.findFirstByOrganizationIdAndConversationIdAndStatusInAndBodyAndSentAtBetweenOrderBySentAtAsc(
+                conversation.getOrganization().getId(), conversation.getId(), Message.AWAITING_CONFIRMATION,
+                incoming.text(),
                 incoming.sentAt().minus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW),
                 incoming.sentAt().plus(OutgoingMessageRecorder.ECHO_MATCH_WINDOW));
     }

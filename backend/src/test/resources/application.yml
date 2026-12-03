@@ -5,7 +5,22 @@ spring:
   autoconfigure:
     exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration
 
+  # Tests never connect to a broker: the webhook consumer stays stopped, and a publish fails fast and is logged.
+  # The Testcontainers broker test overrides this.
+  rabbitmq:
+    host: localhost
+    port: 1
+    connection-timeout: 500ms
+    publisher-confirm-type: correlated
+    listener:
+      simple:
+        auto-startup: false
+
 management:
+  health:
+    # No broker in tests: the broker indicator would turn /actuator/health red (as in the real application.yml).
+    rabbit:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -58,6 +73,12 @@ app:
       app-secret: test-instagram-app-secret
     webhook:
       verify-token: test-webhook-verify-token
-      # Tests run the webhook worker by hand (WebhookEventWorker.processPending); the schedule waits an hour.
-      worker:
-        delay: 1h
+      # Tests drive the webhook consumer, sweeper and retention by hand; their schedules wait an hour.
+      sweep:
+        interval: 1h
+      retention:
+        interval: 1h
+  # Tests drive the outbound consumer and sweeper by hand; the sweep waits an hour.
+  outbound:
+    sweep:
+      interval: 1h
