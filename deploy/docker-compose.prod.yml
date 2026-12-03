@@ -101,12 +101,19 @@ services:
       META_HIDE_VIEW_ONCE: ${META_HIDE_VIEW_ONCE:-false}
       META_HUMAN_AGENT_MESSENGER_APPROVED: ${META_HUMAN_AGENT_MESSENGER_APPROVED:-false}
       META_HUMAN_AGENT_INSTAGRAM_APPROVED: ${META_HUMAN_AGENT_INSTAGRAM_APPROVED:-false}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USER: ${RABBITMQ_USER:-connecta}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+      WEBHOOK_CONSUMERS: ${WEBHOOK_CONSUMERS:-2}
       PRESENCE_GRACE_PERIOD: ${PRESENCE_GRACE_PERIOD:-60s}
       PRESENCE_HEARTBEAT_INTERVAL: ${PRESENCE_HEARTBEAT_INTERVAL:-30s}
       # One JSON object per log line (filter with jq); LOG_FORMAT=ecs switches the JSON dialect.
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-logstash}
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
@@ -127,6 +134,27 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
+      retries: 10
+    networks: [connecta]
+    logging: *logging
+
+  # Message broker (webhook and send queues). Not published; only the app reaches it. Data in the rabbitmq-data volume.
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    container_name: connecta-rabbitmq
+    # Fixed hostname: the data directory is named after the node (rabbit@hostname), so a recreated container
+    # keeps its queues only if the hostname stays the same.
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-connecta}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
       retries: 10
     networks: [connecta]
     logging: *logging
@@ -175,5 +203,6 @@ networks:
 volumes:
   postgres-data:
   minio-data:
+  rabbitmq-data:
   caddy-data:
   caddy-config:
