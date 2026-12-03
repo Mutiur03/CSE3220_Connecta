@@ -249,7 +249,7 @@ export default function MessageList({
                       : "items-start self-start"
                   }`}
                 >
-                  {group.messages.map((message) => {
+                  {group.messages.map((message, index) => {
                     const problem = sendProblem(message, group.outbound);
                     return (
                       <Fragment key={message.id}>
@@ -273,6 +273,15 @@ export default function MessageList({
                           ))}
                           {caption(message, appName)}
                         </LocalTitled>
+                        {group.outbound &&
+                          !problem &&
+                          message !== last &&
+                          deliveryStatus(message) !==
+                            deliveryStatus(group.messages[index + 1]) && (
+                            <p className="flex justify-end text-caption text-secondary">
+                              <DeliveryMark status={deliveryStatus(message)} />
+                            </p>
+                          )}
                         {problem && (
                           <SendProblem
                             status={problem}

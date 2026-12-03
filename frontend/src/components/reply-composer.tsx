@@ -21,7 +21,8 @@ import EmojiPicker from "./emoji-picker";
 import { Alert } from "./ui/alert";
 import { MicrophoneIcon, PaperclipIcon, SendIcon } from "./icons";
 import { LocalTime } from "./local-time";
-import { Button, PendingLabel } from "./ui/button";
+import { Button } from "./ui/button";
+import { usePendingReplies } from "./optimistic-thread";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
@@ -105,6 +106,9 @@ export default function ReplyComposer({
   const [fileError, setFileError] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const [dragging, setDragging] = useState(false);
+  const replies = usePendingReplies();
+  // Sends run one after another, so the ids of the replies shown on submit are taken in the same order.
+  const shownIds = useRef<string[]>([]);
   const [state, formAction, pending] = useActionState(
     async (previous: OrgActionState, formData: FormData) => {
       setFileError(undefined);
@@ -126,19 +130,26 @@ export default function ReplyComposer({
           message: `The file was sent, but the text was not. ${reason}`.trim(),
         };
       }
+      // The box was emptied on submit so the next reply starts clean; a refusal puts the text back unless new typing is there.
+      const sentText = String(formData.get("text") ?? "");
+      const pendingId = hasText ? shownIds.current.shift() : undefined;
       const next = await action(previous, formData);
-      if (!failed(next)) setText("");
+      if (failed(next)) {
+        if (pendingId) replies?.drop(pendingId);
+        setText((current) => current || sentText);
+      }
       return next;
     },
     {},
   );
 
-  // The box is disabled while sending, which drops its focus; give it back so typing can go on.
-  const wasPending = useRef(false);
+  // Only an upload locks the box: a text reply is queued at once, so the box stays usable while it goes.
+  const locked = pending && file !== null;
+  const wasLocked = useRef(false);
   useEffect(() => {
-    if (wasPending.current && !pending) boxRef.current?.focus();
-    wasPending.current = pending;
-  }, [pending]);
+    if (wasLocked.current && !locked) boxRef.current?.focus();
+    wasLocked.current = locked;
+  }, [locked]);
 
   // One file at a time: a new one replaces the old. A file that breaks a rule is not kept.
   const attach = (picked: File) => {
@@ -190,7 +201,7 @@ export default function ReplyComposer({
   const over = remaining < 0;
   const canSend =
     !blocked &&
-    !pending &&
+    !locked &&
     !micBusy &&
     !over &&
     (text.trim().length > 0 || file !== null);
@@ -269,6 +280,13 @@ export default function ReplyComposer({
     <form
       ref={formRef}
       action={formAction}
+      onSubmit={() => {
+        if (file) return;
+        // Not inside the action: an update made there waits for the whole send, and the reply should show now.
+        const sent = text.trim();
+        if (sent && replies) shownIds.current.push(replies.add(sent));
+        setText("");
+      }}
       noValidate
       className="flex flex-col gap-2"
     >
@@ -276,7 +294,7 @@ export default function ReplyComposer({
         Reply
       </label>
       <fieldset
-        disabled={pending || Boolean(blocked)}
+        disabled={Boolean(blocked) || locked}
         aria-describedby={blocked ? NOTICE_ID : undefined}
         data-dragging={dragging || undefined}
         onDragEnter={onDragOver}
@@ -423,7 +441,7 @@ export default function ReplyComposer({
             className="[&_svg]:size-3.5"
           >
             <SendIcon />
-            <PendingLabel pending={pending} busy="Sending…" idle="Send" />
+            Send
           </Button>
         </div>
       </fieldset>
