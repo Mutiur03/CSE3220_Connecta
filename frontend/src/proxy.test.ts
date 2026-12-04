@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "./proxy";
+
+const health = vi.hoisted(() => ({ backendIsUp: vi.fn() }));
+vi.mock("@/lib/backend-health", () => health);
+
+beforeEach(() => health.backendIsUp.mockResolvedValue(false));
 
 const SIGNED_OUT = "http://localhost:3000";
 const SIGNED_IN = { cookie: "access_token=a" };
@@ -72,10 +77,31 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBe(`${SIGNED_OUT}/`);
   });
 
-  it("keeps a signed-in visitor on /login when the backend was unreachable", async () => {
+  it("keeps a signed-in visitor on /login while the backend is still unreachable", async () => {
     const response = await run("/login?reason=unavailable", {
       cookie: "refresh_token=r",
     });
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("sends a signed-in visitor home once the backend answers again", async () => {
+    health.backendIsUp.mockResolvedValue(true);
+    const response = await run("/login?reason=unavailable", {
+      cookie: "refresh_token=r",
+    });
+    expect(response.headers.get("location")).toBe(`${SIGNED_OUT}/`);
+  });
+
+  it("drops the stale unavailable notice for a signed-out visitor once the backend is back", async () => {
+    health.backendIsUp.mockResolvedValue(true);
+    const response = await run("/login?reason=unavailable&next=%2Finbox");
+    expect(response.headers.get("location")).toBe(
+      `${SIGNED_OUT}/login?next=%2Finbox`,
+    );
+  });
+
+  it("keeps the unavailable notice for a signed-out visitor while the backend is down", async () => {
+    const response = await run("/login?reason=unavailable");
     expect(response.headers.get("location")).toBeNull();
   });
 

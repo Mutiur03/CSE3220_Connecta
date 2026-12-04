@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiError, type Tokens } from "@/lib/api";
+import { backendIsUp } from "@/lib/backend-health";
 import { clientHeadersFrom } from "@/lib/client-headers";
 import {
   isExpiringSoon,
@@ -30,8 +31,17 @@ export async function proxy(request: NextRequest) {
     request.cookies.has(ACCESS_COOKIE) || request.cookies.has(REFRESH_COOKIE);
   const onAuthPage = AUTH_PATHS.has(pathname);
   // The refresh route sends visitors here when the backend is down. Their cookies are kept, so
-  // without this flag the bounce below would send them straight back into the same refresh loop.
-  const backendDown = searchParams.get("reason") === UNAVAILABLE_REASON;
+  // while it is still down the bounce below must not send them straight back into the same refresh
+  // loop. Once it answers again the flag is stale: a signed-in visitor goes on, a signed-out one gets
+  // a clean login page.
+  const flagged = searchParams.get("reason") === UNAVAILABLE_REASON;
+  const backendDown = flagged && !(await backendIsUp());
+  if (flagged && !backendDown && !signedIn && pathname === "/login") {
+    const login = new URL("/login", request.url);
+    const next = searchParams.get("next");
+    if (next) login.searchParams.set("next", next);
+    return NextResponse.redirect(login);
+  }
 
   // Signed-out visitors see the landing page at "/", under the same URL.
   if (!signedIn && pathname === "/") {
