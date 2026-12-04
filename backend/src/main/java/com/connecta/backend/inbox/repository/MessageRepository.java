@@ -125,6 +125,13 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     /** How many replies are in {@code status}; the queue's partial indexes keep this to the unsent rows. */
     long countByStatus(MessageStatus status);
 
+    /** QUEUED replies that are not due yet: they wait for a retry (a due one is waiting for its turn instead). */
+    @Query("""
+            select count(m) from Message m
+            where m.status = com.connecta.backend.inbox.domain.MessageStatus.QUEUED
+              and m.nextAttemptAt > current_timestamp""")
+    long countRetryWaiting();
+
     /** When the oldest QUEUED reply was written, or null when none is waiting. */
     @Query("""
             select min(m.sentAt) from Message m

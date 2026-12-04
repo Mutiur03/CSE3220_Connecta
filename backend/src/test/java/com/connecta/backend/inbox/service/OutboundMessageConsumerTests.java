@@ -1,7 +1,9 @@
 package com.connecta.backend.inbox.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,7 +32,10 @@ import com.connecta.backend.meta.service.ChannelUnreachableException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.support.TestClock;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
@@ -88,7 +93,88 @@ class OutboundMessageConsumerTests {
         // Jitter fixed at its midpoint (a random 0.5), so a connect wait is exactly the scheduled one.
         RandomGenerator midpoint = () -> Long.MIN_VALUE;
         consumer = new OutboundMessageConsumer(queue, channels, attachmentChannels, eligibility, files,
-                new OutboundRetryPolicy(PROPERTIES, midpoint), TestClock.FIXED);
+                new OutboundRetryPolicy(PROPERTIES, midpoint), new OutboundDeliveryMetrics(meters), TestClock.FIXED);
+    }
+
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private final OutboundJob timed = new OutboundJob(messageId, organizationId, conversationId, "hello", 1, null,
+            null, TestClock.NOW.minusSeconds(3));
+
+    @Nested
+    class Metrics {
+
+        private Timer delivery(String outcome) {
+            return meters.find(OutboundDeliveryMetrics.DELIVERY).tag(OutboundDeliveryMetrics.OUTCOME_TAG, outcome)
+                    .timer();
+        }
+
+        @Test
+        void aSentReplyRecordsItsFirstQueueWaitAndItsDeliveryTime() {
+            claimed(timed);
+            textChannel();
+            when(client.send(thread, "hello", ReplyEligibility.STANDARD)).thenReturn("mid.1");
+            when(queue.markSent(timed, "mid.1")).thenReturn(true);
+
+            consumer.handle(messageId);
+
+            Timer wait = meters.get(OutboundDeliveryMetrics.QUEUE_WAIT).timer();
+            assertEquals(1, wait.count());
+            assertEquals(3000, wait.totalTime(TimeUnit.MILLISECONDS));
+            assertEquals(1, delivery("sent").count());
+        }
+
+        @Test
+        void aRetryClaimDoesNotRecordTheQueueWaitAgain() {
+            OutboundJob retry = new OutboundJob(messageId, organizationId, conversationId, "hello", 2, null, null,
+                    TestClock.NOW.minusSeconds(30));
+            claimed(retry);
+            textChannel();
+            when(client.send(thread, "hello", ReplyEligibility.STANDARD)).thenReturn("mid.1");
+            when(queue.markSent(retry, "mid.1")).thenReturn(true);
+
+            consumer.handle(messageId);
+
+            assertNull(meters.find(OutboundDeliveryMetrics.QUEUE_WAIT).timer());
+            assertEquals(30000, delivery("sent").totalTime(TimeUnit.MILLISECONDS));
+        }
+
+        @Test
+        void aFailedReplyRecordsAFailedDelivery() {
+            claimed(timed);
+            textChannel();
+            when(client.send(thread, "hello", ReplyEligibility.STANDARD))
+                    .thenThrow(new ChannelTokenExpiredException());
+            when(queue.fail(any(), any())).thenReturn(true);
+
+            consumer.handle(messageId);
+
+            assertEquals(1, delivery("failed").count());
+        }
+
+        @Test
+        void aReplyThatLostTheRaceIsNotRecorded() {
+            claimed(timed);
+            textChannel();
+            when(client.send(thread, "hello", ReplyEligibility.STANDARD)).thenReturn("mid.1");
+            when(queue.markSent(timed, "mid.1")).thenReturn(false);
+
+            consumer.handle(messageId);
+
+            assertNull(delivery("sent"));
+        }
+
+        @Test
+        void aReplyOfUnknownAgeRecordsNothing() {
+            claimed(text);
+            textChannel();
+            when(client.send(thread, "hello", ReplyEligibility.STANDARD)).thenReturn("mid.1");
+            when(queue.markSent(text, "mid.1")).thenReturn(true);
+
+            consumer.handle(messageId);
+
+            assertNull(meters.find(OutboundDeliveryMetrics.QUEUE_WAIT).timer());
+            assertNull(delivery("sent"));
+        }
     }
 
     private void claimed(OutboundJob job) {

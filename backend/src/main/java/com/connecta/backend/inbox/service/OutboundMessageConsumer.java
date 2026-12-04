@@ -41,6 +41,7 @@ public class OutboundMessageConsumer {
     private final MessagingEligibilityService eligibility;
     private final StoredFileService files;
     private final OutboundRetryPolicy retryPolicy;
+    private final OutboundDeliveryMetrics metrics;
     private final Clock clock;
 
     /** The broker's entry point: a malformed or failing message is logged and acknowledged, never redelivered. */
@@ -58,8 +59,30 @@ public class OutboundMessageConsumer {
     /** Claims and sends one reply. Returns false when it was not taken. */
     public boolean handle(UUID messageId) {
         Optional<OutboundJob> claimed = queue.claim(messageId, clock.instant());
-        claimed.ifPresent(this::deliver);
+        claimed.ifPresent(job -> {
+            recordQueueWait(job);
+            deliver(job);
+        });
         return claimed.isPresent();
+    }
+
+    /** First claim only: after a retry the extra wait is part of the delivery time, recorded at the end. */
+    private void recordQueueWait(OutboundJob job) {
+        if (job.attempt() == 1 && job.queuedAt() != null) {
+            metrics.queueWaited(Duration.between(job.queuedAt(), clock.instant()));
+        }
+    }
+
+    private void recordDelivery(OutboundJob job, OutboundDeliveryMetrics.Outcome outcome) {
+        if (job.queuedAt() != null) {
+            metrics.delivered(outcome, Duration.between(job.queuedAt(), clock.instant()));
+        }
+    }
+
+    private void markUncertain(OutboundJob job) {
+        if (queue.markUncertain(job)) {
+            recordDelivery(job, OutboundDeliveryMetrics.Outcome.UNCERTAIN);
+        }
     }
 
     private void deliver(OutboundJob job) {
@@ -80,13 +103,15 @@ public class OutboundMessageConsumer {
      */
     private void storeSent(OutboundJob job, String externalId) {
         try {
-            if (!queue.markSent(job, externalId)) {
+            if (queue.markSent(job, externalId)) {
+                recordDelivery(job, OutboundDeliveryMetrics.Outcome.SENT);
+            } else {
                 log.info("Outbound reply {} was confirmed by Meta's echo first", job.messageId());
             }
         } catch (RuntimeException e) {
             log.warn("Outbound reply {} was accepted by Meta but its result could not be stored: {}",
                     job.messageId(), e.getClass().getSimpleName());
-            queue.markUncertain(job);
+            markUncertain(job);
         }
     }
 
@@ -104,7 +129,7 @@ public class OutboundMessageConsumer {
         log.warn("Outbound reply {} attempt {}: {} ({})", job.messageId(), job.attempt(), outcome.outcome(),
                 failure.getClass().getSimpleName());
         switch (outcome.outcome()) {
-            case UNCERTAIN -> queue.markUncertain(job);
+            case UNCERTAIN -> markUncertain(job);
             case FAIL -> giveUp(job, outcome.reason());
             case RETRY -> retryOrGiveUp(job, retryPolicy.afterThrottle(job.attempt(), outcome.retryAfter()));
             case RETRY_UNREACHABLE -> retryOrGiveUp(job, retryPolicy.afterUnreachable(job.attempt()));
@@ -120,7 +145,11 @@ public class OutboundMessageConsumer {
     }
 
     private void giveUp(OutboundJob job, MessageFailureReason reason) {
-        if (queue.fail(job, reason) && job.hasAttachment()) {
+        if (!queue.fail(job, reason)) {
+            return;
+        }
+        recordDelivery(job, OutboundDeliveryMetrics.Outcome.FAILED);
+        if (job.hasAttachment()) {
             deleteFile(job);
         }
     }

@@ -35,8 +35,15 @@ public class OutboundMessageQueue {
     public record QueuedReply(UUID messageId, UUID conversationId) {
     }
 
-    /** Replies waiting to leave; {@code oldestQueuedSentAt} is null when nothing is QUEUED. */
-    public record Backlog(long queued, long sending, Instant oldestQueuedSentAt) {
+    /**
+     * Replies waiting to leave; {@code oldestQueuedSentAt} is null when nothing is QUEUED. {@code retryWaiting} is
+     * how many of the QUEUED ones are not due yet because they wait for a retry.
+     */
+    public record Backlog(long queued, long sending, Instant oldestQueuedSentAt, long retryWaiting) {
+
+        public Backlog(long queued, long sending, Instant oldestQueuedSentAt) {
+            this(queued, sending, oldestQueuedSentAt, 0);
+        }
     }
 
     /** The statuses that leave the queue for good; a reply reaching one no longer holds back the replies behind it. */
@@ -63,14 +70,15 @@ public class OutboundMessageQueue {
         announce(organizationId, message.getConversation().getId(), messageId, MessageStatus.SENDING, null);
         return Optional.of(new OutboundJob(messageId, organizationId, message.getConversation().getId(),
                 message.getBody(), message.getAttempts(), file.map(MessageAttachment::getKind).orElse(null),
-                file.map(MessageAttachment::getStoredFileId).orElse(null)));
+                file.map(MessageAttachment::getStoredFileId).orElse(null), message.getSentAt()));
     }
 
-    /** Size of the queue for the backlog gauges: three cheap reads over the partial indexes. */
+    /** Size of the queue for the backlog gauges: four cheap reads over the partial indexes. */
     @Transactional(readOnly = true)
     public Backlog backlog() {
         return new Backlog(messages.countByStatus(MessageStatus.QUEUED),
-                messages.countByStatus(MessageStatus.SENDING), messages.oldestQueuedSentAt());
+                messages.countByStatus(MessageStatus.SENDING), messages.oldestQueuedSentAt(),
+                messages.countRetryWaiting());
     }
 
     /** The reply's conversation, loaded for the Meta call (account lookup and reply window). */

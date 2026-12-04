@@ -629,6 +629,74 @@
         }
       ],
       "description": "Age since the oldest QUEUED reply was written, 0 when none."
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Reply queue wait (p50 / p95 / p99)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 89
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(meta_outbound_queue_wait_seconds_bucket[5m])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(meta_outbound_queue_wait_seconds_bucket[5m])))",
+          "legendFormat": "p95"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(meta_outbound_queue_wait_seconds_bucket[5m])))",
+          "legendFormat": "p99"
+        }
+      ],
+      "description": "Time from a reply being written to its first claim by a consumer."
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Reply delivery time p95 by outcome",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 89
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, outcome) (rate(meta_outbound_delivery_seconds_bucket[5m])))",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "description": "Time from a reply being written to SENT, FAILED or UNCERTAIN, retries and waiting included."
     }
   ]
 }
