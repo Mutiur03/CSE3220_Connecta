@@ -6,6 +6,7 @@ import com.connecta.backend.inbox.domain.ConversationParticipant;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.Participant;
 import com.connecta.backend.inbox.dto.ConversationSummaryResponse;
+import com.connecta.backend.inbox.dto.UnreadCountResponse;
 import com.connecta.backend.inbox.repository.ConversationParticipantRepository;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.ConversationSpecifications;
@@ -58,6 +59,12 @@ public class ConversationQueryService {
         Map<UUID, Message> lastMessages = lastMessages(ids);
         return PageResponse.from(found, c -> ConversationSummaryResponse.from(c, customers.get(c.getId()),
                 lastMessages.get(c.getId()), isAssigneeOnline(organizationId, c)));
+    }
+
+    @Transactional(readOnly = true)
+    public UnreadCountResponse unreadCount(String subject, UUID organizationId) {
+        tenants.requireMembership(organizationId, activeCaller.load(subject).getId());
+        return new UnreadCountResponse(conversations.countByOrganizationIdAndUnreadTrue(organizationId));
     }
 
     /** Presence is an in-memory lookup, so this costs no query per row. */

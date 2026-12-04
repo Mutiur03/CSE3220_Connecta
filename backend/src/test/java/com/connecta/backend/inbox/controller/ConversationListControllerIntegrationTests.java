@@ -443,4 +443,50 @@ class ConversationListControllerIntegrationTests extends SharedPostgres {
                     .andExpect(status().isNotFound());
         }
     }
+
+    @Nested
+    class UnreadCount {
+
+        @Test
+        void countsOnlyUnreadConversationsOfThatOrganization() throws Exception {
+            User agent = newUser();
+            Organization acme = organization("Acme");
+            Organization globex = organization("Globex");
+            join(acme, agent, Roles.AGENT);
+            join(globex, agent, Roles.AGENT);
+            Conversation unread = conversation(acme, Channel.MESSENGER, "Bob", "Hi", TestClock.NOW);
+            unread.markUnread();
+            conversations.saveAndFlush(unread);
+            conversation(acme, Channel.INSTAGRAM, "Ann", "Yo", TestClock.NOW);
+            Conversation other = conversation(globex, Channel.MESSENGER, "Eve", "Hey", TestClock.NOW);
+            other.markUnread();
+            conversations.saveAndFlush(other);
+
+            mvc.perform(get(path(acme) + "/unread-count").header(AUTH, TestTokens.bearer(jwtProperties, agent)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.count").value(1));
+        }
+
+        @Test
+        void anAdminMayCount() throws Exception {
+            User admin = newUser();
+            Organization acme = organization("Acme");
+            join(acme, admin, Roles.ADMIN);
+
+            mvc.perform(get(path(acme) + "/unread-count").header(AUTH, TestTokens.bearer(jwtProperties, admin)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.count").value(0));
+        }
+
+        @Test
+        void anAnonymousCallerIsUnauthorizedAndANonMemberGetsA404() throws Exception {
+            User outsider = newUser();
+            Organization acme = organization("Acme");
+
+            mvc.perform(get(path(acme) + "/unread-count")).andExpect(status().isUnauthorized());
+            mvc.perform(get(path(acme) + "/unread-count")
+                            .header(AUTH, TestTokens.bearer(jwtProperties, outsider)))
+                    .andExpect(status().isNotFound());
+        }
+    }
 }

@@ -105,13 +105,7 @@ export type ReplyEligibility =
   "STANDARD" | "HUMAN_AGENT" | "CLOSED" | "NO_CUSTOMER_MESSAGE";
 
 export type MessageStatus =
-  | "QUEUED"
-  | "SENDING"
-  | "UNCERTAIN"
-  | "SENT"
-  | "DELIVERED"
-  | "READ"
-  | "FAILED";
+  "QUEUED" | "SENDING" | "UNCERTAIN" | "SENT" | "DELIVERED" | "READ" | "FAILED";
 export type FailureReason =
   "WINDOW_CLOSED" | "SEND_FAILED" | "TOKEN_INVALID" | "RETRIES_EXHAUSTED";
 
@@ -262,3 +256,12 @@ export const updateReadState = (
     body: { unread },
     accessToken,
   });
+
+/** How many conversations of the organization are unread, for the browser tab title. */
+export const fetchUnreadCount = (accessToken: string, orgId: string) =>
+  request<{ count: number }>(
+    `/api/organizations/${orgId}/conversations/unread-count`,
+    {
+      accessToken,
+    },
+  ).then((body) => body.count);

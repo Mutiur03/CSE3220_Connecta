@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { ApiError } from "./api";
 import { attachmentErrorMessage, attachmentProblem } from "./attachment-rules";
 import {
   CONVERSATION_STATUSES,
   MESSAGE_MAX_LENGTH,
+  fetchUnreadCount,
   sendAttachment,
   sendMessage,
   updateConversationStatus,
@@ -16,6 +18,7 @@ import {
 import { actionErrorMessage } from "./org-errors";
 import type { OrgActionState } from "./org-actions";
 import { getAccessToken } from "./session";
+import { ACCESS_COOKIE } from "./session-cookies";
 
 const threadPath = (orgId: string, conversationId: string) =>
   `/organizations/${orgId}/inbox/${conversationId}`;
@@ -148,4 +151,18 @@ export async function markConversationUnreadAction(
   }
   revalidatePath(`/organizations/${orgId}/inbox`, "layout");
   redirect(`/organizations/${orgId}/inbox`);
+}
+
+/**
+ * The organization's unread count for the tab title, or null when it cannot be read. Background work: unlike
+ * the other actions it never redirects, so a signed-out or failing call just leaves the title as it was.
+ */
+export async function unreadCountAction(orgId: string): Promise<number | null> {
+  const accessToken = (await cookies()).get(ACCESS_COOKIE)?.value;
+  if (!accessToken) return null;
+  try {
+    return await fetchUnreadCount(accessToken, orgId);
+  } catch {
+    return null;
+  }
 }
