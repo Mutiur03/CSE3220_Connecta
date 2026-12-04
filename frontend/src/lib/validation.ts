@@ -74,3 +74,32 @@ export function validatePasswordChange(
     errors.confirmPassword = "The passwords do not match.";
   return errors;
 }
+
+export function validateForgotPassword(email: string): { email?: string } {
+  if (!email) return { email: "Enter your email address." };
+  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > EMAIL_MAX)
+    return { email: "Enter a valid email address." };
+  return {};
+}
+
+export type ResetPasswordErrors = {
+  newPassword?: string;
+  confirmPassword?: string;
+};
+
+/** The new password follows the same limits as signup; the link replaces the "current password" check. */
+export function validateResetPassword(
+  next: string,
+  confirm: string,
+): ResetPasswordErrors {
+  const errors: ResetPasswordErrors = {};
+  if (!next) errors.newPassword = "Enter a new password.";
+  else if (next.length < PASSWORD_MIN)
+    errors.newPassword = `Use at least ${PASSWORD_MIN} characters.`;
+  else if (next.length > PASSWORD_MAX)
+    errors.newPassword = `Use ${PASSWORD_MAX} characters or fewer.`;
+  if (!confirm) errors.confirmPassword = "Repeat the new password.";
+  else if (next && confirm !== next)
+    errors.confirmPassword = "The passwords do not match.";
+  return errors;
+}

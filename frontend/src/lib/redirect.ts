@@ -12,7 +12,14 @@ export function safeRedirectPath(next: string | null | undefined): string {
 export const UNAVAILABLE_REASON = "unavailable";
 
 /** Pages for signed-out visitors; a signed-in visitor on one of them is sent on. */
-export const AUTH_PATHS = new Set(["/login", "/signup", "/setup", "/welcome"]);
+export const AUTH_PATHS = new Set([
+  "/login",
+  "/signup",
+  "/setup",
+  "/welcome",
+  "/forgot-password",
+  "/reset-password",
+]);
 
 /**
  * Where a signed-in visitor who opens /login goes: their safe `next`, never /login itself,

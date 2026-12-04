@@ -44,6 +44,7 @@ class SecurityConfig {
     private static final String[] PUBLIC_PATHS = {
         "/actuator/health",
         "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
+        "/api/auth/password-reset-requests", "/api/auth/password-resets",
         "/api/setup/**",
         "/api/invitations/preview", "/api/invitations/accept-new",
         // Meta redirects the browser here without a token; the signed, expiring state is the check.
