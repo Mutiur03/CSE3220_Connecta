@@ -2,7 +2,10 @@ package com.connecta.backend.config;
 
 import com.connecta.backend.mail.service.InvitationMailer;
 import com.connecta.backend.mail.service.NoopInvitationMailer;
+import com.connecta.backend.mail.service.NoopPasswordResetMailer;
+import com.connecta.backend.mail.service.PasswordResetMailer;
 import com.connecta.backend.mail.service.SmtpInvitationMailer;
+import com.connecta.backend.mail.service.SmtpPasswordResetMailer;
 import java.util.Properties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +27,14 @@ class MailConfig {
             return new NoopInvitationMailer();
         }
         return new SmtpInvitationMailer(javaMailSender(props), props.from());
+    }
+
+    @Bean
+    PasswordResetMailer passwordResetMailer(MailProperties props, PasswordResetProperties reset) {
+        if (!props.smtpConfigured()) {
+            return new NoopPasswordResetMailer();
+        }
+        return new SmtpPasswordResetMailer(javaMailSender(props), props.from(), reset.ttl().toMinutes() + " minutes");
     }
 
     private static JavaMailSender javaMailSender(MailProperties props) {

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { markConversationReadAction } from "@/lib/inbox-actions";
+import { READ_STATE_EVENT } from "@/lib/unread-title";
 
 type Props = { orgId: string; conversationId: string; unread: boolean };
 
@@ -15,7 +16,10 @@ export default function MarkReadOnOpen({
   unread,
 }: Props) {
   useEffect(() => {
-    if (unread) void markConversationReadAction(orgId, conversationId);
+    if (!unread) return;
+    void markConversationReadAction(orgId, conversationId).then(() =>
+      window.dispatchEvent(new Event(READ_STATE_EVENT)),
+    );
   }, [orgId, conversationId, unread]);
   return null;
 }

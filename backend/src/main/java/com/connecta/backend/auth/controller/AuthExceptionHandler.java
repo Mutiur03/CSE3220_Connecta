@@ -3,6 +3,7 @@ package com.connecta.backend.auth.controller;
 import com.connecta.backend.auth.service.AccountNotAvailableException;
 import com.connecta.backend.auth.service.EmailAlreadyUsedException;
 import com.connecta.backend.auth.service.InvalidCredentialsException;
+import com.connecta.backend.auth.service.InvalidPasswordResetTokenException;
 import com.connecta.backend.auth.service.InvalidTokenException;
 import com.connecta.backend.auth.service.PasswordUnchangedException;
 import com.connecta.backend.auth.service.RefreshTokenJustRotatedException;
@@ -44,7 +45,8 @@ class AuthExceptionHandler {
     }
 
     // 422, not 401: the request is well-formed and the login is valid, but the password rule is broken.
-    @ExceptionHandler({WrongPasswordException.class, PasswordUnchangedException.class})
+    @ExceptionHandler({WrongPasswordException.class, PasswordUnchangedException.class,
+            InvalidPasswordResetTokenException.class})
     ProblemDetail passwordRule(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
     }

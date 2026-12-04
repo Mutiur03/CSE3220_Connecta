@@ -4,6 +4,7 @@ import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.ConversationStatus;
 import com.connecta.backend.inbox.dto.ConversationSummaryResponse;
+import com.connecta.backend.inbox.dto.UnreadCountResponse;
 import com.connecta.backend.inbox.service.AssigneeScope;
 import com.connecta.backend.inbox.service.ConversationFilter;
 import com.connecta.backend.inbox.service.ConversationQueryService;
@@ -51,5 +52,15 @@ public class ConversationListController {
             @RequestParam(defaultValue = "" + PageResponse.DEFAULT_SIZE) @Min(1) @Max(PageResponse.MAX_SIZE) int size) {
         return conversations.list(jwt.getSubject(), organizationId, new ConversationFilter(channel, q, status, assignee),
                 page, size);
+    }
+
+    @Operation(summary = "Count the organization's unread conversations, for the browser tab title (any member)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", description = "The unread count")
+    @ApiResponse(responseCode = "401", description = "Missing, invalid or expired access token")
+    @ApiResponse(responseCode = "404", description = "Organization not found, or the caller is not a member")
+    @GetMapping("/api/organizations/{organizationId}/conversations/unread-count")
+    UnreadCountResponse unreadCount(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
+        return conversations.unreadCount(jwt.getSubject(), organizationId);
     }
 }

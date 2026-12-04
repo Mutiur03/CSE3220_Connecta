@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { login, type LoginState } from "@/lib/auth-actions";
 import { Button, PendingLabel } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -50,6 +51,12 @@ export default function LoginForm({ next = "" }: { next?: string }) {
         autoComplete="current-password"
         error={state.errors?.password}
       />
+      <Link
+        href="/forgot-password"
+        className="-mt-2 self-end rounded-control text-sm text-accent underline-offset-4 hover:underline"
+      >
+        Forgot password?
+      </Link>
 
       {state.message && (
         <p role="alert" className="text-sm text-danger">

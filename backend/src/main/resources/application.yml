@@ -97,6 +97,10 @@ app:
   invitations:
     ttl: 7d
 
+  # How long an emailed password reset link works.
+  password-reset:
+    ttl: 1h
+
   # Invitation email. A blank SMTP_HOST means no email is sent (the invite is still created and the link is
   # shown to the admin). MAIL_FROM and FRONTEND_URL are required.
   mail:

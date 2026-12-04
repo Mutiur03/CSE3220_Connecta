@@ -35,6 +35,8 @@ export class ApiError extends Error {
   }
 }
 
+const NO_BODY_STATUSES = new Set([202, 204]);
+
 export async function request<T>(
   path: string,
   init: {
@@ -72,7 +74,8 @@ export async function request<T>(
       problem.detail ?? `Request failed (${res.status})`,
     );
   }
-  return res.status === 204 ? (undefined as T) : res.json();
+  // 202 and 204 carry no body: parsing one would throw and look like an unreachable server.
+  return NO_BODY_STATUSES.has(res.status) ? (undefined as T) : res.json();
 }
 
 export const login = (

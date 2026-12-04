@@ -101,6 +101,12 @@ describe("api client", () => {
     });
   });
 
+  it("resolves on 202 with no body instead of failing to parse it", async () => {
+    respond(202);
+
+    await expect(logout("some-refresh")).resolves.toBeUndefined();
+  });
+
   it("never caches responses", async () => {
     const fetchMock = respond(200, user);
 

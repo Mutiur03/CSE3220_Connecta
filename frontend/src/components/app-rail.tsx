@@ -18,6 +18,7 @@ import { CURRENT_ORG_COOKIE } from "@/lib/current-org";
 import OrgSwitcher from "./org-switcher";
 import RailLink from "./rail-link";
 import RailOrgSection from "./rail-org-section";
+import UnreadTitle from "./unread-title";
 import ThemeToggle from "./theme-toggle";
 
 // Unlike getCurrentUser, this never redirects: the rail also renders on /login, where the
@@ -82,6 +83,7 @@ async function RailAccount() {
           </RailLink>
         )}
       </div>
+      <UnreadTitle organizations={organizations} remembered={remembered} />
       <RailOrgSection
         organizations={organizations.map(({ id, name, callerRole }) => ({
           id,

@@ -326,4 +326,25 @@ class ConversationQueryServiceTests {
                     any(Pageable.class));
         }
     }
+
+    @Nested
+    class UnreadCount {
+
+        @Test
+        void countsTheOrganizationsUnreadConversationsForAMember() {
+            callerIs(Roles.AGENT);
+            when(conversations.countByOrganizationIdAndUnreadTrue(organizationId)).thenReturn(3L);
+
+            assertEquals(3L, service.unreadCount(subject, organizationId).count());
+        }
+
+        @Test
+        void aNonMemberIsRefusedAndNothingIsCounted() {
+            when(memberships.findByOrganizationIdAndUserId(organizationId, caller.getId()))
+                    .thenReturn(Optional.empty());
+
+            assertThrows(NotAMemberException.class, () -> service.unreadCount(subject, organizationId));
+            verify(conversations, never()).countByOrganizationIdAndUnreadTrue(any());
+        }
+    }
 }

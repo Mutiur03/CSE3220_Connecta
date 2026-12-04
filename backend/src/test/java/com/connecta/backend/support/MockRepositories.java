@@ -2,6 +2,7 @@ package com.connecta.backend.support;
 
 import com.connecta.backend.analytics.repository.AgentMetricsRepository;
 import com.connecta.backend.analytics.repository.ConversationAnalyticsRepository;
+import com.connecta.backend.auth.repository.PasswordResetTokenRepository;
 import com.connecta.backend.auth.repository.RefreshTokenRepository;
 import com.connecta.backend.file.repository.StoredFileRepository;
 import com.connecta.backend.inbox.repository.ConversationAssignmentRepository;
@@ -46,7 +47,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @Documented
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
-@MockitoBean(types = {UserRepository.class, RoleRepository.class, RefreshTokenRepository.class,
+@MockitoBean(types = {UserRepository.class, RoleRepository.class, RefreshTokenRepository.class, PasswordResetTokenRepository.class,
         OrganizationRepository.class, MembershipRepository.class, InvitationRepository.class,
         SystemSetupRepository.class, ProductRepository.class, ProductCategoryRepository.class,
         StockMovementRepository.class,
