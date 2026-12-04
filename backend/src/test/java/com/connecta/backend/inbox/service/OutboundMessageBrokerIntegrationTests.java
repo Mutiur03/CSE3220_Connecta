@@ -18,6 +18,8 @@ import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
 import com.connecta.backend.meta.service.ChannelDeliveryUnknownException;
 import com.connecta.backend.meta.service.ChannelThrottledException;
+import com.connecta.backend.meta.service.ChannelTokenExpiredException;
+import com.connecta.backend.meta.service.ChannelUnreachableException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
@@ -38,6 +40,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -56,14 +61,21 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 /**
  * The outbound queue against a real RabbitMQ and PostgreSQL, with Meta replaced by a stub: a reply sent through the
  * service is queued, published after the commit, consumed and marked SENT; replies of one conversation leave in the
- * order they were queued, also when the broker delivers a later one first; a throttle delays the send and does not
- * fail it; an unknown outcome is sent once and never again; a reply whose publish never happened (a crash between
- * commit and publish) is found by the sweeper. The clock is moved by hand. Skipped without Docker.
+ * order they were queued, also when the broker delivers a later one first, which then goes out by itself when the
+ * one in front is SENT, FAILED or UNCERTAIN; a throttle delays the send and does not fail it; a connection that could
+ * not be opened is retried when it falls due and the burst behind it follows in order, within seconds; an unknown
+ * outcome is sent once and never again; a reply whose publish never happened (a crash between commit and publish) is
+ * found by the sweeper, which is switched off here except where a test calls it. The clock is moved by hand.
+ * Skipped without Docker.
  */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
-        "spring.jpa.open-in-view=false"})
+        "spring.jpa.open-in-view=false",
+        // The sweeper only runs when a test calls it, so a test that passes without it shows it is not needed.
+        "app.outbound.sweep.interval=1h",
+        "app.outbound.connect-backoff=200ms,400ms",
+        "app.outbound.connect-jitter=0.1"})
 @Import({StubChannelClients.class, OutboundMessageBrokerIntegrationTests.HandClock.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
@@ -203,13 +215,20 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
         ids.forEach(id -> assertEquals(MessageStatus.SENT, stored(id).getStatus()));
     }
 
-    @Test
-    void aReplyTheBrokerDeliversAheadOfAnEarlierOneWaitsAndGoesOutAfterItOnceTheSweeperPublishesItAgain() {
+    /**
+     * The later reply reaches the consumer first and is skipped (and dropped from the broker); then the first reply
+     * is handled and ends with {@code failure} (none means a normal send). The later one must go out by itself, with
+     * the sweeper off, exactly when the first one settled.
+     */
+    private void aSkippedReplyIsReleasedWhenTheOneInFrontSettles(RuntimeException failure, MessageStatus settled) {
         Instant base = HandClock.CLOCK.instant().minusSeconds(600);
         String firstBody = "first " + thread.getId();
         String secondBody = "second " + thread.getId();
         Message first = messages.saveAndFlush(Message.queuedOutbound(thread, agent, firstBody, base));
         Message second = messages.saveAndFlush(Message.queuedOutbound(thread, agent, secondBody, base.plusSeconds(1)));
+        if (failure != null) {
+            meta.failSendOf(firstBody, failure);
+        }
 
         publisher.publish(second.getId(), thread.getId());
         await().atMost(WAIT).untilAsserted(() -> assertEquals(0, queueDepth()));
@@ -217,11 +236,80 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
         assertTrue(sentTexts(List.of(secondBody)).isEmpty(), "the later reply must not overtake the earlier one");
 
         publisher.publish(first.getId(), thread.getId());
-        await().atMost(WAIT).untilAsserted(() -> assertEquals(MessageStatus.SENT, stored(first.getId()).getStatus()));
-        sweeper.republishStale();
 
-        await().atMost(WAIT).untilAsserted(
-                () -> assertEquals(List.of(firstBody, secondBody), sentTexts(List.of(firstBody, secondBody))));
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            assertEquals(settled, stored(first.getId()).getStatus());
+            assertEquals(MessageStatus.SENT, stored(second.getId()).getStatus());
+        });
+        assertEquals(List.of(firstBody, secondBody), sentTexts(List.of(firstBody, secondBody)));
+    }
+
+    @Test
+    void aReplySkippedBehindAnEarlierOneGoesOutByItselfWhenTheEarlierOneIsSent() {
+        aSkippedReplyIsReleasedWhenTheOneInFrontSettles(null, MessageStatus.SENT);
+    }
+
+    @Test
+    void aReplySkippedBehindAnEarlierOneGoesOutByItselfWhenTheEarlierOneFails() {
+        aSkippedReplyIsReleasedWhenTheOneInFrontSettles(new ChannelTokenExpiredException(), MessageStatus.FAILED);
+    }
+
+    @Test
+    void aReplySkippedBehindAnEarlierOneGoesOutByItselfWhenTheEarlierOneBecomesUncertain() {
+        aSkippedReplyIsReleasedWhenTheOneInFrontSettles(
+                new ChannelDeliveryUnknownException(new IOException("read timed out")), MessageStatus.UNCERTAIN);
+    }
+
+    /**
+     * The measured incident: Meta could not be reached for the first reply of a burst, and everything behind it sat
+     * QUEUED for about a minute, because the retry waited for the sweeper (backoff, then republish-after, then the
+     * next sweep). Now the retry is published when it falls due and each reply releases the next, with the sweeper
+     * switched off for this class, so the whole burst is out within seconds and in order.
+     */
+    @Test
+    void aBurstBehindAReplyThatCouldNotConnectIsSentInOrderWithinSecondsWithoutTheSweeper() {
+        Instant base = HandClock.CLOCK.instant().minusSeconds(600);
+        List<String> bodies = new ArrayList<>();
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            String body = "burst " + thread.getId() + " #" + i;
+            bodies.add(body);
+            ids.add(messages.saveAndFlush(Message.queuedOutbound(thread, agent, body, base.plusSeconds(i))).getId());
+        }
+        meta.failSendOf(bodies.get(0), new ChannelUnreachableException(new IOException("network down")));
+        List<String> expected = new ArrayList<>(List.of(bodies.get(0)));
+        expected.addAll(bodies);
+
+        try (ClockRunning ignored = ClockRunning.start()) {
+            ids.forEach(id -> publisher.publish(id, thread.getId()));
+
+            await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertEquals(expected, sentTexts(bodies)));
+        }
+
+        ids.forEach(id -> assertEquals(MessageStatus.SENT, stored(id).getStatus()));
+        assertEquals(2, stored(ids.get(0)).getAttempts());
+        ids.stream().skip(1).forEach(id -> assertEquals(1, stored(id).getAttempts()));
+    }
+
+    /**
+     * Moves the hand clock forward fast while a test runs, so a retry that the scheduler publishes after a short real
+     * wait is also due on the clock the claim reads. Time only ever moves forward.
+     */
+    private static final class ClockRunning implements AutoCloseable {
+
+        private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
+
+        static ClockRunning start() {
+            ClockRunning running = new ClockRunning();
+            running.ticker.scheduleAtFixedRate(() -> HandClock.CLOCK.advance(Duration.ofSeconds(1)), 0, 20,
+                    TimeUnit.MILLISECONDS);
+            return running;
+        }
+
+        @Override
+        public void close() {
+            ticker.shutdownNow();
+        }
     }
 
     @Test

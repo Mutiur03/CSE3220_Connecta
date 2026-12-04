@@ -17,8 +17,6 @@ import org.springframework.web.client.RestClient;
 @Component
 class MessengerChannelClient extends GraphMessagingClient {
 
-    private static final String GRAPH_HOST = "https://graph.facebook.com/";
-
     private final MetaConnectedPageRepository pages;
     private final RestClient graph;
 
@@ -33,7 +31,7 @@ class MessengerChannelClient extends GraphMessagingClient {
             MetaProperties properties, RestClient.Builder restClients, MessagingMetrics metrics) {
         super(cipher, tokens, metrics);
         this.pages = pages;
-        this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
+        this.graph = restClients.baseUrl(properties.graphBaseUrl() + properties.graphVersion()).build();
     }
 
     @Override

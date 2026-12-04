@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -37,6 +38,13 @@ public class OutboundMessageQueue {
     /** Replies waiting to leave; {@code oldestQueuedSentAt} is null when nothing is QUEUED. */
     public record Backlog(long queued, long sending, Instant oldestQueuedSentAt) {
     }
+
+    /** The statuses that leave the queue for good; a reply reaching one no longer holds back the replies behind it. */
+    private static final Set<MessageStatus> SETTLED = Set.of(MessageStatus.SENT, MessageStatus.FAILED,
+            MessageStatus.UNCERTAIN);
+
+    /** The statuses of a reply that has not left yet. */
+    private static final List<MessageStatus> UNSENT = List.of(MessageStatus.QUEUED, MessageStatus.SENDING);
 
     private final MessageRepository messages;
     private final MessageAttachmentRepository attachments;
@@ -81,7 +89,11 @@ public class OutboundMessageQueue {
     /** SENDING back to QUEUED, due at {@code dueAt}. */
     @Transactional
     public boolean requeue(OutboundJob job, Instant dueAt) {
-        return changed(job, messages.requeue(job.messageId(), dueAt), MessageStatus.QUEUED, null);
+        boolean requeued = changed(job, messages.requeue(job.messageId(), dueAt), MessageStatus.QUEUED, null);
+        if (requeued) {
+            publisher.publishEvent(new OutboundRetryScheduled(job.messageId(), job.conversationId(), dueAt));
+        }
+        return requeued;
     }
 
     /** SENDING to FAILED. The reply's attachment row goes with it (the file is deleted by the caller). */
@@ -103,8 +115,17 @@ public class OutboundMessageQueue {
     /** QUEUED replies due before {@code dueBefore}, oldest first, at most {@code limit}. */
     @Transactional(readOnly = true)
     public List<QueuedReply> staleQueued(Instant dueBefore, int limit) {
-        return messages.findStaleQueued(dueBefore, Limit.of(limit)).stream()
+        return messages.findStaleQueued(dueBefore, limit).stream()
                 .map(message -> new QueuedReply(message.getId(), message.getConversation().getId())).toList();
+    }
+
+    /** The conversation's first unsent reply, only when it is QUEUED and due: the one to publish next. */
+    @Transactional(readOnly = true)
+    public Optional<QueuedReply> nextDue(UUID conversationId, Instant now) {
+        return messages.findFirstByConversationIdAndStatusInOrderBySentAtAscIdAsc(conversationId, UNSENT)
+                .filter(message -> message.getStatus() == MessageStatus.QUEUED
+                        && !message.getNextAttemptAt().isAfter(now))
+                .map(message -> new QueuedReply(message.getId(), conversationId));
     }
 
     /** Marks these replies as just published, so they are left alone for one more interval. */
@@ -123,6 +144,7 @@ public class OutboundMessageQueue {
             if (messages.markUncertain(message.getId()) > 0) {
                 announce(message.getOrganization().getId(), message.getConversation().getId(), message.getId(),
                         MessageStatus.UNCERTAIN, null);
+                publisher.publishEvent(new OutboundHeadSettled(message.getConversation().getId()));
                 expired++;
             }
         }
@@ -138,6 +160,9 @@ public class OutboundMessageQueue {
             return false;
         }
         announce(job.organizationId(), job.conversationId(), job.messageId(), status, reason);
+        if (SETTLED.contains(status)) {
+            publisher.publishEvent(new OutboundHeadSettled(job.conversationId()));
+        }
         return true;
     }
 

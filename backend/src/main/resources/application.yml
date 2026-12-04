@@ -162,6 +162,8 @@ app:
     app-id: "${META_APP_ID:}"
     app-secret: "${META_APP_SECRET:}"
     graph-version: "${META_GRAPH_API_VERSION:}"
+    # Graph host for Messenger sends. Blank means Meta's; set it only for a local run or a test (a stub server).
+    graph-base-url: "${META_GRAPH_BASE_URL:}"
     config-id: "${META_MESSENGER_CONFIG_ID:}"
     base-url: "${APP_BASE_URL:}"
     token-encryption-key: ${META_TOKEN_KEY}
@@ -265,16 +267,22 @@ app:
 
   # Replies leave through a durable queue: the endpoint stores the reply as QUEUED and answers 202, a consumer sends
   # it. shards queues (one consumer each) keep the replies of one conversation in order; a conversation always
-  # uses the same shard. A throttled reply, or one sent while Meta was unreachable, goes back to QUEUED and waits
-  # retry-backoff times the attempt number (or what Meta says) up to max-attempts, then it is FAILED. A reply whose
-  # outcome is unknown (timeout after the request left) is UNCERTAIN and never sent again by the queue. The
-  # sweeper runs every sweep interval: it publishes again QUEUED replies untouched for republish-after (a lost
-  # publish, a restart, a retry that is due) and marks a reply SENDING for longer than sending-timeout (longer than
-  # the Meta read timeout) UNCERTAIN, at most batch-size per run.
+  # uses the same shard. A throttled reply goes back to QUEUED and waits retry-backoff times the attempt number (or
+  # what Meta says) up to max-attempts, then it is FAILED. A reply sent while Meta could not be reached goes back to
+  # QUEUED too, but follows connect-backoff (the wait after the first, second, ... failure, the last repeating, each
+  # spread by connect-jitter) up to connect-max-attempts: nothing was sent and a network blip is usually short. A
+  # retry is published when it falls due; the sweeper is only the safety net. A reply whose outcome is unknown
+  # (timeout after the request left) is UNCERTAIN and never sent again by the queue. The sweeper runs every sweep
+  # interval: it publishes again the first unsent reply of a conversation when it is QUEUED, due and untouched for
+  # republish-after (a lost publish, a restart) and marks a reply SENDING for longer than sending-timeout (longer
+  # than the Meta read timeout) UNCERTAIN, at most batch-size per run.
   outbound:
     shards: 4
     max-attempts: 5
     retry-backoff: 30s
+    connect-backoff: 1s,2s,4s,8s,16s,30s,60s,60s,60s
+    connect-jitter: 0.2
+    connect-max-attempts: 10
     republish-after: 15s
     sending-timeout: 2m
     batch-size: 100

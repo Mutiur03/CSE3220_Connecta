@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -83,8 +84,10 @@ class OutboundMessageConsumerTests {
 
     @BeforeEach
     void setUp() {
-        consumer = new OutboundMessageConsumer(queue, channels, attachmentChannels, eligibility, files, PROPERTIES,
-                TestClock.FIXED);
+        // Jitter fixed at its midpoint (a random 0.5), so a connect wait is exactly the scheduled one.
+        RandomGenerator midpoint = () -> Long.MIN_VALUE;
+        consumer = new OutboundMessageConsumer(queue, channels, attachmentChannels, eligibility, files,
+                new OutboundRetryPolicy(PROPERTIES, midpoint), TestClock.FIXED);
     }
 
     private void claimed(OutboundJob job) {
@@ -194,14 +197,55 @@ class OutboundMessageConsumerTests {
         }
 
         @Test
-        void aConnectionThatCouldNotBeOpenedIsRetriedToo() {
+        void aConnectionThatCouldNotBeOpenedIsRetriedOnTheShortConnectSchedule() {
             claimed(text);
             textChannel();
             when(client.send(any(), any(), any())).thenThrow(new ChannelUnreachableException(new IOException("x")));
 
             consumer.handle(messageId);
 
-            verify(queue).requeue(text, TestClock.NOW.plus(PROPERTIES.retryBackoff()));
+            verify(queue).requeue(text, TestClock.NOW.plus(PROPERTIES.connectBackoff().get(0)));
+        }
+
+        @Test
+        void theConnectWaitGrowsWithEveryFailedAttempt() {
+            OutboundJob fourth = new OutboundJob(messageId, organizationId, conversationId, "hello", 4, null, null);
+            claimed(fourth);
+            textChannel();
+            when(client.send(any(), any(), any())).thenThrow(new ChannelUnreachableException(new IOException("x")));
+
+            consumer.handle(messageId);
+
+            verify(queue).requeue(fourth, TestClock.NOW.plus(PROPERTIES.connectBackoff().get(3)));
+        }
+
+        @Test
+        void aReplyThatKeepsFailingToConnectIsGivenUpAfterItsOwnAttemptLimit() {
+            OutboundJob last = new OutboundJob(messageId, organizationId, conversationId, "hello",
+                    PROPERTIES.connectMaxAttempts(), null, null);
+            claimed(last);
+            textChannel();
+            when(client.send(any(), any(), any())).thenThrow(new ChannelUnreachableException(new IOException("x")));
+            when(queue.fail(last, MessageFailureReason.RETRIES_EXHAUSTED)).thenReturn(true);
+
+            consumer.handle(messageId);
+
+            verify(queue).fail(last, MessageFailureReason.RETRIES_EXHAUSTED);
+            verify(queue, never()).requeue(any(), any());
+        }
+
+        @Test
+        void aThrottleStillStopsAtTheThrottleLimitNotTheLongerConnectLimit() {
+            OutboundJob last = new OutboundJob(messageId, organizationId, conversationId, "hello",
+                    PROPERTIES.maxAttempts(), null, null);
+            claimed(last);
+            textChannel();
+            when(client.send(any(), any(), any())).thenThrow(new ChannelThrottledException(null, null));
+            when(queue.fail(last, MessageFailureReason.RETRIES_EXHAUSTED)).thenReturn(true);
+
+            consumer.handle(messageId);
+
+            verify(queue).fail(last, MessageFailureReason.RETRIES_EXHAUSTED);
         }
 
         @Test

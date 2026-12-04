@@ -335,8 +335,24 @@ class OutboundMessageQueueIntegrationTests extends SharedPostgres {
     class SweeperQueries {
 
         @Test
-        void staleQueuedFindsOnlyDueRepliesOldestFirstAndSkipsOnesNotDueYet() {
+        void staleQueuedListsOnlyTheFirstUnsentReplyOfAConversationAndCarriesItsConversation() {
             Instant base = at("2004-01-01T00:00:00Z");
+            Conversation thread = conversation(base);
+            Message first = queued(thread, "first", base);
+            Message second = queued(thread, "second", base.plusSeconds(5));
+            Message third = queued(thread, "third", base.plusSeconds(6));
+
+            List<OutboundMessageQueue.QueuedReply> stale = queue.staleQueued(base.plusSeconds(30), LIMIT);
+
+            List<UUID> mine = List.of(first.getId(), second.getId(), third.getId());
+            assertEquals(List.of(first.getId()), ids(stale).stream().filter(mine::contains).toList());
+            assertEquals(thread.getId(), stale.stream().filter(r -> r.messageId().equals(first.getId())).findFirst()
+                    .orElseThrow().conversationId());
+        }
+
+        @Test
+        void staleQueuedListsNothingForAConversationWhoseFirstReplyIsNotDueYet() {
+            Instant base = at("2004-01-02T00:00:00Z");
             Conversation thread = conversation(base);
             Message waiting = queued(thread, "waiting for its retry", base);
             Message older = queued(thread, "older", base.plusSeconds(5));
@@ -344,13 +360,76 @@ class OutboundMessageQueueIntegrationTests extends SharedPostgres {
             OutboundJob job = queue.claim(waiting.getId(), base.plusSeconds(7)).orElseThrow();
             queue.requeue(job, base.plus(Duration.ofDays(1)));
 
-            List<OutboundMessageQueue.QueuedReply> stale = queue.staleQueued(base.plusSeconds(30), LIMIT);
+            List<UUID> stale = ids(queue.staleQueued(base.plusSeconds(30), LIMIT));
 
-            List<UUID> mine = List.of(waiting.getId(), older.getId(), newer.getId());
-            assertEquals(List.of(older.getId(), newer.getId()),
-                    ids(stale).stream().filter(mine::contains).toList());
-            assertEquals(thread.getId(), stale.stream().filter(r -> r.messageId().equals(older.getId())).findFirst()
-                    .orElseThrow().conversationId());
+            assertFalse(stale.contains(waiting.getId()));
+            assertFalse(stale.contains(older.getId()), "behind a retry that is not due: only a skipped publish");
+            assertFalse(stale.contains(newer.getId()));
+        }
+
+        @Test
+        void staleQueuedListsNothingForAConversationWhoseFirstReplyIsBeingSent() {
+            Instant base = at("2004-01-03T00:00:00Z");
+            Conversation thread = conversation(base);
+            Message sending = queued(thread, "being sent", base);
+            Message behind = queued(thread, "behind", base.plusSeconds(5));
+            queue.claim(sending.getId(), base.plusSeconds(6)).orElseThrow();
+
+            List<UUID> stale = ids(queue.staleQueued(base.plusSeconds(60), LIMIT));
+
+            assertFalse(stale.contains(sending.getId()));
+            assertFalse(stale.contains(behind.getId()));
+        }
+
+        @Test
+        void staleQueuedListsTheFirstReplyOfEveryConversationOldestFirst() {
+            Instant base = at("2004-01-04T00:00:00Z");
+            Conversation one = conversation(base);
+            Message oneFirst = queued(one, "one first", base.plusSeconds(1));
+            Message oneSecond = queued(one, "one second", base.plusSeconds(2));
+            Conversation two = conversation(base);
+            Message twoFirst = queued(two, "two first", base);
+            Message twoSecond = queued(two, "two second", base.plusSeconds(3));
+
+            List<UUID> stale = ids(queue.staleQueued(base.plusSeconds(60), LIMIT));
+
+            List<UUID> mine = List.of(oneFirst.getId(), oneSecond.getId(), twoFirst.getId(), twoSecond.getId());
+            assertEquals(List.of(twoFirst.getId(), oneFirst.getId()), stale.stream().filter(mine::contains).toList());
+        }
+
+        @Test
+        void theReplyBehindAFinishedOneBecomesTheFirstAndIsListed() {
+            Instant base = at("2004-01-05T00:00:00Z");
+            Conversation thread = conversation(base);
+            Message first = queued(thread, "first", base);
+            Message second = queued(thread, "second", base.plusSeconds(5));
+            OutboundJob job = queue.claim(first.getId(), base.plusSeconds(6)).orElseThrow();
+            assertFalse(ids(queue.staleQueued(base.plusSeconds(60), LIMIT)).contains(second.getId()));
+
+            assertTrue(queue.markSent(job, "mid.first"));
+
+            assertTrue(ids(queue.staleQueued(base.plusSeconds(60), LIMIT)).contains(second.getId()));
+        }
+
+        @Test
+        void nextDueIsTheFirstUnsentReplyOnlyWhileItIsQueuedAndDue() {
+            Instant base = at("2004-01-06T00:00:00Z");
+            Conversation thread = conversation(base);
+            Message first = queued(thread, "first", base);
+            Message second = queued(thread, "second", base.plusSeconds(5));
+            UUID conversationId = thread.getId();
+            assertEquals(first.getId(), queue.nextDue(conversationId, base.plusSeconds(10)).orElseThrow().messageId());
+
+            OutboundJob job = queue.claim(first.getId(), base.plusSeconds(10)).orElseThrow();
+            assertTrue(queue.nextDue(conversationId, base.plusSeconds(10)).isEmpty(), "first is being sent");
+
+            queue.requeue(job, base.plusSeconds(100));
+            assertTrue(queue.nextDue(conversationId, base.plusSeconds(50)).isEmpty(), "first waits for its retry");
+            assertEquals(first.getId(), queue.nextDue(conversationId, base.plusSeconds(100)).orElseThrow().messageId());
+
+            OutboundJob again = queue.claim(first.getId(), base.plusSeconds(100)).orElseThrow();
+            assertTrue(queue.markSent(again, "mid.first"));
+            assertEquals(second.getId(), queue.nextDue(conversationId, base.plusSeconds(100)).orElseThrow().messageId());
         }
 
         @Test

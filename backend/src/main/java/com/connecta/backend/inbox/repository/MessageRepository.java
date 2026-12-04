@@ -131,12 +131,25 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             where m.status = com.connecta.backend.inbox.domain.MessageStatus.QUEUED""")
     Instant oldestQueuedSentAt();
 
-    /** QUEUED replies due at or before {@code dueBefore}, oldest first: the ones the broker may have lost. */
-    @Query("""
-            select m from Message m
-            where m.status = com.connecta.backend.inbox.domain.MessageStatus.QUEUED and m.nextAttemptAt <= :dueBefore
-            order by m.sentAt, m.id""")
-    List<Message> findStaleQueued(@Param("dueBefore") Instant dueBefore, Limit limit);
+    /**
+     * The first unsent reply of each conversation, when it is QUEUED and due at or before {@code dueBefore}, oldest
+     * first: the ones the broker may have lost. Only that reply can be sent (see {@link #claimQueued}), so a reply
+     * behind a SENDING one, behind one that is not due yet, or behind any other is never listed: publishing it would
+     * only make the consumer skip it. Which reply is first is decided before the due filter, as the claim does.
+     */
+    @Query(value = """
+            SELECT m.* FROM messages m
+            WHERE m.status = 'QUEUED' AND m.next_attempt_at <= :dueBefore
+              AND NOT EXISTS (SELECT 1 FROM messages e
+                              WHERE e.conversation_id = m.conversation_id AND e.status IN ('QUEUED', 'SENDING')
+                                AND (e.sent_at, e.id) < (m.sent_at, m.id))
+            ORDER BY m.sent_at, m.id
+            LIMIT :limit""", nativeQuery = true)
+    List<Message> findStaleQueued(@Param("dueBefore") Instant dueBefore, @Param("limit") int limit);
+
+    /** The first unsent (QUEUED or SENDING) reply of the conversation, if any. */
+    Optional<Message> findFirstByConversationIdAndStatusInOrderBySentAtAscIdAsc(UUID conversationId,
+            Collection<MessageStatus> statuses);
 
     /** Marks QUEUED replies as just published, so the sweeper leaves them alone for another interval. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

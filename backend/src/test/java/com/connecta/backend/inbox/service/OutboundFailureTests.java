@@ -44,8 +44,9 @@ class OutboundFailureTests {
         }
 
         @Test
-        void aConnectionThatCouldNotBeOpenedIsRetriedBecauseTheRequestNeverLeft() {
-            assertEquals(Outcome.RETRY, OutboundFailure.of(new ChannelUnreachableException(CAUSE)).outcome());
+        void aConnectionThatCouldNotBeOpenedIsRetriedOnItsOwnScheduleBecauseTheRequestNeverLeft() {
+            assertEquals(Outcome.RETRY_UNREACHABLE,
+                    OutboundFailure.of(new ChannelUnreachableException(CAUSE)).outcome());
         }
     }
 
