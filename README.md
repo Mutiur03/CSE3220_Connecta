@@ -475,8 +475,8 @@ the shared `X-Scrape-Token` header that Prometheus sends, set by `METRICS_SCRAPE
 `ops/prometheus/prometheus.yml` (local) and `prometheus.prod.yml` (production) scrape `/actuator/prometheus`, `alerts.yml` holds nine alert
 rules (backend down, 5xx rate, DB pool, disk, plus five messaging rules: webhook backlog age, failed webhook events, send failure ratio, token refresh, sync failures; meters in `docs/meta-webhooks.md`; no Alertmanager, so they are only visible in the UI), and
 `ops/grafana/connecta-dashboard.json` is a Grafana dashboard (JVM heap, request rate, p95 latency, 5xx rate, DB pool, and a Messaging row: webhook processing and backlog, send outcomes, sync and import, token refresh, Graph back-offs, executors), provisioned from
-`ops/grafana/provisioning/`. In production `deploy/docker-compose.monitoring.yml` (deployed by the CI workflow with the app; only `METRICS_SCRAPE_TOKEN` and `GRAFANA_ADMIN_PASSWORD` are set by hand in the server's `.env`)
-runs Prometheus, Grafana and node-exporter on the internal network; Grafana is bound to `127.0.0.1:3001` of the server (SSH tunnel).
+`ops/grafana/provisioning/`. In production `deploy/docker-compose.monitoring.yml` (deployed by the CI workflow with the app; only `METRICS_SCRAPE_TOKEN`, `GRAFANA_ADMIN_PASSWORD` and `GRAFANA_DOMAIN` are set by hand in the server's `.env`)
+runs Prometheus, Grafana and node-exporter on the internal network; Grafana is served by Caddy at `https://<GRAFANA_DOMAIN>` (own login, DNS record needed) and also bound to `127.0.0.1:3001` of the server (SSH tunnel).
 To try it against a backend run on your machine, see "Run monitoring locally" in [docs/operations.md](docs/operations.md) (`ops/docker-compose.monitoring.local.yml`).
 Backend logs are JSON lines in production. Dashboard tour, alert meanings and the runbook: [docs/operations.md](docs/operations.md).
 Bonus mapping: Actuator (health, info, metrics), Prometheus application metrics (Micrometer, `/actuator/prometheus`), Grafana dashboard

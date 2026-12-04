@@ -21,19 +21,20 @@ Running the server afterwards (logs, monitoring, secrets, disk, runbook): [opera
 - Adding the GitHub secrets and variables below.
 - Registering the Meta webhook and OAuth redirect URLs with the production hostnames.
 - Writing `/opt/connecta/.env` on the server. It is the only file you put there; the deploy copies the compose files, the
-  Caddyfile and the monitoring config. It must include `METRICS_SCRAPE_TOKEN` and `GRAFANA_ADMIN_PASSWORD`, or the deploy stops
+  Caddyfile and the monitoring config. It must include `METRICS_SCRAPE_TOKEN`, `GRAFANA_ADMIN_PASSWORD` and `GRAFANA_DOMAIN` (plus its DNS record), or the deploy stops
   before changing anything. Monitoring itself is deployed by CI, see [operations.md](operations.md). Database backups are not part of this setup.
 
 Not verified yet: the whole chain was written without a real VPS. Expect to fix small things on the first real deploy.
 
 ## 1. DNS
-Three records (A, plus AAAA if the VPS has IPv6) to the VPS address. Names are yours; these are examples:
+Four records (A, plus AAAA if the VPS has IPv6) to the VPS address. Names are yours; these are examples:
 
 | Name | Serves |
 |---|---|
 | `app.example.com` | web app (`APP_DOMAIN`) |
 | `api.example.com` | backend API, WebSocket and Meta webhook (`API_DOMAIN`) |
 | `cdn.example.com` | product images from MinIO (`FILES_DOMAIN`; the name is only a convention) |
+| `grafana.example.com` | Grafana dashboards (`GRAFANA_DOMAIN`) |
 
 Cloudflare proxying (orange cloud) in front of `cdn.<domain>` is an optional later step for caching; start with plain DNS so Caddy can get its certificate.
 
