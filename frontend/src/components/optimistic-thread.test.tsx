@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OptimisticThread, { usePendingReplies } from "./optimistic-thread";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/realtime-hub", () => ({ subscribeRealtime: () => () => {} }));
 
 (
@@ -81,5 +82,23 @@ describe("OptimisticThread leave guard", () => {
     });
     act(() => replies().drop(id));
     expect(guarded()).toBe(false);
+  });
+});
+
+describe("OptimisticThread refetching", () => {
+  it("never refetches the page while a reply waits (the socket pushes its state)", () => {
+    vi.useFakeTimers();
+    try {
+      mount();
+      act(() => {
+        replies().add("hello");
+      });
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

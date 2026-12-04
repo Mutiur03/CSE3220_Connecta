@@ -11,7 +11,6 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
 import {
   addToOutbox,
   loadOutbox,
@@ -61,8 +60,8 @@ export const useResumedReplies = (): Resumed[] =>
 
 type Sender = { id: string; name: string };
 
-/** How long a queued or sending message waits before the thread is fetched again. */
-const RECHECK_MS = 1500;
+/** How often an unmatched reply is checked for expiry. */
+const EXPIRY_CHECK_MS = 1500;
 
 /** The socket events kept to apply over a fetched list; the oldest are dropped past this. */
 const MAX_EVENTS = 100;
@@ -185,20 +184,16 @@ export default function OptimisticThread({
     [unmatched, patched, sender],
   );
 
-  // A send's own re-render can land after the worker finished and show an old QUEUED; look again until nothing waits.
-  const router = useRouter();
-  const waiting =
-    unmatched.length > 0 ||
-    patched.some((m) => m.status === "QUEUED" || m.status === "SENDING");
+  // A reply the list never shows expires. No refetch here: the socket pushes the saved message and every status
+  // move (applied above), and a reconnect refreshes the page once (RealtimeInboxRefresher), so nothing needs polling.
   useEffect(() => {
-    if (!waiting) return;
+    if (unmatched.length === 0) return;
     const timer = setTimeout(() => {
       const now = Date.now();
       setPending((current) => withoutExpired(current, now));
-      router.refresh();
-    }, RECHECK_MS);
+    }, EXPIRY_CHECK_MS);
     return () => clearTimeout(timer);
-  }, [waiting, patched, router]);
+  }, [unmatched]);
 
   // Replies still waiting for their send exist only in this page: leaving loses them, so the browser asks first.
   const sending = pending.some(isWaiting);

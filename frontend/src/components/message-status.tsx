@@ -25,7 +25,7 @@ const MARK_LABELS = {
   SENDING: "Sending",
   SENT: "Sent",
   DELIVERED: "Delivered",
-  READ: "Read",
+  READ: "Seen",
 };
 
 /** Words for a screen reader when a message moves to a new state. Queued and sending say nothing: the agent just sent it. */
