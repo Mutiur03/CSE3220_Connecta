@@ -137,7 +137,7 @@ export default function ReplyComposer({
       if (failed(next)) {
         if (pendingId) replies?.drop(pendingId);
         setText((current) => current || sentText);
-      }
+      } else if (pendingId) replies?.settle(pendingId);
       return next;
     },
     {},
