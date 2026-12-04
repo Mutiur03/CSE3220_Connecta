@@ -228,6 +228,8 @@ All meters are Micrometer meters on `/actuator/prometheus` (names below as Prome
 | `meta.webhook.processing` (`_total`) | `result`: processed, retried, failed | Consumer outcome per event (`WebhookEventConsumer`); `failed` means given up. |
 | `meta.webhook.backlog.size` (gauge) | none | Events neither processed nor failed (`WebhookBacklogGauges`). |
 | `meta.webhook.backlog.age.seconds` (gauge) | none | Age of the oldest such event, 0 when none. Both gauges read one snapshot refreshed at most every 15 s (two queries over `meta_webhook_events_pending_idx`), so scraping costs no DB hit per scrape. |
+| `meta.outbound.backlog.size` (gauge) | `status`: queued, sending | Replies waiting to be sent and replies claimed by a consumer (`OutboundBacklogGauges`). |
+| `meta.outbound.backlog.age.seconds` (gauge) | none | Age of the oldest QUEUED reply since it was written (`sent_at`, so backoff counts), 0 when none. Same 15 s snapshot as the webhook gauges (three reads over the `messages` partial indexes). |
 | `messaging.send` (`_total`) | `channel`: messenger, instagram; `outcome`: sent, window_closed, throttled, token_rejected, failed, unknown | Every send request made to Meta (text, attachment, product share), counted in `GraphMessagingClient`. A refusal before any request (reply window closed by `MessagingEligibilityService`) is not counted. |
 | `meta.sync.runs` (`_total`) | `result`: completed, paused, failed | Recent-message sync runs (`MetaSyncJob`); `paused` = the app was backed off and accounts were left for the next run. |
 | `meta.sync.accounts` (`_total`) | `result`: synced, skipped, backed_off, failed | Accounts per run; `skipped` = an import was running. |

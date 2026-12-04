@@ -122,6 +122,15 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             where m.id = :id and m.status = com.connecta.backend.inbox.domain.MessageStatus.SENDING""")
     int markUncertain(@Param("id") UUID id);
 
+    /** How many replies are in {@code status}; the queue's partial indexes keep this to the unsent rows. */
+    long countByStatus(MessageStatus status);
+
+    /** When the oldest QUEUED reply was written, or null when none is waiting. */
+    @Query("""
+            select min(m.sentAt) from Message m
+            where m.status = com.connecta.backend.inbox.domain.MessageStatus.QUEUED""")
+    Instant oldestQueuedSentAt();
+
     /** QUEUED replies due at or before {@code dueBefore}, oldest first: the ones the broker may have lost. */
     @Query("""
             select m from Message m

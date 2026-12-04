@@ -34,6 +34,10 @@ public class OutboundMessageQueue {
     public record QueuedReply(UUID messageId, UUID conversationId) {
     }
 
+    /** Replies waiting to leave; {@code oldestQueuedSentAt} is null when nothing is QUEUED. */
+    public record Backlog(long queued, long sending, Instant oldestQueuedSentAt) {
+    }
+
     private final MessageRepository messages;
     private final MessageAttachmentRepository attachments;
     private final ConversationRepository conversations;
@@ -52,6 +56,13 @@ public class OutboundMessageQueue {
         return Optional.of(new OutboundJob(messageId, organizationId, message.getConversation().getId(),
                 message.getBody(), message.getAttempts(), file.map(MessageAttachment::getKind).orElse(null),
                 file.map(MessageAttachment::getStoredFileId).orElse(null)));
+    }
+
+    /** Size of the queue for the backlog gauges: three cheap reads over the partial indexes. */
+    @Transactional(readOnly = true)
+    public Backlog backlog() {
+        return new Backlog(messages.countByStatus(MessageStatus.QUEUED),
+                messages.countByStatus(MessageStatus.SENDING), messages.oldestQueuedSentAt());
     }
 
     /** The reply's conversation, loaded for the Meta call (account lookup and reply window). */

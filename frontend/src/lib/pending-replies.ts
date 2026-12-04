@@ -1,12 +1,18 @@
 import type { Message } from "./inbox-api";
 
 /** A reply the agent sent that the server's list does not show yet. */
-export type PendingReply = { id: string; text: string; at: number };
+export type PendingReply = {
+  id: string;
+  text: string;
+  at: number;
+  /** When its send finished; absent while it still waits for its turn or is in flight. */
+  settledAt?: number;
+};
 
 /** The server stamps its own clock; this much difference from the browser still counts as the same send. */
 const CLOCK_SKEW_MS = 5000;
 
-/** A reply that never shows up in the list is dropped after this long. */
+/** A reply whose send finished but never shows up in the list is dropped after this long. */
 export const PENDING_EXPIRES_MS = 60_000;
 
 /**
@@ -29,4 +35,18 @@ export function unmatchedReplies(
     if (hit) used.add(hit.id);
     return !hit;
   });
+}
+
+/** Whether the reply's own send has not finished yet. */
+export const isWaiting = (reply: PendingReply): boolean =>
+  reply.settledAt === undefined;
+
+/** Drops the replies whose send finished more than `PENDING_EXPIRES_MS` ago; a waiting one never expires. */
+export function withoutExpired(
+  pending: readonly PendingReply[],
+  now: number,
+): PendingReply[] {
+  return pending.filter(
+    (r) => r.settledAt === undefined || now - r.settledAt < PENDING_EXPIRES_MS,
+  );
 }

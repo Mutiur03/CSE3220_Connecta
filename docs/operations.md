@@ -36,15 +36,18 @@ Set `LOG_FORMAT=ecs` in `.env` for the ECS dialect. There is no request or trace
 correlate by time and logger name. Logs must carry no personal data or secrets; report any line that does.
 
 ## Monitoring
-Optional stack in `deploy/docker-compose.monitoring.yml`: Prometheus (15 days or 2 GB of data), Grafana and node-exporter,
+Stack in `deploy/docker-compose.monitoring.yml`: Prometheus (15 days or 2 GB of data), Grafana and node-exporter,
 all on the internal network, data on the named volumes `prometheus-data` and `grafana-data`.
 
-It is set up by hand on the server; the deploy workflow does not touch it. Copy `deploy/docker-compose.monitoring.yml` next to the
-main compose file, and `ops/prometheus/prometheus.prod.yml`, `ops/prometheus/alerts.yml` and `ops/grafana/` to the matching
-`prometheus/` and `grafana/` folders. In `.env` set `METRICS_SCRAPE_TOKEN` (`openssl rand -base64 32`) and
-`GRAFANA_ADMIN_PASSWORD`, then start it with
-`docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d`. Stop it with
-`docker rm -f connecta-prometheus connecta-grafana connecta-node-exporter` (data volumes stay).
+The deploy workflow ships it with every deploy: it copies the monitoring compose file, `ops/prometheus/prometheus.prod.yml`,
+`ops/prometheus/alerts.yml`, `ops/grafana/connecta-dashboard.json` and `ops/grafana/provisioning/` to the server, starts the app
+with both compose files and restarts Prometheus and Grafana so changed rules and dashboards load. The only manual step is two
+values in `/opt/connecta/.env`: `METRICS_SCRAPE_TOKEN` (`openssl rand -base64 32`) and `GRAFANA_ADMIN_PASSWORD`. The deploy checks
+for both first and stops before touching the server if one is missing. To change a dashboard or an alert, edit the file under
+`ops/` and merge; there is nothing to copy. By hand (debugging), run
+`docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d` in the install directory.
+Stop only the monitoring with `docker rm -f connecta-prometheus connecta-grafana connecta-node-exporter` (data volumes stay;
+the next deploy starts it again).
 
 How the backend is scraped: Prometheus calls `app:8080/actuator/prometheus` over the compose network with the header
 `X-Scrape-Token: <METRICS_SCRAPE_TOKEN>`. The backend accepts that shared secret for this one endpoint only (an ADMIN access
@@ -65,6 +68,21 @@ environment, point DNS at the server, and put basic auth in front of Grafana's o
 	reverse_proxy grafana:3000
 }
 ```
+
+### Run monitoring locally
+For a backend run on the host (devtools, `localhost:8080`), `ops/docker-compose.monitoring.local.yml` starts Prometheus and Grafana
+with host networking. It needs a Docker engine that supports `network_mode: host` (Linux engine) and a running backend. Set
+`METRICS_SCRAPE_TOKEN` in `backend/.env` (`openssl rand -hex 24`) and restart the backend so it picks it up; the file is read only
+through `--env-file`, nothing is committed.
+```bash
+docker compose --env-file backend/.env -f ops/docker-compose.monitoring.local.yml up -d      # start
+docker compose --env-file backend/.env -f ops/docker-compose.monitoring.local.yml restart    # restart
+docker compose --env-file backend/.env -f ops/docker-compose.monitoring.local.yml down       # stop
+```
+Grafana: http://localhost:3001 (anonymous admin, local only; the Connecta dashboard is in the Connecta folder). Prometheus:
+http://localhost:9090. Check http://localhost:9090/targets: `connecta-backend` must be UP (a 401/403 there means the token in
+`backend/.env` differs from the one the running backend started with). The node-exporter panels and the `DiskAlmostFull` alert stay
+empty locally because there is no node job.
 
 ### Dashboard tour ("Connecta Backend", folder Connecta)
 | Panel | Reads as |
