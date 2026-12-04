@@ -195,6 +195,19 @@ class OutboundMessageQueueTests {
     }
 
     @Nested
+    class Backlog {
+
+        @Test
+        void combinesTheQueuedAndSendingCountsWithTheOldestQueuedWriteTime() {
+            when(messages.countByStatus(MessageStatus.QUEUED)).thenReturn(3L);
+            when(messages.countByStatus(MessageStatus.SENDING)).thenReturn(1L);
+            when(messages.oldestQueuedSentAt()).thenReturn(TestClock.NOW);
+
+            assertEquals(new OutboundMessageQueue.Backlog(3, 1, TestClock.NOW), queue.backlog());
+        }
+    }
+
+    @Nested
     class Sweeping {
 
         @Test
