@@ -1,0 +1,38 @@
+# Local monitoring for a backend running on the host at localhost:8080 (see docs/operations.md, "Run monitoring locally").
+#   docker compose --env-file backend/.env -f ops/docker-compose.monitoring.local.yml up -d
+# Host networking so the containers reach the host backend through localhost. Prometheus on 9090, Grafana on 3001
+# (3000 is the frontend). Needs a Docker engine that supports network_mode: host (Linux engine).
+# Grafana has anonymous admin access: acceptable only because this is local and nothing is published; never use it elsewhere.
+name: connecta-monitoring-local
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    network_mode: host
+    environment:
+      METRICS_SCRAPE_TOKEN: ${METRICS_SCRAPE_TOKEN:?set METRICS_SCRAPE_TOKEN in backend/.env (openssl rand -hex 24)}
+    # The token goes from the environment into a file inside the container (the config reads it from there).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        printf %s "$$METRICS_SCRAPE_TOKEN" > /tmp/scrape-token &&
+        exec /bin/prometheus
+        --config.file=/etc/prometheus/prometheus.yml
+        --storage.tsdb.path=/prometheus
+    volumes:
+      - ./prometheus/prometheus.local.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_PORT: "3001"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning-local:/etc/grafana/provisioning:ro
+      - ./grafana/connecta-dashboard.json:/var/lib/grafana/dashboards/connecta-dashboard.json:ro
+    depends_on: [prometheus]

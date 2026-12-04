@@ -477,6 +477,7 @@ rules (backend down, 5xx rate, DB pool, disk, plus five messaging rules: webhook
 `ops/grafana/connecta-dashboard.json` is a Grafana dashboard (JVM heap, request rate, p95 latency, 5xx rate, DB pool, and a Messaging row: webhook processing and backlog, send outcomes, sync and import, token refresh, Graph back-offs, executors), provisioned from
 `ops/grafana/provisioning/`. In production the optional `deploy/docker-compose.monitoring.yml` (started by hand on the server)
 runs Prometheus, Grafana and node-exporter on the internal network; Grafana is bound to `127.0.0.1:3001` of the server (SSH tunnel).
+To try it against a backend run on your machine, see "Run monitoring locally" in [docs/operations.md](docs/operations.md) (`ops/docker-compose.monitoring.local.yml`).
 Backend logs are JSON lines in production. Dashboard tour, alert meanings and the runbook: [docs/operations.md](docs/operations.md).
 Bonus mapping: Actuator (health, info, metrics), Prometheus application metrics (Micrometer, `/actuator/prometheus`), Grafana dashboard
 (provisioned file) and the VPS deployment as the second platform. The monitoring stack and the VPS have not been run on a real server yet.
