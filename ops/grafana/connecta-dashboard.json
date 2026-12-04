@@ -571,6 +571,64 @@
           "legendFormat": "{{name}}"
         }
       ]
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Outbound backlog size by status",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 81
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (status) (meta_outbound_backlog_size)",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "description": "Replies QUEUED (waiting) and SENDING (claimed by a consumer)."
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Outbound backlog age",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 81
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(meta_outbound_backlog_age_seconds)",
+          "legendFormat": "oldest queued reply"
+        }
+      ],
+      "description": "Age since the oldest QUEUED reply was written, 0 when none."
     }
   ]
 }
