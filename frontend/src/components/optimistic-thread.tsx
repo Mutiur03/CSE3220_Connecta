@@ -20,6 +20,7 @@ import {
 import type { Message } from "@/lib/inbox-api";
 import type { RealtimeEvent } from "@/lib/realtime";
 import { subscribeRealtime } from "@/lib/realtime-hub";
+import { sendQueueFor } from "@/lib/send-queues";
 import { applyThreadEvents } from "@/lib/status-patch";
 import {
   isWaiting,
@@ -27,25 +28,23 @@ import {
   withoutExpired,
   type PendingReply,
 } from "@/lib/pending-replies";
+import type { OrgActionState } from "@/lib/org-actions";
 import MessageList from "./message-list";
 
-/**
- * Shows a reply in the thread; the returned id is passed to `drop` if the server refuses it, or to `settle` once
- * its send succeeded (from then on it may expire if the list never shows it).
- */
+/** Shows a reply in the thread while its send is on its way. */
 type PendingReplies = {
-  add: (text: string) => string;
-  settle: (id: string) => void;
-  drop: (id: string) => void;
+  /**
+   * Shows the reply at once and sends it over the live socket. `onRefused` is called with a short reason if it
+   * will not be sent (refused, or no answer after every attempt); the reply is then taken off the thread.
+   */
+  add: (text: string, onRefused?: (reason: string) => void) => string;
 };
-
-/** Replies found in the outbox after a reload that the server does not hold; the composer sends them again in order. */
-type Resumed = { id: string; text: string };
 
 type Thread = {
   shown: Message[];
   replies: PendingReplies | null;
-  resumed: Resumed[];
+  /** Sends a message's text again as a new reply, through the same send queue; null when there is no live thread. */
+  resend: ComponentProps<typeof MessageList>["resend"] | null;
 };
 
 const ThreadContext = createContext<Thread | null>(null);
@@ -53,10 +52,6 @@ const ThreadContext = createContext<Thread | null>(null);
 /** Null outside a thread or on an older page of history, where a new reply does not belong. */
 export const usePendingReplies = (): PendingReplies | null =>
   useContext(ThreadContext)?.replies ?? null;
-
-/** The replies to send again after a reload; empty until the outbox was read. */
-export const useResumedReplies = (): Resumed[] =>
-  useContext(ThreadContext)?.resumed ?? [];
 
 type Sender = { id: string; name: string };
 
@@ -100,36 +95,70 @@ export default function OptimisticThread({
 }) {
   const [pending, setPending] = useState<PendingReply[]>([]);
   const outbox = outboxKey(orgId, conversationId);
+  // The reply's id doubles as its client message id: the server answers a repeat of it with the stored reply.
+  const refused = useRef(new Map<string, (reason: string) => void>());
   const add = useCallback(
-    (text: string) => {
+    (text: string, onRefused?: (reason: string) => void) => {
       const id = `pending-${crypto.randomUUID()}`;
       const at = Date.now();
       addToOutbox(outbox, { id, text, at });
+      if (onRefused) refused.current.set(id, onRefused);
       setPending((current) => [...current, { id, text, at }]);
+      sendQueueFor(orgId).enqueue({
+        clientMessageId: id,
+        conversationId,
+        text,
+      });
       return id;
     },
-    [outbox],
-  );
-  const settle = useCallback(
-    (id: string) => {
-      removeFromOutbox(outbox, [id]);
-      setPending((current) =>
-        current.map((r) => (r.id === id ? { ...r, settledAt: Date.now() } : r)),
-      );
-    },
-    [outbox],
-  );
-  const drop = useCallback(
-    (id: string) => {
-      removeFromOutbox(outbox, [id]);
-      setPending((current) => current.filter((r) => r.id !== id));
-    },
-    [outbox],
+    [outbox, orgId, conversationId],
   );
 
   // What the socket says about this thread (our replies, status moves) is applied over whatever list was fetched last.
   // Applying an event twice, or over a newer list, changes nothing: it only ever moves a message forward.
   const [events, setEvents] = useState<RealtimeEvent[]>([]);
+  const record = useCallback(
+    (event: RealtimeEvent) =>
+      setEvents((current) => [...current, event].slice(-MAX_EVENTS)),
+    [],
+  );
+
+  // The answers of the send queue for this conversation: an acknowledged reply is shown from the server copy
+  // (QUEUED) right away and then moves with the status events; a refused one leaves the thread.
+  useEffect(
+    () =>
+      sendQueueFor(orgId).listen(conversationId, {
+        onAck: (job, message) => {
+          if (message)
+            record({
+              type: "message.created",
+              conversationId,
+              messageId: message.id,
+              channel: "",
+              direction: "OUTBOUND",
+              newConversation: false,
+              message,
+            });
+          setPending((current) =>
+            current.map((r) =>
+              r.id === job.clientMessageId
+                ? { ...r, settledAt: Date.now(), messageId: message?.id }
+                : r,
+            ),
+          );
+          refused.current.delete(job.clientMessageId);
+        },
+        onFailed: (job, reason) => {
+          setPending((current) =>
+            current.filter((r) => r.id !== job.clientMessageId),
+          );
+          refused.current.get(job.clientMessageId)?.(reason);
+          refused.current.delete(job.clientMessageId);
+        },
+      }),
+    [orgId, conversationId, record],
+  );
+
   useEffect(
     () =>
       subscribeRealtime(orgId, {
@@ -139,20 +168,20 @@ export default function OptimisticThread({
             event.type === "message.status" ||
             (event.type === "message.created" &&
               event.message?.direction === "OUTBOUND");
-          if (ours)
-            setEvents((current) => [...current, event].slice(-MAX_EVENTS));
+          if (ours) record(event);
         },
       }),
-    [orgId, conversationId],
+    [orgId, conversationId, record],
   );
   const patched = useMemo(
     () => applyThreadEvents(messages, events),
     [messages, events],
   );
 
-  // After a reload: what the outbox holds and the server's list already has was sent (never resend it); the rest
-  // is shown as queued again and handed to the composer. Read once per thread (the ref also covers strict mode).
-  const [resumed, setResumed] = useState<Resumed[]>([]);
+  // After a reload: what the outbox holds and the server list already has was sent (never resend it); the rest
+  // is shown as queued again and goes back on the send queue in its saved order (the queue ignores an id it already
+  // holds, and the server answers a repeated id with the stored reply). Read once per thread (the ref also covers
+  // strict mode).
   const resumeRead = useRef(false);
   useEffect(() => {
     if (!live || resumeRead.current) return;
@@ -168,9 +197,14 @@ export default function OptimisticThread({
     // localStorage cannot be read while rendering (the server render has none), so it is read here, once.
     /* eslint-disable react-hooks/set-state-in-effect */
     setPending((current) => [...unsent, ...current]);
-    setResumed(unsent.map(({ id, text }) => ({ id, text })));
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [live, outbox, messages]);
+    for (const { id, text } of unsent)
+      sendQueueFor(orgId).enqueue({
+        clientMessageId: id,
+        conversationId,
+        text,
+      });
+  }, [live, outbox, messages, orgId, conversationId]);
 
   const unmatched = useMemo(
     () => unmatchedReplies(pending, patched),
@@ -204,13 +238,21 @@ export default function OptimisticThread({
     return () => window.removeEventListener("beforeunload", guard);
   }, [sending]);
 
-  const replies = useMemo(
-    () => (live ? { add, settle, drop } : null),
-    [live, add, settle, drop],
+  const replies = useMemo(() => (live ? { add } : null), [live, add]);
+  // The arguments after the text are the form action's own; a resend needs neither.
+  const resend = useMemo(
+    () =>
+      live
+        ? async (text: string): Promise<OrgActionState> => {
+            add(text);
+            return {};
+          }
+        : null,
+    [live, add],
   );
   const value = useMemo(
-    () => ({ shown, replies, resumed }),
-    [shown, replies, resumed],
+    () => ({ shown, replies, resend }),
+    [shown, replies, resend],
   );
   return (
     <ThreadContext.Provider value={value}>{children}</ThreadContext.Provider>
@@ -222,5 +264,12 @@ export function ThreadMessages(
   props: Omit<ComponentProps<typeof MessageList>, "messages">,
 ) {
   const thread = useContext(ThreadContext);
-  return <MessageList {...props} messages={thread?.shown ?? []} />;
+  // On a live thread a resend goes over the socket like any reply; the page's server action is the fallback.
+  return (
+    <MessageList
+      {...props}
+      resend={thread?.resend ?? props.resend}
+      messages={thread?.shown ?? []}
+    />
+  );
 }

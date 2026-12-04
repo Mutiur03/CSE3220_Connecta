@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  startTransition,
   type ClipboardEvent,
   type ComponentProps,
   type DragEvent,
@@ -23,7 +22,7 @@ import { Alert } from "./ui/alert";
 import { MicrophoneIcon, PaperclipIcon, SendIcon } from "./icons";
 import { LocalTime } from "./local-time";
 import { Button } from "./ui/button";
-import { usePendingReplies, useResumedReplies } from "./optimistic-thread";
+import { usePendingReplies } from "./optimistic-thread";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
@@ -33,7 +32,10 @@ type Action = (
 ) => Promise<OrgActionState>;
 
 type Props = {
-  /** Sends the text (`text` field). */
+  /**
+   * Sends the text (`text` field) through the server. Only the fallback for a page with no live thread: text from
+   * a thread goes over the live socket and never through here.
+   */
   action: Action;
   /** Sends one file (`file` field) as its own message. */
   attachAction: Action;
@@ -108,12 +110,23 @@ export default function ReplyComposer({
   const [announcement, setAnnouncement] = useState("");
   const [dragging, setDragging] = useState(false);
   const replies = usePendingReplies();
-  // Sends run one after another, so the ids of the replies shown on submit are taken in the same order.
-  const shownIds = useRef<string[]>([]);
+  // Why the last text reply was not sent (refused, or the server never answered); cleared by the next submit.
+  const [sendError, setSendError] = useState<string>();
+
+  /** Text goes onto the live thread's send queue; a refusal puts it back in the box unless new typing is there. */
+  const queueText = (sent: string) => {
+    setSendError(undefined);
+    replies?.add(sent, (reason) => {
+      setText((current) => current || sent);
+      setSendError(reason);
+    });
+  };
+
   const [state, formAction, pending] = useActionState(
     async (previous: OrgActionState, formData: FormData) => {
       setFileError(undefined);
-      const hasText = String(formData.get("text") ?? "").trim().length > 0;
+      const sentText = String(formData.get("text") ?? "");
+      const hasText = sentText.trim().length > 0;
       if (file) {
         const upload = new FormData();
         upload.append("file", file);
@@ -121,6 +134,11 @@ export default function ReplyComposer({
         if (failed(sent)) return sent;
         setFile(null);
         if (!hasText) return sent;
+        if (replies) {
+          queueText(sentText.trim());
+          setText("");
+          return sent;
+        }
         const next = await action(previous, formData);
         if (!failed(next)) {
           setText("");
@@ -131,33 +149,13 @@ export default function ReplyComposer({
           message: `The file was sent, but the text was not. ${reason}`.trim(),
         };
       }
-      // The box was emptied on submit so the next reply starts clean; a refusal puts the text back unless new typing is there.
-      const sentText = String(formData.get("text") ?? "");
-      const pendingId = hasText ? shownIds.current.shift() : undefined;
+      // No live thread (an older page of history): the server action sends it. The box was emptied on submit.
       const next = await action(previous, formData);
-      if (failed(next)) {
-        if (pendingId) replies?.drop(pendingId);
-        setText((current) => current || sentText);
-      } else if (pendingId) replies?.settle(pendingId);
+      if (failed(next)) setText((current) => current || sentText);
       return next;
     },
     {},
   );
-
-  // Replies left in the outbox by a reload go through the same queue as a submit, in their saved order. The ref
-  // keeps strict mode (and a re-render of the list) from sending one twice.
-  const resumed = useResumedReplies();
-  const resumeSent = useRef(false);
-  useEffect(() => {
-    if (resumeSent.current || resumed.length === 0) return;
-    resumeSent.current = true;
-    for (const { id, text: saved } of resumed) {
-      shownIds.current.push(id);
-      const data = new FormData();
-      data.set("text", saved);
-      startTransition(() => formAction(data));
-    }
-  }, [resumed, formAction]);
 
   // Only an upload locks the box: a text reply is queued at once, so the box stays usable while it goes.
   const locked = pending && file !== null;
@@ -221,7 +219,7 @@ export default function ReplyComposer({
     !micBusy &&
     !over &&
     (text.trim().length > 0 || file !== null);
-  const alert = alertText(state);
+  const alert = sendError ?? alertText(state);
   const error = over
     ? `Remove ${-remaining} characters to send.`
     : (state.errors?.text ?? fileError);
@@ -296,11 +294,18 @@ export default function ReplyComposer({
     <form
       ref={formRef}
       action={formAction}
-      onSubmit={() => {
+      onSubmit={(event) => {
         if (file) return;
-        // Not inside the action: an update made there waits for the whole send, and the reply should show now.
+        if (!replies) {
+          setText("");
+          return;
+        }
+        // Text from a thread never goes through a form action (a server round trip through Next): it is shown at
+        // once and sent over the live socket.
+        event.preventDefault();
         const sent = text.trim();
-        if (sent && replies) shownIds.current.push(replies.add(sent));
+        if (!sent) return;
+        queueText(sent);
         setText("");
       }}
       noValidate

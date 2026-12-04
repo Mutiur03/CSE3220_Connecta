@@ -140,6 +140,58 @@ describe("message.status frames", () => {
   });
 });
 
+describe("send answers", () => {
+  it("parses an ack with its client id and the stored message", () => {
+    const event = parseRealtimeEvent(
+      JSON.stringify({
+        type: "send.ack",
+        clientMessageId: "pending-1",
+        message: {
+          id: "m1",
+          sentAt: "2026-12-05T10:00:00Z",
+          direction: "OUTBOUND",
+          attachments: [],
+        },
+      }),
+    );
+    expect(event?.type).toBe("send.ack");
+    expect(event?.clientMessageId).toBe("pending-1");
+    expect(event?.message?.id).toBe("m1");
+  });
+
+  it("parses an error with its code, whether it can be retried and the wait", () => {
+    const event = parseRealtimeEvent(
+      JSON.stringify({
+        type: "send.error",
+        clientMessageId: "pending-1",
+        code: "RATE_LIMITED",
+        retryable: true,
+        retryAfterSeconds: 9,
+        detail: "slow down",
+      }),
+    );
+    expect(event).toMatchObject({
+      type: "send.error",
+      code: "RATE_LIMITED",
+      retryable: true,
+      retryAfterSeconds: 9,
+      detail: "slow down",
+    });
+  });
+
+  it("drops an answer without a client id", () => {
+    expect(parseRealtimeEvent(JSON.stringify({ type: "send.ack" }))).toBeNull();
+  });
+
+  it("never refreshes a page", () => {
+    const ack = parseRealtimeEvent(
+      JSON.stringify({ type: "send.ack", clientMessageId: "pending-1" }),
+    )!;
+    expect(isRelevant(ack)).toBe(false);
+    expect(isRelevant(ack, "c1")).toBe(false);
+  });
+});
+
 describe("isRelevant", () => {
   const event = parseRealtimeEvent(frame("c1"))!;
   it("matches everything for the list and only its own conversation for a thread", () => {
@@ -230,6 +282,22 @@ describe("with fake timers", () => {
       expect(onEvent).toHaveBeenCalledTimes(1);
       expect(onReconnect).not.toHaveBeenCalled();
       stop();
+    });
+
+    it("send writes a frame only while a connection is open, and onOpen fires on every open", async () => {
+      const onOpen = vi.fn();
+      const client = start({ onOpen });
+      expect(client.send("x")).toBe(false);
+      await flush();
+      expect(client.send("x")).toBe(false);
+      sockets[0].onopen!();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(client.send("hello")).toBe(true);
+      expect(sockets[0].sent).toEqual(["hello"]);
+      sockets[0].onclose!({ code: 1006 });
+      expect(client.send("lost")).toBe(false);
+      client();
+      expect(client.send("after stop")).toBe(false);
     });
 
     it("sends ping every 30 seconds", async () => {

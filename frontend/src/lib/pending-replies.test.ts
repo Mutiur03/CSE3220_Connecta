@@ -56,6 +56,24 @@ describe("unmatchedReplies", () => {
   });
 });
 
+describe("unmatchedReplies by server id", () => {
+  it("holds an acknowledged reply once the message with its id is listed", () => {
+    const acked = { ...reply("p1", "hi"), messageId: "m9", settledAt: AT };
+    expect(unmatchedReplies([acked], [message({ id: "m1" })])).toHaveLength(1);
+    expect(unmatchedReplies([acked], [message({ id: "m9" })])).toHaveLength(0);
+  });
+
+  it("does not let a same-text reply take the message an acknowledged one owns", () => {
+    const acked = { ...reply("p1", "hi"), messageId: "m9", settledAt: AT };
+    const waiting = reply("p2", "hi");
+    expect(
+      unmatchedReplies([waiting, acked], [message({ id: "m9" })]).map(
+        (r) => r.id,
+      ),
+    ).toEqual(["p2"]);
+  });
+});
+
 describe("withoutExpired", () => {
   it("never expires a reply whose send has not finished", () => {
     const waiting = reply("p1", "hi");
