@@ -10,3 +10,15 @@ export const changePassword = (
     body: { currentPassword, newPassword },
     accessToken,
   });
+
+export const requestPasswordReset = (email: string) =>
+  request<void>("/api/auth/password-reset-requests", {
+    method: "POST",
+    body: { email },
+  });
+
+export const resetPassword = (token: string, newPassword: string) =>
+  request<void>("/api/auth/password-resets", {
+    method: "POST",
+    body: { token, newPassword },
+  });

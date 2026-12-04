@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Sign in" };
 type LoginSearchParams = {
   next?: string | string[];
   reason?: string | string[];
+  reset?: string | string[];
 };
 
 export default function LoginPage({
@@ -35,7 +36,7 @@ async function LoginFormWithNext({
 }) {
   // A system with no owner yet must be set up first.
   if (await isSetupRequired()) redirect("/setup");
-  const { next, reason } = await searchParams;
+  const { next, reason, reset } = await searchParams;
   const target = typeof next === "string" ? next : "";
   return (
     <div className="flex flex-col gap-4">
@@ -43,6 +44,11 @@ async function LoginFormWithNext({
         <Alert tone="danger">
           Connecta cannot reach the server right now. Try again in a few
           minutes.
+        </Alert>
+      )}
+      {reset === "1" && (
+        <Alert tone="success">
+          Password changed. Sign in with your new password.
         </Alert>
       )}
       <LoginForm next={target} />

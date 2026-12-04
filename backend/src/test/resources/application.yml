@@ -48,6 +48,8 @@ app:
     refresh-ttl: 7d
   invitations:
     ttl: 7d
+  password-reset:
+    ttl: 1h
   frontend:
     url: http://localhost:3000
   # No SMTP host: the no-op mailer is used and nothing is sent.
