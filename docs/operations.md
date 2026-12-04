@@ -66,6 +66,21 @@ environment, point DNS at the server, and put basic auth in front of Grafana's o
 }
 ```
 
+### Run monitoring locally
+For a backend run on the host (devtools, `localhost:8080`), `ops/docker-compose.monitoring.local.yml` starts Prometheus and Grafana
+with host networking. It needs a Docker engine that supports `network_mode: host` (Linux engine) and a running backend. Set
+`METRICS_SCRAPE_TOKEN` in `backend/.env` (`openssl rand -hex 24`) and restart the backend so it picks it up; the file is read only
+through `--env-file`, nothing is committed.
+```bash
+docker compose --env-file backend/.env -f ops/docker-compose.monitoring.local.yml up -d      # start
+docker compose --env-file backend/.env -f ops/docker-compose.monitoring.local.yml restart    # restart
+docker compose --env-file backend/.env -f ops/docker-compose.monitoring.local.yml down       # stop
+```
+Grafana: http://localhost:3001 (anonymous admin, local only; the Connecta dashboard is in the Connecta folder). Prometheus:
+http://localhost:9090. Check http://localhost:9090/targets: `connecta-backend` must be UP (a 401/403 there means the token in
+`backend/.env` differs from the one the running backend started with). The node-exporter panels and the `DiskAlmostFull` alert stay
+empty locally because there is no node job.
+
 ### Dashboard tour ("Connecta Backend", folder Connecta)
 | Panel | Reads as |
 |---|---|
