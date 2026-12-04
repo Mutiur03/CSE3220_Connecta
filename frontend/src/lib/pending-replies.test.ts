@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Message } from "./inbox-api";
-import { unmatchedReplies, type PendingReply } from "./pending-replies";
+import {
+  PENDING_EXPIRES_MS,
+  isWaiting,
+  unmatchedReplies,
+  withoutExpired,
+  type PendingReply,
+} from "./pending-replies";
 
 const AT = Date.parse("2026-06-01T10:00:00Z");
 
@@ -47,5 +53,26 @@ describe("unmatchedReplies", () => {
   it("does not match an inbound message", () => {
     const inbound = message({ direction: "INBOUND" });
     expect(unmatchedReplies([reply("p1", "hi")], [inbound])).toHaveLength(1);
+  });
+});
+
+describe("withoutExpired", () => {
+  it("never expires a reply whose send has not finished", () => {
+    const waiting = reply("p1", "hi");
+    expect(isWaiting(waiting)).toBe(true);
+    expect(withoutExpired([waiting], AT + 10 * PENDING_EXPIRES_MS)).toEqual([
+      waiting,
+    ]);
+  });
+
+  it("measures expiry from when the send finished, not from when it was added", () => {
+    const settled = { ...reply("p1", "hi"), settledAt: AT + 100_000 };
+    expect(isWaiting(settled)).toBe(false);
+    expect(
+      withoutExpired([settled], AT + 100_000 + PENDING_EXPIRES_MS - 1),
+    ).toHaveLength(1);
+    expect(
+      withoutExpired([settled], AT + 100_000 + PENDING_EXPIRES_MS),
+    ).toEqual([]);
   });
 });

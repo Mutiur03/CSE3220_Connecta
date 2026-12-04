@@ -16,15 +16,20 @@ import type { RealtimeEvent } from "@/lib/realtime";
 import { subscribeRealtime } from "@/lib/realtime-hub";
 import { applyThreadEvents } from "@/lib/status-patch";
 import {
-  PENDING_EXPIRES_MS,
+  isWaiting,
   unmatchedReplies,
+  withoutExpired,
   type PendingReply,
 } from "@/lib/pending-replies";
 import MessageList from "./message-list";
 
-/** Shows a reply in the thread; the returned id is passed to `drop` if the server refuses it. */
+/**
+ * Shows a reply in the thread; the returned id is passed to `drop` if the server refuses it, or to `settle` once
+ * its send succeeded (from then on it may expire if the list never shows it).
+ */
 type PendingReplies = {
   add: (text: string) => string;
+  settle: (id: string) => void;
   drop: (id: string) => void;
 };
 
@@ -82,6 +87,13 @@ export default function OptimisticThread({
     setPending((current) => [...current, { id, text, at: Date.now() }]);
     return id;
   }, []);
+  const settle = useCallback(
+    (id: string) =>
+      setPending((current) =>
+        current.map((r) => (r.id === id ? { ...r, settledAt: Date.now() } : r)),
+      ),
+    [],
+  );
   const drop = useCallback(
     (id: string) => setPending((current) => current.filter((r) => r.id !== id)),
     [],
@@ -131,17 +143,24 @@ export default function OptimisticThread({
     if (!waiting) return;
     const timer = setTimeout(() => {
       const now = Date.now();
-      setPending((current) =>
-        current.filter((r) => now - r.at < PENDING_EXPIRES_MS),
-      );
+      setPending((current) => withoutExpired(current, now));
       router.refresh();
     }, RECHECK_MS);
     return () => clearTimeout(timer);
   }, [waiting, patched, router]);
 
+  // Replies still waiting for their send exist only in this page: leaving loses them, so the browser asks first.
+  const sending = pending.some(isWaiting);
+  useEffect(() => {
+    if (!sending) return;
+    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [sending]);
+
   const replies = useMemo(
-    () => (live ? { add, drop } : null),
-    [live, add, drop],
+    () => (live ? { add, settle, drop } : null),
+    [live, add, settle, drop],
   );
   const value = useMemo(() => ({ shown, replies }), [shown, replies]);
   return (
