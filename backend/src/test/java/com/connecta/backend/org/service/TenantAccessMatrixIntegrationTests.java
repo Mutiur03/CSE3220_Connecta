@@ -152,6 +152,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.POST, ORG + "/realtime/tickets", Access.MEMBER, 201),
             // Conversations
             row(HttpMethod.GET, ORG + "/conversations", Access.MEMBER, 200),
+            row(HttpMethod.GET, ORG + "/conversations/unread-count", Access.MEMBER, 200),
             row(HttpMethod.GET, CONV, Access.MEMBER, 200),
             row(HttpMethod.GET, CONV + "/messages", Access.MEMBER, 200),
             row(HttpMethod.PATCH, CONV, Access.MEMBER, 200, "{\"status\":\"CLOSED\"}"),
