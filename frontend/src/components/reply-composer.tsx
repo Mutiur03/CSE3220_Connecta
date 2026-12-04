@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  startTransition,
   type ClipboardEvent,
   type ComponentProps,
   type DragEvent,
@@ -22,7 +23,7 @@ import { Alert } from "./ui/alert";
 import { MicrophoneIcon, PaperclipIcon, SendIcon } from "./icons";
 import { LocalTime } from "./local-time";
 import { Button } from "./ui/button";
-import { usePendingReplies } from "./optimistic-thread";
+import { usePendingReplies, useResumedReplies } from "./optimistic-thread";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
@@ -142,6 +143,21 @@ export default function ReplyComposer({
     },
     {},
   );
+
+  // Replies left in the outbox by a reload go through the same queue as a submit, in their saved order. The ref
+  // keeps strict mode (and a re-render of the list) from sending one twice.
+  const resumed = useResumedReplies();
+  const resumeSent = useRef(false);
+  useEffect(() => {
+    if (resumeSent.current || resumed.length === 0) return;
+    resumeSent.current = true;
+    for (const { id, text: saved } of resumed) {
+      shownIds.current.push(id);
+      const data = new FormData();
+      data.set("text", saved);
+      startTransition(() => formAction(data));
+    }
+  }, [resumed, formAction]);
 
   // Only an upload locks the box: a text reply is queued at once, so the box stays usable while it goes.
   const locked = pending && file !== null;
