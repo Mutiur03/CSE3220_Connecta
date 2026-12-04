@@ -39,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -164,6 +165,47 @@ class OutboundMessageConsumerTests {
             assertFalse(consumer.handle(messageId));
 
             verifyNoInteractions(channels, attachmentChannels, eligibility, files);
+        }
+    }
+
+    @Nested
+    class ResultThatCannotBeStored {
+
+        @Test
+        void aReplyMetAcceptedButWhoseResultCannotBeStoredBecomesUncertainAtOnce() {
+            claimed(text);
+            textChannel();
+            when(client.send(any(), any(), any())).thenReturn("mid.dup");
+            when(queue.markSent(text, "mid.dup")).thenThrow(new DataIntegrityViolationException("duplicate"));
+
+            assertTrue(consumer.handle(messageId));
+
+            verify(queue).markUncertain(text);
+            verify(queue, never()).requeue(any(), any());
+            verify(queue, never()).fail(any(), any());
+        }
+
+        @Test
+        void theReplyIsNeverSentAgainEvenWhenTheStoreFailed() {
+            claimed(text);
+            textChannel();
+            when(client.send(any(), any(), any())).thenReturn("mid.dup");
+            when(queue.markSent(text, "mid.dup")).thenThrow(new DataIntegrityViolationException("duplicate"));
+
+            consumer.handle(messageId);
+
+            verify(client).send(any(), any(), any());
+        }
+
+        @Test
+        void ifEvenTheUncertainUpdateFailsTheBrokerStillGetsAnAnswerAndTheSweeperIsTheNet() {
+            claimed(text);
+            textChannel();
+            when(client.send(any(), any(), any())).thenReturn("mid.dup");
+            when(queue.markSent(text, "mid.dup")).thenThrow(new DataIntegrityViolationException("duplicate"));
+            when(queue.markUncertain(text)).thenThrow(new IllegalStateException("database down"));
+
+            assertDoesNotThrow(() -> consumer.onMessage(messageId.toString()));
         }
     }
 
@@ -396,16 +438,16 @@ class OutboundMessageConsumerTests {
         }
 
         @Test
-        void aResultThatCouldNotBeStoredLeavesTheReplyForTheSweeper() {
+        void aResultThatCouldNotBeStoredIsMarkedUncertainAndNeverRequeued() {
             claimed(text);
             textChannel();
             when(client.send(any(), any(), any())).thenReturn("mid.1");
-            when(queue.markSent(text, "mid.1")).thenThrow(new IllegalStateException("database down"));
+            when(queue.markSent(text, "mid.1")).thenThrow(new IllegalStateException("database error"));
 
             assertDoesNotThrow(() -> consumer.onMessage(messageId.toString()));
 
             verify(queue, never()).requeue(any(), any());
-            verify(queue, never()).markUncertain(any());
+            verify(queue).markUncertain(text);
         }
     }
 }

@@ -70,8 +70,23 @@ public class OutboundMessageConsumer {
             settle(job, OutboundFailure.of(failure), failure);
             return;
         }
-        if (!queue.markSent(job, externalId)) {
-            log.info("Outbound reply {} was confirmed by Meta's echo first", job.messageId());
+        storeSent(job, externalId);
+    }
+
+    /**
+     * Meta accepted the reply. If that cannot be stored (for example Meta's id is already on another row), the reply
+     * becomes UNCERTAIN at once instead of staying SENDING until the sweeper's timeout, which would hold every reply
+     * behind it. It is not sent again either way. If even that update fails, the sweeper is still the net.
+     */
+    private void storeSent(OutboundJob job, String externalId) {
+        try {
+            if (!queue.markSent(job, externalId)) {
+                log.info("Outbound reply {} was confirmed by Meta's echo first", job.messageId());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Outbound reply {} was accepted by Meta but its result could not be stored: {}",
+                    job.messageId(), e.getClass().getSimpleName());
+            queue.markUncertain(job);
         }
     }
 

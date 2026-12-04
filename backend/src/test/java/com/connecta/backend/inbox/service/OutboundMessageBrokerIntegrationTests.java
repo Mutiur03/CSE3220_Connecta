@@ -261,6 +261,34 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
     }
 
     /**
+     * Found while measuring: Meta's answer could not be stored (its id was already on another row), which left the
+     * reply SENDING for the sweeper's two minutes with every reply behind it waiting. Now it is UNCERTAIN at once,
+     * never sent again, and the reply behind it goes out, with the sweeper switched off.
+     */
+    @Test
+    void aReplyWhoseResultCannotBeStoredBecomesUncertainAtOnceAndDoesNotHoldBackTheNextOne() {
+        Instant base = HandClock.CLOCK.instant().minusSeconds(600);
+        String firstBody = "stored " + thread.getId();
+        String clashBody = "clash " + thread.getId();
+        String nextBody = "after clash " + thread.getId();
+        Message first = messages.saveAndFlush(Message.queuedOutbound(thread, agent, firstBody, base));
+        publisher.publish(first.getId(), thread.getId());
+        await().atMost(WAIT).untilAsserted(() -> assertEquals(MessageStatus.SENT, stored(first.getId()).getStatus()));
+        meta.answerNextSendWithId(stored(first.getId()).getExternalMessageId());
+        Message clash = messages.saveAndFlush(Message.queuedOutbound(thread, agent, clashBody, base.plusSeconds(1)));
+        Message next = messages.saveAndFlush(Message.queuedOutbound(thread, agent, nextBody, base.plusSeconds(2)));
+
+        publisher.publish(clash.getId(), thread.getId());
+        publisher.publish(next.getId(), thread.getId());
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            assertEquals(MessageStatus.UNCERTAIN, stored(clash.getId()).getStatus());
+            assertEquals(MessageStatus.SENT, stored(next.getId()).getStatus());
+        });
+        assertEquals(1, sentTexts(List.of(clashBody)).size(), "never sent again");
+    }
+
+    /**
      * The measured incident: Meta could not be reached for the first reply of a burst, and everything behind it sat
      * QUEUED for about a minute, because the retry waited for the sweeper (backoff, then republish-after, then the
      * next sweep). Now the retry is published when it falls due and each reply releases the next, with the sweeper
