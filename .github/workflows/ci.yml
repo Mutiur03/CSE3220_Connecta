@@ -78,9 +78,15 @@ jobs:
       - run: docker compose config --quiet
       # The production pair CI deploys. Sample values stand in for the server's .env (the example holds blanks for secrets).
       - run: >
-          IMAGE_TAG=ci METRICS_SCRAPE_TOKEN=x GRAFANA_ADMIN_PASSWORD=x
+          IMAGE_TAG=ci METRICS_SCRAPE_TOKEN=x GRAFANA_ADMIN_PASSWORD=x GRAFANA_DOMAIN=grafana.example.com
           docker compose --env-file deploy/.env.production.example
           -f deploy/docker-compose.prod.yml -f deploy/docker-compose.monitoring.yml config --quiet
+      # A bad Caddyfile stops HTTPS for every site, so it is parsed here with sample hostnames.
+      - run: >
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro"
+          -e ACME_EMAIL=ops@example.com -e APP_DOMAIN=app.example.com -e API_DOMAIN=api.example.com
+          -e FILES_DOMAIN=cdn.example.com -e GRAFANA_DOMAIN=grafana.example.com -e S3_BUCKET=bucket
+          caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile
 
   # The VPS does not exist until the secrets are added. Without them the image build and the deploy are skipped
   # (green, with a notice) so CI stays usable. Secrets cannot be read in `if`, so this job turns them into an output.
@@ -197,9 +203,9 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ssh vps "mkdir -p '$VPS_DIR'"
-          # Before anything on the server changes: the monitoring overlay refuses to start without these two values.
-          ssh vps "cd '$VPS_DIR' && grep -q '^METRICS_SCRAPE_TOKEN=.' .env && grep -q '^GRAFANA_ADMIN_PASSWORD=.' .env" || {
-            echo "::error::$VPS_DIR/.env must set METRICS_SCRAPE_TOKEN and GRAFANA_ADMIN_PASSWORD (see deploy/.env.production.example). Nothing was deployed."
+          # Before anything on the server changes: the monitoring overlay refuses to start without these values.
+          ssh vps "cd '$VPS_DIR' && grep -q '^METRICS_SCRAPE_TOKEN=.' .env && grep -q '^GRAFANA_ADMIN_PASSWORD=.' .env && grep -q '^GRAFANA_DOMAIN=.' .env" || {
+            echo "::error::$VPS_DIR/.env must set METRICS_SCRAPE_TOKEN, GRAFANA_ADMIN_PASSWORD and GRAFANA_DOMAIN (see deploy/.env.production.example). Nothing was deployed."
             exit 1
           }
           scp deploy/docker-compose.prod.yml deploy/docker-compose.monitoring.yml deploy/Caddyfile "vps:$VPS_DIR/"
@@ -212,3 +218,5 @@ jobs:
           # Single-file bind mounts keep the old file after an update; restart so new rules and dashboards load.
           # ponytail: restarts every deploy (seconds of missing samples); restart only on a config diff if that matters.
           ssh vps "cd '$VPS_DIR' && export IMAGE_TAG='$TAG' && $DC restart prometheus grafana"
+          # A Caddyfile-only change does not recreate the container; reload it (it keeps the old config if the new one is invalid).
+          ssh vps "docker exec connecta-caddy caddy reload --config /etc/caddy/Caddyfile"

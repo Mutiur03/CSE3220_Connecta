@@ -1,5 +1,6 @@
 # Caddy gets and renews the HTTPS certificates itself. Hostnames and the e-mail come from the container
-# environment (docker-compose.prod.yml). DNS for all three names must point at this server before the first start.
+# environment (docker-compose.prod.yml and docker-compose.monitoring.yml). DNS for all four names must point at this
+# server before the first start.
 {
 	email {$ACME_EMAIL}
 }
@@ -48,4 +49,12 @@
 		reverse_proxy minio:9000
 	}
 	respond 405
+}
+
+# Grafana (metrics dashboards). Grafana's own login protects it: sign-up and anonymous access are off, failed logins
+# are locked out. Deployed with docker-compose.monitoring.yml, which puts the grafana service on the same network.
+{$GRAFANA_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy grafana:3000
 }
