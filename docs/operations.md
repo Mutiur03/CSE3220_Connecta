@@ -41,9 +41,9 @@ all on the internal network, data on the named volumes `prometheus-data` and `gr
 
 The deploy workflow ships it with every deploy: it copies the monitoring compose file, `ops/prometheus/prometheus.prod.yml`,
 `ops/prometheus/alerts.yml`, `ops/grafana/connecta-dashboard.json` and `ops/grafana/provisioning/` to the server, starts the app
-with both compose files and restarts Prometheus and Grafana so changed rules and dashboards load. The only manual step is two
-values in `/opt/connecta/.env`: `METRICS_SCRAPE_TOKEN` (`openssl rand -base64 32`) and `GRAFANA_ADMIN_PASSWORD`. The deploy checks
-for both first and stops before touching the server if one is missing. To change a dashboard or an alert, edit the file under
+with both compose files and restarts Prometheus and Grafana so changed rules and dashboards load. The only manual step is three
+values in `/opt/connecta/.env` (plus the DNS record for Grafana): `METRICS_SCRAPE_TOKEN` (`openssl rand -base64 32`), `GRAFANA_ADMIN_PASSWORD` and `GRAFANA_DOMAIN`. The deploy checks
+for all three first and stops before touching the server if one is missing. To change a dashboard or an alert, edit the file under
 `ops/` and merge; there is nothing to copy. By hand (debugging), run
 `docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d` in the install directory.
 Stop only the monitoring with `docker rm -f connecta-prometheus connecta-grafana connecta-node-exporter` (data volumes stay;
@@ -53,20 +53,16 @@ How the backend is scraped: Prometheus calls `app:8080/actuator/prometheus` over
 `X-Scrape-Token: <METRICS_SCRAPE_TOKEN>`. The backend accepts that shared secret for this one endpoint only (an ADMIN access
 token also works). Caddy answers 404 for `/actuator`, so the endpoint is not public. A blank `METRICS_SCRAPE_TOKEN` disables the token.
 
-Grafana access, safest default: it listens on `127.0.0.1:3001` of the server only. Open an SSH tunnel and browse locally:
+Grafana access: Caddy serves it at `https://<GRAFANA_DOMAIN>` (a site block in `deploy/Caddyfile`, certificate from Let's Encrypt).
+Set up a DNS record (A, plus AAAA if the VPS has IPv6) for that name pointing at the server and put `GRAFANA_DOMAIN` in the server
+`.env`; the deploy stops before changing anything while it is missing. Log in with `GRAFANA_ADMIN_USER` and
+`GRAFANA_ADMIN_PASSWORD`. Grafana is the only protection: sign-up and anonymous access are off and repeated failed logins are
+locked out, so keep the password long. The admin password is read only when Grafana creates its database; to change it later use
+the Grafana UI or `docker exec connecta-grafana grafana cli admin reset-admin-password <new>`. To close the public address,
+remove the `{$GRAFANA_DOMAIN}` block from the Caddyfile (and the `GRAFANA_DOMAIN` lines from the monitoring compose file).
+The tunnel still works as a fallback because Grafana also listens on `127.0.0.1:3001` of the server:
 ```bash
-ssh -L 3001:127.0.0.1:3001 root@<host>     # then http://localhost:3001, user GRAFANA_ADMIN_USER
-```
-Optional public access (not enabled): add a site block to `deploy/Caddyfile`, set `GRAFANA_DOMAIN` in the caddy service
-environment, point DNS at the server, and put basic auth in front of Grafana's own login:
-```
-{$GRAFANA_DOMAIN} {
-	import security_headers
-	basic_auth {
-		ops <output of: docker run --rm caddy:2.8-alpine caddy hash-password>
-	}
-	reverse_proxy grafana:3000
-}
+ssh -L 13001:127.0.0.1:3001 root@<host>     # then http://localhost:13001
 ```
 
 ### Run monitoring locally
