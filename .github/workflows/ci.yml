@@ -76,6 +76,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp backend/.env.example backend/.env
       - run: docker compose config --quiet
+      # The production pair CI deploys. Sample values stand in for the server's .env (the example holds blanks for secrets).
+      - run: >
+          IMAGE_TAG=ci METRICS_SCRAPE_TOKEN=x GRAFANA_ADMIN_PASSWORD=x
+          docker compose --env-file deploy/.env.production.example
+          -f deploy/docker-compose.prod.yml -f deploy/docker-compose.monitoring.yml config --quiet
 
   # The VPS does not exist until the secrets are added. Without them the image build and the deploy are skipped
   # (green, with a notice) so CI stays usable. Secrets cannot be read in `if`, so this job turns them into an output.
@@ -183,8 +188,8 @@ jobs:
             echo "  IdentityFile ~/.ssh/id_deploy"
             echo "  IdentitiesOnly yes"
           } > ~/.ssh/config
-      # The only thing set up by hand on the server is /opt/connecta/.env. The compose file and Caddyfile come from this
-      # commit, the images from GHCR; then pull and restart.
+      # The only thing set up by hand on the server is /opt/connecta/.env. The compose files, Caddyfile and monitoring
+      # config come from this commit, the images from GHCR; then pull and restart.
       - name: Deploy
         env:
           TAG: ${{ github.sha }}
@@ -192,6 +197,18 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ssh vps "mkdir -p '$VPS_DIR'"
-          scp deploy/docker-compose.prod.yml deploy/Caddyfile "vps:$VPS_DIR/"
+          # Before anything on the server changes: the monitoring overlay refuses to start without these two values.
+          ssh vps "cd '$VPS_DIR' && grep -q '^METRICS_SCRAPE_TOKEN=.' .env && grep -q '^GRAFANA_ADMIN_PASSWORD=.' .env" || {
+            echo "::error::$VPS_DIR/.env must set METRICS_SCRAPE_TOKEN and GRAFANA_ADMIN_PASSWORD (see deploy/.env.production.example). Nothing was deployed."
+            exit 1
+          }
+          scp deploy/docker-compose.prod.yml deploy/docker-compose.monitoring.yml deploy/Caddyfile "vps:$VPS_DIR/"
+          # Monitoring config, in the folder layout docker-compose.monitoring.yml mounts (./prometheus, ./grafana).
+          tar -C ops -cf - prometheus/prometheus.prod.yml prometheus/alerts.yml grafana/connecta-dashboard.json grafana/provisioning \
+            | ssh vps "tar -C '$VPS_DIR' -xf -"
           printf '%s' "$GHCR_TOKEN" | ssh vps "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
-          ssh vps "cd '$VPS_DIR' && export IMAGE_TAG='$TAG' && docker compose --env-file .env -f docker-compose.prod.yml pull && docker compose --env-file .env -f docker-compose.prod.yml up -d --remove-orphans"
+          DC="docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.monitoring.yml"
+          ssh vps "cd '$VPS_DIR' && export IMAGE_TAG='$TAG' && $DC pull && $DC up -d --remove-orphans"
+          # Single-file bind mounts keep the old file after an update; restart so new rules and dashboards load.
+          # ponytail: restarts every deploy (seconds of missing samples); restart only on a config diff if that matters.
+          ssh vps "cd '$VPS_DIR' && export IMAGE_TAG='$TAG' && $DC restart prometheus grafana"

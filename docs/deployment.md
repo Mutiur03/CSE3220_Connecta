@@ -12,7 +12,7 @@ app -> postgres :5432, minio :9000   (compose network "connecta"; only Caddy pub
 ```
 
 Files: `deploy/docker-compose.prod.yml`, `deploy/Caddyfile`, `deploy/.env.production.example`,
-`.github/workflows/ci.yml` and the optional `deploy/docker-compose.monitoring.yml`.
+`.github/workflows/ci.yml` and `deploy/docker-compose.monitoring.yml` (deployed by CI together with the app).
 Running the server afterwards (logs, monitoring, secrets, disk, runbook): [operations.md](operations.md).
 
 ## What is manual (nothing here is done by CI)
@@ -20,8 +20,9 @@ Running the server afterwards (logs, monitoring, secrets, disk, runbook): [opera
 - Preparing the server (prerequisites below) and writing the `.env` file on it.
 - Adding the GitHub secrets and variables below.
 - Registering the Meta webhook and OAuth redirect URLs with the production hostnames.
-- Writing `/opt/connecta/.env` on the server. It is the only file you put there; the deploy copies the compose file and Caddyfile.
-- Optional monitoring, see [operations.md](operations.md). Database backups are not part of this setup.
+- Writing `/opt/connecta/.env` on the server. It is the only file you put there; the deploy copies the compose files, the
+  Caddyfile and the monitoring config. It must include `METRICS_SCRAPE_TOKEN` and `GRAFANA_ADMIN_PASSWORD`, or the deploy stops
+  before changing anything. Monitoring itself is deployed by CI, see [operations.md](operations.md). Database backups are not part of this setup.
 
 Not verified yet: the whole chain was written without a real VPS. Expect to fix small things on the first real deploy.
 
