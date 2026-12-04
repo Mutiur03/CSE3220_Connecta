@@ -1,6 +1,7 @@
 package com.connecta.backend.realtime.controller;
 
 import com.connecta.backend.realtime.dto.TicketResponse;
+import com.connecta.backend.auth.service.TokenService;
 import com.connecta.backend.realtime.service.RealtimeTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -37,6 +38,6 @@ public class RealtimeTicketController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     TicketResponse issue(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
-        return tickets.issue(jwt.getSubject(), organizationId);
+        return tickets.issue(jwt.getSubject(), TokenService.sessionId(jwt), organizationId);
     }
 }

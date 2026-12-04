@@ -37,8 +37,8 @@ public class RealtimeSessionRegistry {
     public static final CloseStatus ACCESS_REVOKED = new CloseStatus(4003, "Access revoked");
     public static final CloseStatus REPLACED = new CloseStatus(4002, "Too many sessions");
 
-    private record Entry(WebSocketSession session, UUID organizationId, UUID userId, Instant connectedAt,
-            AtomicReference<Instant> lastSeen) {
+    private record Entry(WebSocketSession session, UUID organizationId, UUID userId, UUID sessionId,
+            Instant connectedAt, AtomicReference<Instant> lastSeen) {
     }
 
     private final RealtimeProperties properties;
@@ -48,7 +48,12 @@ public class RealtimeSessionRegistry {
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
 
     /** Adds the session. Past the per-user limit the user's oldest sessions are closed. */
-    public synchronized void register(WebSocketSession session, UUID organizationId, UUID userId) {
+    public void register(WebSocketSession session, UUID organizationId, UUID userId) {
+        register(session, organizationId, userId, null);
+    }
+
+    /** The same, remembering the sign-in session the socket was opened with (see {@link #closeSessionsOf}). */
+    public synchronized void register(WebSocketSession session, UUID organizationId, UUID userId, UUID sessionId) {
         Instant now = clock.instant();
         List<Entry> own = entries.values().stream().filter(e -> e.userId().equals(userId))
                 .sorted(Comparator.comparing(Entry::connectedAt)).toList();
@@ -56,7 +61,7 @@ public class RealtimeSessionRegistry {
         for (int i = 0; i < excess; i++) {
             drop(own.get(i), REPLACED);
         }
-        entries.put(session.getId(), new Entry(session, organizationId, userId, now, new AtomicReference<>(now)));
+        entries.put(session.getId(), new Entry(session, organizationId, userId, sessionId, now, new AtomicReference<>(now)));
         events.publishEvent(new RealtimeConnectionOpened(userId, organizationId));
     }
 
@@ -97,6 +102,18 @@ public class RealtimeSessionRegistry {
     public void closeSessions(UUID organizationId, UUID userId, CloseStatus status) {
         List.copyOf(entries.values()).stream()
                 .filter(e -> e.organizationId().equals(organizationId) && e.userId().equals(userId))
+                .forEach(e -> drop(e, status));
+    }
+
+    /**
+     * Closes the sockets opened with revoked sign-in sessions: the one in {@code onlySessionId}, or every one of the
+     * user's when it is null, except {@code exceptSessionId}. A socket with no session id (an old access token) is
+     * closed by any revoke of all or the other sessions.
+     */
+    public void closeSessionsOf(UUID userId, UUID onlySessionId, UUID exceptSessionId, CloseStatus status) {
+        List.copyOf(entries.values()).stream().filter(e -> e.userId().equals(userId))
+                .filter(e -> onlySessionId != null ? onlySessionId.equals(e.sessionId())
+                        : exceptSessionId == null || !exceptSessionId.equals(e.sessionId()))
                 .forEach(e -> drop(e, status));
     }
 

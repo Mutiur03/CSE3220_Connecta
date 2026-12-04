@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ public class SessionService {
 
     private final RefreshTokenRepository tokens;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /** Rotation revokes the old token, so each live session has exactly one active token row. */
     @Transactional(readOnly = true)
@@ -41,17 +43,26 @@ public class SessionService {
         if (tokens.revokeSession(userId, sessionId, clock.instant()) == 0) {
             throw new SessionNotFoundException();
         }
+        events.publishEvent(new SessionsRevokedEvent(userId, sessionId, null));
+    }
+
+    /** Whether the session still has a live sign-in; a revoked or expired one must not keep acting. */
+    @Transactional(readOnly = true)
+    public boolean isLive(UUID sessionId) {
+        return tokens.existsBySessionIdAndRevokedAtIsNullAndExpiresAtAfter(sessionId, clock.instant());
     }
 
     /** Every session of the user, including the caller's own. */
     @Transactional
     public void revokeAll(UUID userId) {
         tokens.revokeAllForUser(userId, clock.instant());
+        events.publishEvent(new SessionsRevokedEvent(userId, null, null));
     }
 
     /** "Log out everywhere else". Succeeds with nothing to revoke. */
     @Transactional
     public void revokeOthers(UUID userId, UUID currentSessionId) {
         tokens.revokeOtherSessions(userId, currentSessionId, clock.instant());
+        events.publishEvent(new SessionsRevokedEvent(userId, null, currentSessionId));
     }
 }

@@ -169,6 +169,64 @@ class RealtimeSessionRegistryTests {
     }
 
     @Nested
+    class SessionRevocation {
+
+        private final UUID user = UUID.randomUUID();
+        private final UUID phone = UUID.randomUUID();
+        private final UUID laptop = UUID.randomUUID();
+
+        private WebSocketSession opened(String id, UUID owner, UUID sessionId) {
+            WebSocketSession s = session(id);
+            registry.register(s, orgA, owner, sessionId);
+            return s;
+        }
+
+        @Test
+        void oneSessionClosesOnlyTheSocketsOpenedWithIt() throws IOException {
+            WebSocketSession onPhone = opened("p", user, phone);
+            WebSocketSession onLaptop = opened("l", user, laptop);
+
+            registry.closeSessionsOf(user, phone, null, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(onPhone).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(onLaptop, never()).close(any(CloseStatus.class));
+        }
+
+        @Test
+        void allButTheCurrentOneClosesTheOthers() throws IOException {
+            WebSocketSession onPhone = opened("p", user, phone);
+            WebSocketSession onLaptop = opened("l", user, laptop);
+
+            registry.closeSessionsOf(user, null, laptop, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(onPhone).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(onLaptop, never()).close(any(CloseStatus.class));
+        }
+
+        @Test
+        void allSessionsCloseEverySocketOfTheUserAndNobodyElses() throws IOException {
+            WebSocketSession onPhone = opened("p", user, phone);
+            WebSocketSession onLaptop = opened("l", user, laptop);
+            WebSocketSession stranger = opened("s", UUID.randomUUID(), phone);
+
+            registry.closeSessionsOf(user, null, null, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(onPhone).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(onLaptop).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(stranger, never()).close(any(CloseStatus.class));
+        }
+
+        @Test
+        void aSocketWithoutASessionIdSurvivesTheRevokeOfOneSession() throws IOException {
+            WebSocketSession old = opened("o", user, null);
+
+            registry.closeSessionsOf(user, phone, null, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(old, never()).close(any(CloseStatus.class));
+        }
+    }
+
+    @Nested
     class Events {
 
         @Test

@@ -76,7 +76,7 @@ class OutgoingMessageControllerIntegrationTests {
     @Test
     void anAgentSendsAndGets202WithTheQueuedMessage() throws Exception {
         MessageResponse response = sent(agent);
-        when(outgoing.send(agent.getId().toString(), orgId, conversationId, "hello")).thenReturn(response);
+        when(outgoing.send(agent.getId().toString(), orgId, conversationId, "hello", null)).thenReturn(response);
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
                 .andExpect(status().isAccepted())
@@ -92,7 +92,7 @@ class OutgoingMessageControllerIntegrationTests {
 
     @Test
     void anAdminMaySendToo() throws Exception {
-        when(outgoing.send(admin.getId().toString(), orgId, conversationId, "hello")).thenReturn(sent(admin));
+        when(outgoing.send(admin.getId().toString(), orgId, conversationId, "hello", null)).thenReturn(sent(admin));
 
         mvc.perform(send(admin, "{\"text\":\"hello\"}")).andExpect(status().isAccepted());
     }
@@ -107,7 +107,7 @@ class OutgoingMessageControllerIntegrationTests {
     void rejectsBlankText() throws Exception {
         mvc.perform(send(agent, "{\"text\":\"   \"}")).andExpect(status().isBadRequest());
 
-        verify(outgoing, never()).send(any(), any(), any(), any());
+        verify(outgoing, never()).send(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -119,19 +119,19 @@ class OutgoingMessageControllerIntegrationTests {
     void rejectsTextOverTheLimit() throws Exception {
         mvc.perform(send(agent, "{\"text\":\"" + "a".repeat(1001) + "\"}")).andExpect(status().isBadRequest());
 
-        verify(outgoing, never()).send(any(), any(), any(), any());
+        verify(outgoing, never()).send(any(), any(), any(), any(), any());
     }
 
     @Test
     void aNonMemberIsNotFound() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new NotAMemberException());
+        when(outgoing.send(any(), any(), any(), any(), any())).thenThrow(new NotAMemberException());
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}")).andExpect(status().isNotFound());
     }
 
     @Test
     void anotherTenantsConversationIsNotFound() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ConversationNotFoundException());
+        when(outgoing.send(any(), any(), any(), any(), any())).thenThrow(new ConversationNotFoundException());
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
                 .andExpect(status().isNotFound())
@@ -140,7 +140,7 @@ class OutgoingMessageControllerIntegrationTests {
 
     @Test
     void aChannelThatIsNotConnectedIs422() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ChannelNotConnectedException());
+        when(outgoing.send(any(), any(), any(), any(), any())).thenThrow(new ChannelNotConnectedException());
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
                 .andExpect(status().isUnprocessableContent())
@@ -149,7 +149,7 @@ class OutgoingMessageControllerIntegrationTests {
 
     @Test
     void aConversationNotLinkedToAnAccountIs422() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ConversationNotLinkedException());
+        when(outgoing.send(any(), any(), any(), any(), any())).thenThrow(new ConversationNotLinkedException());
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
                 .andExpect(status().isUnprocessableContent())
@@ -158,7 +158,7 @@ class OutgoingMessageControllerIntegrationTests {
 
     @Test
     void aClosedReplyWindowIs422() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new MessagingWindowClosedException());
+        when(outgoing.send(any(), any(), any(), any(), any())).thenThrow(new MessagingWindowClosedException());
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
                 .andExpect(status().isUnprocessableContent())
@@ -168,7 +168,7 @@ class OutgoingMessageControllerIntegrationTests {
     @Test
     void aReplyRefusedByTheEligibilityCheckIs422WithItsReason() throws Exception {
         String reason = "The customer has not written yet. Meta allows a reply only after the customer writes.";
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new MessagingWindowClosedException(reason));
+        when(outgoing.send(any(), any(), any(), any(), any())).thenThrow(new MessagingWindowClosedException(reason));
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
                 .andExpect(status().isUnprocessableContent())
@@ -178,7 +178,7 @@ class OutgoingMessageControllerIntegrationTests {
 
     @Test
     void anUnreadableStoredTokenIs422AskingToReconnect() throws Exception {
-        when(outgoing.send(any(), any(), any(), any()))
+        when(outgoing.send(any(), any(), any(), any(), any()))
                 .thenThrow(new TokenDecryptionException(new IllegalStateException("secret detail")));
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
@@ -189,7 +189,7 @@ class OutgoingMessageControllerIntegrationTests {
 
     @Test
     void aTokenMetaRejectedIs422AskingToReconnect() throws Exception {
-        when(outgoing.send(any(), any(), any(), any())).thenThrow(new ChannelTokenExpiredException());
+        when(outgoing.send(any(), any(), any(), any(), any())).thenThrow(new ChannelTokenExpiredException());
 
         mvc.perform(send(agent, "{\"text\":\"hello\"}"))
                 .andExpect(status().isUnprocessableContent())

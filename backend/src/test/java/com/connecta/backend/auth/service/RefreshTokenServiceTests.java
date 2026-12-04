@@ -43,6 +43,9 @@ class RefreshTokenServiceTests {
     @Mock
     IpLocator ipLocator;
 
+    @Mock
+    org.springframework.context.ApplicationEventPublisher events;
+
     RefreshTokenService service;
     User user;
 
@@ -50,7 +53,7 @@ class RefreshTokenServiceTests {
     void setUp() {
         JwtProperties props = new JwtProperties(
                 "unit-test-secret-unit-test-secret-0123456789", "connecta", Duration.ofMinutes(15), Duration.ofDays(7));
-        service = new RefreshTokenService(tokens, props, Clock.fixed(NOW, ZoneOffset.UTC), ipLocator);
+        service = new RefreshTokenService(tokens, props, Clock.fixed(NOW, ZoneOffset.UTC), ipLocator, events);
         user = TestUsers.user("jane@example.com", Roles.AGENT);
     }
 
@@ -228,6 +231,16 @@ class RefreshTokenServiceTests {
 
             assertNotNull(firstRevocation);
             assertEquals(firstRevocation, token.getRevokedAt());
+        }
+
+        @Test
+        void revokePublishesTheEndedSessionSoItsSocketsClose() {
+            RefreshToken token = stored("out-raw", NOW.plusSeconds(3600));
+            when(tokens.findByTokenHash(RefreshTokenService.hash("out-raw"))).thenReturn(Optional.of(token));
+
+            service.revoke("out-raw");
+
+            verify(events).publishEvent(new SessionsRevokedEvent(token.getUser().getId(), token.getSessionId(), null));
         }
 
         @Test

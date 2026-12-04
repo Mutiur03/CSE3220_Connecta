@@ -27,6 +27,10 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     @EntityGraph(attributePaths = {"senderParticipant", "sentByUser"})
     Optional<Message> findByOrganizationIdAndExternalMessageId(UUID organizationId, String externalMessageId);
 
+    /** The reply a sender already named with this client id, scoped by organization. */
+    @EntityGraph(attributePaths = {"conversation", "sentByUser"})
+    Optional<Message> findByOrganizationIdAndClientMessageId(UUID organizationId, String clientMessageId);
+
     /** Messages of one direction sent at exactly this instant, scoped by organization. */
     List<Message> findByOrganizationIdAndDirectionAndSentAt(UUID organizationId, MessageDirection direction,
             Instant sentAt);

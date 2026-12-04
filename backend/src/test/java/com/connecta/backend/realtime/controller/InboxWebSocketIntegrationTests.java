@@ -81,6 +81,9 @@ class InboxWebSocketIntegrationTests {
     @MockitoBean
     MessageLookupService messages;
 
+    @MockitoBean
+    com.connecta.backend.inbox.service.OutgoingMessageService outgoing;
+
     private WebSocketSession connect(String ticket, String origin, BlockingQueue<String> inbox) throws Exception {
         return connect(ticket, origin, inbox, new CompletableFuture<>());
     }
@@ -207,11 +210,46 @@ class InboxWebSocketIntegrationTests {
     }
 
     @Test
+    void aReplySentOverTheSocketIsAcknowledgedToTheSenderOnly() throws Exception {
+        BlockingQueue<String> sender = new LinkedBlockingQueue<>();
+        BlockingQueue<String> colleague = new LinkedBlockingQueue<>();
+        WebSocketSession mine = connect(ticketFor(orgA), ORIGIN, sender);
+        WebSocketSession theirs = connect(ticketFor(orgA), ORIGIN, colleague);
+        UUID conversationId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        when(outgoing.send(user.getId().toString(), orgA, conversationId, "hello", "pending-abc-123"))
+                .thenReturn(new MessageResponse(messageId, MessageDirection.OUTBOUND, MessageStatus.QUEUED, null,
+                        "hello", Instant.parse("2026-12-05T10:00:00Z"), user.getId(), "Agent", List.of()));
+
+        mine.sendMessage(new TextMessage("{\"type\":\"send\",\"clientMessageId\":\"pending-abc-123\","
+                + "\"conversationId\":\"" + conversationId + "\",\"text\":\"hello\"}"));
+
+        assertThat(sender.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"send.ack\"")
+                .contains("\"clientMessageId\":\"pending-abc-123\"").contains(messageId.toString());
+        assertThat(colleague.poll(500, TimeUnit.MILLISECONDS)).isNull();
+        mine.close();
+        theirs.close();
+    }
+
+    @Test
+    void aRevokedSignInSessionClosesItsSocketWith4003() throws Exception {
+        when(activeCaller.load(any())).thenReturn(user);
+        UUID signIn = UUID.randomUUID();
+        CompletableFuture<CloseStatus> closed = new CompletableFuture<>();
+        connect(tickets.issue(user.getId().toString(), signIn, orgA).ticket(), ORIGIN, new LinkedBlockingQueue<>(),
+                closed);
+
+        events.publishEvent(new com.connecta.backend.auth.service.SessionsRevokedEvent(user.getId(), signIn, null));
+
+        assertThat(closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(4003);
+    }
+
+    @Test
     void anOversizedFrameClosesTheSessionWith1009() throws Exception {
         CompletableFuture<CloseStatus> closed = new CompletableFuture<>();
         WebSocketSession session = connect(ticketFor(orgA), ORIGIN, new LinkedBlockingQueue<>(), closed);
 
-        session.sendMessage(new TextMessage("x".repeat(2048)));
+        session.sendMessage(new TextMessage("x".repeat(9000)));
 
         assertThat(closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(1009);
     }

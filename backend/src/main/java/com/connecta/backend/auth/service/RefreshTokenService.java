@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +43,7 @@ public class RefreshTokenService {
     private final JwtProperties props;
     private final Clock clock;
     private final IpLocator ipLocator;
+    private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
     /** Starts a new session (a login). */
@@ -103,7 +105,10 @@ public class RefreshTokenService {
     /** Logout. Unknown or already revoked tokens are ignored, so it is safe to call twice. */
     @Transactional
     public void revoke(String rawToken) {
-        tokens.findByTokenHash(hash(rawToken)).ifPresent(t -> t.revoke(clock.instant()));
+        tokens.findByTokenHash(hash(rawToken)).ifPresent(t -> {
+            t.revoke(clock.instant());
+            events.publishEvent(new SessionsRevokedEvent(t.getUser().getId(), t.getSessionId(), null));
+        });
     }
 
     static String hash(String rawToken) {

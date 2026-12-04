@@ -130,6 +130,71 @@ class OutgoingMessageServiceIntegrationTests extends SharedPostgres {
     }
 
     @Test
+    void theSameClientMessageIdStoresOneReplyAndQueuesItOnce() {
+        InboxFixtures fixtures = fixtures();
+        User agent = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi", TestClock.NOW);
+        String clientId = "it-" + java.util.UUID.randomUUID();
+
+        MessageResponse first = service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello",
+                clientId);
+        MessageResponse second = service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello",
+                clientId);
+
+        assertEquals(first.id(), second.id());
+        assertEquals(1, messages.findAll().stream().filter(m -> clientId.equals(m.getClientMessageId())).count());
+        assertEquals(List.of(true), probe.transactionDuringRecord);
+    }
+
+    @Test
+    void twoSendsWithOneClientMessageIdAtTheSameMomentStoreOneReply() throws Exception {
+        InboxFixtures fixtures = fixtures();
+        User agent = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi", TestClock.NOW);
+        String clientId = "race-" + java.util.UUID.randomUUID();
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.function.Supplier<java.util.concurrent.CompletableFuture<MessageResponse>> attempt = () ->
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try {
+                        go.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello",
+                            clientId);
+                });
+        var a = attempt.get();
+        var b = attempt.get();
+        go.countDown();
+
+        assertEquals(a.get(20, java.util.concurrent.TimeUnit.SECONDS).id(),
+                b.get(20, java.util.concurrent.TimeUnit.SECONDS).id());
+        assertEquals(1, messages.findAll().stream().filter(m -> clientId.equals(m.getClientMessageId())).count());
+    }
+
+    @Test
+    void aClientMessageIdOfAnotherSenderIsRefusedAndStoresNothing() {
+        InboxFixtures fixtures = fixtures();
+        User agent = fixtures.user(Roles.AGENT);
+        User colleague = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        fixtures.join(acme, colleague, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi", TestClock.NOW);
+        String clientId = "mine-" + java.util.UUID.randomUUID();
+        service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello", clientId);
+
+        assertThrows(ClientMessageIdReusedException.class, () -> service.send(colleague.getId().toString(),
+                acme.getId(), conversation.getId(), "other", clientId));
+
+        assertEquals(1, messages.findAll().stream().filter(m -> clientId.equals(m.getClientMessageId())).count());
+    }
+
+    @Test
     void aClosedReplyWindowCallsNoChannelAndStoresNothing() {
         InboxFixtures fixtures = fixtures();
         User agent = fixtures.user(Roles.AGENT);

@@ -55,6 +55,11 @@ public class RealtimeTicketService {
      * NotAMemberException; a user over the ticket cap or rate gets TooManyTicketsException.
      */
     public TicketResponse issue(String subject, UUID organizationId) {
+        return issue(subject, null, organizationId);
+    }
+
+    /** The same, binding the ticket to the sign-in session it was asked for with. */
+    public TicketResponse issue(String subject, UUID sessionId, UUID organizationId) {
         UUID userId = activeCaller.load(subject).getId();
         tenants.requireMembership(organizationId, userId);
         Instant now = clock.instant();
@@ -66,7 +71,7 @@ public class RealtimeTicketService {
                     || tickets.issued.size() >= properties.maxTicketsPerWindow()) {
                 throw new TooManyTicketsException();
             }
-            grants.put(ticket, new RealtimeGrant(organizationId, userId, now.plus(properties.ticketTtl())));
+            grants.put(ticket, new RealtimeGrant(organizationId, userId, now.plus(properties.ticketTtl()), sessionId));
             tickets.outstanding.add(ticket);
             tickets.issued.addLast(now);
             return tickets;
