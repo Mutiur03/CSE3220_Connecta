@@ -24,7 +24,6 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 class RealtimeSessionRegistryTests {
-
     private final UUID orgA = UUID.randomUUID();
     private final UUID orgB = UUID.randomUUID();
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-24T10:00:00Z"));
@@ -47,7 +46,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class Broadcast {
-
         @Test
         void reachesOnlyTheSessionsOfThatOrganization() throws IOException {
             WebSocketSession a = session("a");
@@ -101,7 +99,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class CloseSessions {
-
         @Test
         void closesOnlyThatUsersSessionsInThatOrganization() throws IOException {
             UUID user = UUID.randomUUID();
@@ -147,7 +144,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class CloseUser {
-
         @Test
         void closesTheUsersSessionsInEveryOrganizationAndNoOneElses() throws IOException {
             UUID user = UUID.randomUUID();
@@ -170,7 +166,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class SessionRevocation {
-
         private final UUID user = UUID.randomUUID();
         private final UUID phone = UUID.randomUUID();
         private final UUID laptop = UUID.randomUUID();
@@ -228,7 +223,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class Events {
-
         @Test
         void registeringAnnouncesTheConnection() {
             UUID user = UUID.randomUUID();
@@ -264,7 +258,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class Lifecycle {
-
         @Test
         void removeForgetsTheSession() {
             registry.register(session("a"), orgA, UUID.randomUUID());

@@ -6,7 +6,6 @@ import com.connecta.backend.user.domain.User;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A stock movement as the API shows it. createdBy is null when the user who made it no longer exists. */
 public record StockMovementResponse(
         UUID id,
         UUID productId,
@@ -17,8 +16,6 @@ public record StockMovementResponse(
         String reason,
         Actor createdBy,
         Instant createdAt) {
-
-    /** The user who recorded the movement: id and name only, never the account. */
     public record Actor(UUID id, String fullName) {
     }
 

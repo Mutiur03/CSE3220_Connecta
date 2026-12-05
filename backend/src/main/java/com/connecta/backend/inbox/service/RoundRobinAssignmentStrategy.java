@@ -9,14 +9,9 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * Round-robin: the available, enabled member who has waited longest (never assigned first) takes the
- * conversation. The repository locks the chosen row, so two chats arriving together pick different agents.
- */
 @Component
 @RequiredArgsConstructor
 public class RoundRobinAssignmentStrategy implements AssignmentStrategy {
-
     private final AgentAvailabilityRepository availability;
     private final Clock clock;
 

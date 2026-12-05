@@ -11,13 +11,10 @@ type Stat = {
   label: string;
   value: string;
   link?: { label: string; href: string };
-  /** A count that needs a look: low stock gets the brass status dot, out of stock the danger colour. */
   attention?: "dot" | "danger";
   className?: string;
 };
 
-// One strip of hairline-divided cells, not a row of big numbers. On a phone it is two columns, with
-// stock value across the full width so the five cells fill the grid.
 export function InventorySummaryStats({ summary, links }: Props) {
   const stats: Stat[] = [
     {

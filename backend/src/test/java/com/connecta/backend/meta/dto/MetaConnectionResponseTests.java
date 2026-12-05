@@ -11,7 +11,6 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class MetaConnectionResponseTests {
-
     private final Organization organization = new Organization("Acme", "acme");
     private final Instant at = Instant.parse("2026-12-01T10:00:00Z");
 

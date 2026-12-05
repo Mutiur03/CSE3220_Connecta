@@ -46,7 +46,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class InstagramChannelClientTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String URL = "https://graph.instagram.com/v27.0/me/messages";
 
@@ -150,7 +149,6 @@ class InstagramChannelClientTests {
 
     @Nested
     class ConversationAccount {
-
         private MetaConnectedAccount accountWithToken(String externalId, String token) {
             MetaConnectedAccount account = new MetaConnectedAccount(organization,
                     MetaConnectedAccount.PLATFORM_INSTAGRAM, externalId);
@@ -200,7 +198,6 @@ class InstagramChannelClientTests {
 
     @Nested
     class Attachments {
-
         private static final String FILE_URL = "https://api.example.com/api/files/1";
 
         @Test
@@ -237,7 +234,6 @@ class InstagramChannelClientTests {
 
     @Nested
     class MessagingType {
-
         private static final String FILE_URL = "https://api.example.com/api/files/2";
 
         @Test

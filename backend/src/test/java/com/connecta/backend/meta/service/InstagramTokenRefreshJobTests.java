@@ -32,7 +32,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 @ExtendWith(OutputCaptureExtension.class)
 class InstagramTokenRefreshJobTests {
-
     private final InMemoryLocks locks = new InMemoryLocks();
 
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";

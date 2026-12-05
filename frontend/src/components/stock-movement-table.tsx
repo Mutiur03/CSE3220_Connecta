@@ -16,8 +16,6 @@ type Props = {
 const DASH = "—";
 const CELL = "px-4 py-2 align-middle";
 
-// Newest first, as the API returns them. The product name opens that product, where its full
-// movement history lives. Each row says what changed, why, and who did it.
 export function StockMovementTable({
   movements,
   productHref,

@@ -2,16 +2,13 @@ import { formatRelative } from "./format";
 import type { HistoryImportError } from "./meta-api";
 import type { OrgRole } from "./org-permissions";
 
-/** Connecting Meta is an admin's job. The backend enforces it; the UI only hides the controls. */
 export const canConnectMeta = (caller: OrgRole) => caller === "ADMIN";
 
-/** The Page ids the form sent, trimmed, with blanks and repeats removed, in the order chosen. */
 export function parsePageIds(values: FormDataEntryValue[]): string[] {
   const ids = values.map((value) => String(value).trim()).filter(Boolean);
   return [...new Set(ids)];
 }
 
-/** Where a channel's connection stands. An expired Facebook grant still lists Pages but stops delivery. */
 export type ChannelStatus = "connected" | "expired" | "not_connected";
 
 type FacebookGrant = {
@@ -26,7 +23,6 @@ export function facebookStatus(grant: FacebookGrant, now: Date): ChannelStatus {
   return "connected";
 }
 
-/** One plain line under the Messenger row: what is connected, and until when. */
 export function facebookDetailLine(
   grant: FacebookGrant,
   now: Date,
@@ -59,14 +55,12 @@ const HISTORY_IMPORT_TEXT: Record<HistoryImportError, string> = {
   FETCH: `Importing past conversations failed: Meta could not be read. ${RETRY_NOTE}`,
 };
 
-/** The quiet warning for an account whose last history import failed, or null when it did not. */
 export function historyImportNotice(
   error: HistoryImportError | null | undefined,
 ): string | null {
   return error ? HISTORY_IMPORT_TEXT[error] : null;
 }
 
-/** When a webhook last reached a connection, in words; a connection nothing has reached says so. */
 export function webhookLine(lastWebhookAt: string | null, now: Date): string {
   return lastWebhookAt
     ? `Last webhook ${formatRelative(lastWebhookAt, now)}`
@@ -78,7 +72,6 @@ type ConnectionHealth = {
   webhookSubscriptionFailedAt?: string | null;
 };
 
-/** The warning for a Page or account whose token Meta rejected or whose webhook subscription failed. */
 export function connectionHealthNotice(
   health: ConnectionHealth,
 ): string | null {
@@ -91,14 +84,12 @@ export function connectionHealthNotice(
   return null;
 }
 
-/** When a connection last synced, in words. */
 export function lastSyncLine(lastSyncedAt: string | null, now: Date): string {
   return lastSyncedAt
     ? `Last synced ${formatRelative(lastSyncedAt, now)}`
     : "Not synced yet";
 }
 
-/** The Instagram token's expiry in one line, or null when Meta gave none. */
 export function instagramExpiryLine(
   tokenExpiresAt: string | null,
   now: Date,
@@ -110,7 +101,6 @@ export function instagramExpiryLine(
     : `Access lasts until ${formatDate(tokenExpiresAt)}.`;
 }
 
-/** The query parameters the Meta callbacks send the browser back with. */
 export type ConnectionResultParams = {
   facebook?: string;
   instagram?: string;
@@ -129,7 +119,6 @@ const ERROR_TEXT: Record<string, string> = {
   meta_failed: "Meta could not finish the connection. Try again.",
 };
 
-/** The one message to show after a Meta callback, or null when the page was opened normally. */
 export function connectionFlash(
   params: ConnectionResultParams,
 ): ConnectionFlash | null {

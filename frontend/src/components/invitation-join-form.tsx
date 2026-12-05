@@ -6,7 +6,6 @@ import { alertText } from "@/lib/org-form-state";
 import { Alert } from "./ui/alert";
 import { Button, PendingLabel } from "./ui/button";
 
-/** A signed-in person whose email matches the invitation joins with one click. */
 export default function InvitationJoinForm({
   token,
   organization,

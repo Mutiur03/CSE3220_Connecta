@@ -15,7 +15,6 @@ import PasswordField from "@/components/password-field";
 const FIELD_ORDER = ["fullName", "email", "password"] as const;
 
 type SignupFormProps = {
-  /** signup, or setup for the system owner. */
   action: (previous: SignupState, formData: FormData) => Promise<SignupState>;
   submitLabel: string;
   pendingLabel: string;
@@ -29,15 +28,12 @@ export default function SignupForm({
   next = "",
 }: SignupFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  // Held in state so a failed submit (a taken email) does not wipe what was typed. It never
-  // leaves the browser except in the submit itself.
   const [password, setPassword] = useState("");
   const [state, action, pending] = useActionState<SignupState, FormData>(
     submit,
     {},
   );
 
-  // A failed submit moves focus to the first field to fix, so the error is announced.
   useEffect(() => {
     if (!state.errors) return;
     const name = FIELD_ORDER.find((field) => state.errors?.[field]);
@@ -53,7 +49,6 @@ export default function SignupForm({
       aria-busy={pending || undefined}
       className="flex w-full flex-col gap-4"
     >
-      {/* Validated by the signup action (safeRedirectPath) before any redirect. */}
       <input type="hidden" name="next" value={next} />
       <Field
         id="fullName"

@@ -1,19 +1,5 @@
 @import "tailwindcss";
 
-/*
- * Design tokens, from docs/design-brief.md (see also docs/frontend-design.md).
- * Components use roles (bg-surface, text-primary, border-line), never raw colours.
- * Each token holds a light and a dark value (see light-dark() below).
- * Every text/background and boundary pair is checked in src/lib/design-tokens.test.ts.
- *
- * Brief tokens: bg-app, bg-surface, bg-hover, bg-selected, border (line), border-subtle
- * (line-subtle), text-primary, text-secondary, accent, highlight, danger. Added for controls:
- * line-strong, a darker boundary with 3:1 non-text contrast, used for a field on hover and for
- * outlined controls. line-field is the softer resting border of an input; a focused field turns
- * its border to the accent (3:1) and adds a soft halo. success, accent-ink and on-danger are paired text.
- */
-/* light-dark() picks the first value in a light scheme, the second in a dark one. The scheme
- * follows the OS unless the theme toggle pins data-theme on <html>. */
 :root {
   color-scheme: light dark;
   --app: light-dark(#eeeeed, #141414);
@@ -69,11 +55,9 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
-  /* Radius: 10px controls, 16px panels, full for avatars and badges. */
   --radius-control: 0.625rem;
   --radius-panel: 1rem;
 
-  /* Five sizes: caption 12, body 13 (text-sm), message 14, title 15 (text-lg), display 22. */
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.4;
   --text-sm: 0.8125rem;
@@ -107,7 +91,6 @@
     line-height: 1.5;
   }
 
-  /* Counts, dates and times line up in columns. */
   time,
   .tabular,
   .figure {
@@ -115,13 +98,10 @@
   }
 }
 
-/* Counts and times: Geist Mono, fixed-width figures, so columns and changes line up. */
 .figure {
   font-family: var(--font-mono);
 }
 
-/* The theme toggle shows the action for the scheme in use, and needs no JS to stay right when
- * the OS scheme changes. Default (light) shows "switch to dark". */
 .theme-to-light {
   display: none;
 }
@@ -142,16 +122,10 @@
   display: inline-flex;
 }
 
-/*
- * Select menus (ui/select.tsx). Customizable select: the button and the option list follow the
- * tokens, and the list opens in the top layer. Browsers without it keep the native option list,
- * but never the native arrow: the same chevron is drawn as a background instead.
- */
 @supports not (appearance: base-select) {
   .select {
     appearance: none;
     padding-right: 2.25rem;
-    /* A mid grey (#8a8a86) reads on both the light and the dark surface; a data URL cannot use tokens. */
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a86' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
@@ -174,7 +148,6 @@
     cursor: pointer;
   }
 
-  /* The browser's own arrow swapped for the icon set's chevron (Lucide chevron-down, 1.75 stroke). */
   .select::picker-icon {
     content: "";
     width: 1rem;
@@ -198,7 +171,6 @@
     background: var(--surface);
     color: var(--primary);
     font: inherit;
-    /* The one soft shadow the brief allows, on popovers. */
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
     opacity: 0;
     transform: translateY(-0.25rem);
@@ -253,10 +225,6 @@
   }
 }
 
-/*
- * Emoji picker (emoji-picker.tsx): a native popover with the one soft shadow. Where anchor positioning
- * exists it sits above its button; elsewhere it stays the popover's default, centred in the viewport.
- */
 .emoji-picker {
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
@@ -305,11 +273,6 @@
   }
 }
 
-/*
- * Motion. One short settle when a page opens and one staggered reveal on the sign-in preview.
- * Everything else is 150ms colour and press feedback. All of it is off under
- * prefers-reduced-motion.
- */
 @keyframes enter {
   from {
     opacity: 0;
@@ -326,7 +289,6 @@
     animation: enter 220ms var(--ease-out) both;
   }
 
-  /* Children rise in order; set --i on each child. */
   .stagger > * {
     animation: enter 420ms var(--ease-out) both;
     animation-delay: calc(var(--i, 0) * 70ms + 120ms);

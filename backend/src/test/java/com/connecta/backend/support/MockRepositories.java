@@ -38,10 +38,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-/**
- * Tests never start a database (JPA is excluded), so Spring Data repositories do not exist.
- * Also fixes the clock and the JWT secret. Put this on any {@code @SpringBootTest} class to replace them with mocks.
- */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented

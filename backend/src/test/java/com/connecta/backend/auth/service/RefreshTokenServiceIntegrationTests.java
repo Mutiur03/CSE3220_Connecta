@@ -31,10 +31,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * Real PostgreSQL: Flyway applies every migration, Hibernate validates the schema against it
- * (ddl-auto=validate), and refresh-token rotation is persisted. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -42,7 +38,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class RefreshTokenServiceIntegrationTests extends SharedPostgres {
-
     @Autowired
     AuthService auth;
 
@@ -106,7 +101,7 @@ class RefreshTokenServiceIntegrationTests extends SharedPostgres {
     void reusingARotatedTokenAfterTheGraceWindowRevokesTheWholeSessionAndKeepsTheRevocation() {
         TokenResponse first = registerAndLogin("reuse@example.com");
         TokenResponse second = auth.refresh(first.refreshToken(), ClientInfo.UNKNOWN);
-        // The clock is fixed, so age the rotation instead: it happened a minute ago.
+
         jdbc.update("update refresh_tokens set revoked_at = revoked_at - interval '1 minute' where token_hash = ?",
                 RefreshTokenService.hash(first.refreshToken()));
 

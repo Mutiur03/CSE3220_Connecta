@@ -38,7 +38,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class RealtimeSendServiceTests {
-
     private static final String CID = "0b2f5c1e-1111-4222-8333-944455556666";
 
     @Mock
@@ -67,7 +66,6 @@ class RealtimeSendServiceTests {
 
     @Nested
     class Accepted {
-
         @Test
         void aValidFrameIsSentAsTheCallerWithTheTrimmedTextAndAnswersWithAnAck() {
             when(sessions.isLive(sessionId)).thenReturn(true);
@@ -93,7 +91,6 @@ class RealtimeSendServiceTests {
 
     @Nested
     class Files {
-
         private final AttachmentUpload file = new AttachmentUpload(new byte[] {1}, "image/png", "a.png");
 
         private Frame fileFrame(String uploadId) {
@@ -137,7 +134,6 @@ class RealtimeSendServiceTests {
 
     @Nested
     class Invalid {
-
         @Test
         void aMissingOrBadClientIdIsInvalidAndNothingIsSent() {
             SendReply reply = service().send(grant, new Frame("short", conversationId.toString(), "hello"));
@@ -164,7 +160,6 @@ class RealtimeSendServiceTests {
 
     @Nested
     class Refused {
-
         private SendReply failWith(RuntimeException failure) {
             when(sessions.isLive(sessionId)).thenReturn(true);
             doThrow(failure).when(outgoing).send(any(), any(), any(), any(), any());

@@ -11,16 +11,11 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
-/**
- * Adapter from {@link ProductImageStorage} to any S3-compatible service (AWS S3, Cloudflare R2, MinIO, ...). The S3
- * client is built in {@code config.ProductImageStorageConfig}; this class only translates calls and SDK failures.
- */
 @RequiredArgsConstructor
 public class S3ProductImageStorage implements ProductImageStorage {
-
     private final S3Client s3;
     private final String bucket;
-    /** Public base URL without a trailing slash, for example https://images.example.com. */
+
     private final String publicBaseUrl;
 
     @Override

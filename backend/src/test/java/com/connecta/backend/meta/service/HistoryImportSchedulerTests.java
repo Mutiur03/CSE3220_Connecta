@@ -17,7 +17,6 @@ import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
 
 class HistoryImportSchedulerTests {
-
     private final HistoryImportService imports = mock(HistoryImportService.class);
     private final PendingHistoryImport first = new PendingHistoryImport(Channel.MESSENGER, UUID.randomUUID());
     private final PendingHistoryImport second = new PendingHistoryImport(Channel.INSTAGRAM, UUID.randomUUID());

@@ -55,15 +55,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/**
- * The whole copy on real PostgreSQL with a fake downloader and a same-thread mirror executor: a received message is
- * committed, the after-commit listener copies its attachment into stored_files for the same organization, and the
- * attachment then points at that copy (the API answers its file id, not a link) while keeping the Meta link. No
- * PUBLIC_BASE_URL is needed, since members read the copy through the authenticated files route. A replay stores nothing twice, a failed copy keeps
- * the Meta URL and waits for the retry window (a permanent failure is given up for good and a reconcile then
- * adds no duplicate), and a history import is copied in its own batch. Skipped without
- * Docker. Nothing touches the network.
- */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
@@ -72,7 +63,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AttachmentMirrorServiceIntegrationTests {
-
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 7, 7};
 
     @Container
@@ -88,7 +78,6 @@ class AttachmentMirrorServiceIntegrationTests {
     @MockitoBean
     MediaDownloader downloader;
 
-    /** No customer profile lookup against Meta. */
     @MockitoBean
     CustomerProfileClientFactory profileClients;
 
@@ -245,7 +234,6 @@ class AttachmentMirrorServiceIntegrationTests {
         verify(downloader, times(1)).download(source);
     }
 
-    /** This organization's candidates as the sweep would see them long after every attempt. */
     private List<UUID> pendingAfterTheRetryWindow() {
         return attachments.findMirrorPending(acme.getId(), Instant.EPOCH, TestClock.NOW.plus(Duration.ofDays(1)),
                 Limit.of(100)).stream().map(MessageAttachment::getId).toList();

@@ -8,10 +8,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class StockStatusTests {
-
     @Nested
     class Rule {
-
         @ParameterizedTest
         @CsvSource({
                 "0, 0, OUT_OF_STOCK",

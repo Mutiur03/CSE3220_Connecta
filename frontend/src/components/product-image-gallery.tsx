@@ -19,15 +19,9 @@ type Props = {
   productId: string;
   productName: string;
   images: ProductImage[];
-  /** Only an ADMIN uploads and removes images. Everyone sees the gallery. */
   canManage: boolean;
 };
 
-/**
- * The product's images as a grid of equal thumbnails in display order, each labelled with its
- * position. A thumbnail opens the full-size viewer. Thumbnails load through the app's proxy route,
- * so the access token never reaches the browser.
- */
 export default function ProductImageGallery({
   orgId,
   productId,
@@ -44,7 +38,6 @@ export default function ProductImageGallery({
   return (
     <div className="flex flex-col gap-6">
       {images.length === 0 ? (
-        // An admin's empty state is the upload tile below, so only a line of text goes above it.
         <div className="flex items-start gap-4">
           {!canManage && <ProductImagePlaceholder size="lg" />}
           <div className="flex flex-col items-start gap-1">

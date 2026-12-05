@@ -7,7 +7,6 @@ import com.connecta.backend.config.AttachmentProperties;
 import org.junit.jupiter.api.Test;
 
 class AttachmentValidatorTests {
-
     private static final byte[] PDF = {'%', 'P', 'D', 'F', '-', '1', '.', '7'};
 
     private final AttachmentValidator validator = new AttachmentValidator(new AttachmentProperties(PDF.length));

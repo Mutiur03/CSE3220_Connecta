@@ -3,8 +3,6 @@ import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-mark";
 import LoginPreview from "./login/login-preview";
 
-// Shared frame for sign in and sign up. No sidebar: the visitor is signed out. Wide screens
-// show the inbox the form opens.
 export default function AuthShell({
   title,
   description,
@@ -36,7 +34,6 @@ export default function AuthShell({
   );
 }
 
-// The line under the form that points to the other page, keeping the visitor's `next` target.
 export function AuthSwitch({
   question,
   href,

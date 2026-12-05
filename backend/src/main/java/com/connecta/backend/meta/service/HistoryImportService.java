@@ -20,32 +20,12 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-/**
- * Reconciles one connected account past conversations with the inbox (idempotent, tenant scoped): a message the
- * organization lacks is stored, one it has is brought in line with Meta (body corrected, missing attachments
- * added), and nothing absent from Meta is deleted. Meta is read page by page and every message is stored in its own short transaction, so no connection
- * is held across a Meta call and a failure part-way keeps what was stored; running again continues. Conversations
- * are read newest first, each stored oldest message first so the conversation last activity ends up right.
- * Stops at the configured limits and then reports {@code truncated}. After a successful run the account is marked
- * imported and one {@link HistoryImportedEvent} is published (no per-message pushes), also when nothing changed, so
- * customers still without a picture get looked up on a reconnect; a failed run publishes it only when it inserted
- * or updated something.
- *
- * <p>Only one import per account runs at a time across all server instances: the guard is a PostgreSQL advisory
- * lock per account (see {@link AdvisoryLockService}), held on one pooled connection for the run.
- *
- * <p>Rate limits: an account, or the whole app, that {@link GraphRateLimiter} has backed off is not read (a
- * {@link GraphThrottledException} is thrown before any request), and a throttle met during a read is recorded there.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class HistoryImportService {
-
-    /** A progress line is logged after this many conversations, so a long import is never silent. */
     private static final int PROGRESS_EVERY = 10;
 
-    /** Lock name prefix; the account id follows, so each account has its own cluster-wide lock. */
     static final String LOCK_PREFIX = "history-import:";
 
     private final HistoryAccountStore store;
@@ -61,39 +41,15 @@ public class HistoryImportService {
     private final MessagingMetrics metrics;
     private final AdvisoryLockService locks;
 
-    /**
-     * Imports the account history. Empty when the account no longer exists.
-     *
-     * @throws HistoryImportInProgressException when this account is already being imported
-     * @throws GraphThrottledException when the account or the app is backed off, or Meta throttles the read
-     * @throws HistoryFetchException when Meta fails; what was stored stays, the account is not marked
-     *         imported and the failure code is recorded
-     * @throws HistoryPermissionException when Meta refuses to share conversations; the connection is then
-     *         marked invalid until it is reconnected
-     */
     public Optional<HistoryImportResult> importHistory(Channel channel, UUID accountId) {
         return read(channel, accountId, HistoryBounds.of(limits), null, true);
     }
 
-    /**
-     * Template Method over the import: the same read and idempotent store with smaller bounds, as the safety
-     * net behind the webhook. It never marks the account imported or failed (a small read says nothing about
-     * the full history); on success it records the sync time, and it announces new messages only when it
-     * stored some.
-     *
-     * <p>{@code budget} bounds the time of the read: it is checked between conversations, so one conversation in
-     * flight (itself bounded by the page and message caps and the request timeout) may run past it. A read that
-     * runs out of time stops like one that reaches a safety ceiling.
-     *
-     * @throws HistoryImportInProgressException when this account is already being imported or synced
-     * @throws GraphThrottledException when the account or the app is backed off, or Meta throttles the read
-     */
     public Optional<HistoryImportResult> syncRecent(Channel channel, UUID accountId, HistoryBounds bounds,
             Duration budget) {
         return read(channel, accountId, bounds, clock.instant().plus(budget), false);
     }
 
-    /** Runs the read and counts its result and duration ({@code meta.history.import}). */
     private Optional<HistoryImportResult> read(Channel channel, UUID accountId, HistoryBounds bounds,
             Instant deadline, boolean full) {
         long started = System.nanoTime();
@@ -185,10 +141,6 @@ public class HistoryImportService {
         return tally.result();
     }
 
-    /**
-     * Meta refused the token or a permission: the connection is marked invalid, so the startup import and the sync
-     * skip it until it is reconnected instead of failing the same way every run.
-     */
     private void markTokenInvalid(HistorySource source) {
         tokens.markTokenInvalid(source.channel(), source.accountId(), source.encryptedToken());
     }
@@ -197,7 +149,6 @@ public class HistoryImportService {
         store.markFailed(source.channel(), source.accountId(), failure, clock.instant());
     }
 
-    /** Reads until the history ends, a cap is hit, or {@code deadline} (when set) has passed. */
     private void readAll(HistorySource source, Tally tally, HistoryBounds bounds, Instant deadline) {
         String token = cipher.decrypt(source.encryptedToken());
         Iterator<HistoryConversation> history = clients.forChannel(source.channel())
@@ -228,16 +179,10 @@ public class HistoryImportService {
         }
         names.nameIfAbsent(source.organizationId(), source.channel(), conversation.peerId(), conversation.peerName());
         if (conversation.moreMessages()) {
-            // Only this chat has more history than the per-conversation cap; the other chats are still imported.
             tally.truncated = true;
         }
     }
 
-    /**
-     * Stores one message in its own transaction. A unique-key violation means the webhook stored the same message
-     * (or its customer or conversation) at the same moment; PostgreSQL raises it only after that write committed,
-     * so one more run in a fresh transaction finds the rows and reconciles instead of failing the import.
-     */
     private HistoryMessageOutcome storeMessage(HistorySource source, NormalizedMessage message) {
         try {
             return inbox.importHistorical(source.account(), message);
@@ -252,9 +197,9 @@ public class HistoryImportService {
         int inserted;
         int updated;
         int unchanged;
-        /** Something was left behind: a cap was hit, or a chat has more messages than we keep. */
+
         boolean truncated;
-        /** A cap that covers the whole import was hit, so no further conversation is read. */
+
         boolean limitReached;
 
         void stop() {

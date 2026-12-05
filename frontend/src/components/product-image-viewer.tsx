@@ -6,7 +6,6 @@ import { buttonClasses } from "./ui/classes";
 
 export type ViewerImage = { id: string; src: string };
 
-/** Moves one image forward or back and wraps: after the last image comes the first. */
 export function stepIndex(index: number, step: 1 | -1, count: number) {
   return (index + step + count) % count;
 }
@@ -14,16 +13,11 @@ export function stepIndex(index: number, step: 1 | -1, count: number) {
 type Props = {
   productName: string;
   images: ViewerImage[];
-  /** The open image's index, or null while the viewer is closed. */
   index: number | null;
   onIndexChange: (index: number) => void;
   onClose: () => void;
 };
 
-/**
- * A full-size viewer in a native modal dialog. The browser handles Escape, the focus trap and
- * returning focus to the thumbnail that opened it. Arrow keys move between images.
- */
 export default function ProductImageViewer({
   productName,
   images,

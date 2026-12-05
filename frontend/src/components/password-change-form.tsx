@@ -9,14 +9,12 @@ import { Alert } from "./ui/alert";
 import { Button, PendingLabel } from "./ui/button";
 import { useFocusInvalidField } from "./use-focus-invalid-field";
 
-/** `email` goes in a hidden username field, so password managers and screen readers know the account. */
 export default function PasswordChangeForm({ email }: { email: string }) {
   const [state, formAction, pending] = useActionState(changePassword, {});
   const formRef = useRef<HTMLFormElement>(null);
   useFocusInvalidField(formRef, state.errors);
   const alert = alertText(state);
 
-  // Passwords are never echoed back: React clears the fields after every submit.
   return (
     <form
       ref={formRef}

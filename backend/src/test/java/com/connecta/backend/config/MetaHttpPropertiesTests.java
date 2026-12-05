@@ -6,7 +6,6 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class MetaHttpPropertiesTests {
-
     @Test
     void missingZeroOrNegativeTimeoutsFallBackToFiveAndTwentySeconds() {
         MetaHttpProperties missing = new MetaHttpProperties(null, null);

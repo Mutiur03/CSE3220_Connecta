@@ -29,7 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
-
     private final AuthService authService;
 
     @Operation(summary = "Register a new ADMIN account (only after the first-run setup)")
@@ -51,7 +50,6 @@ public class AuthController {
         return authService.login(request, ClientInfo.from(http));
     }
 
-    /** Exchanges a refresh token for a new access token and a new refresh token (rotation). */
     @Operation(summary = "Rotate the refresh token for a new token pair")
     @ApiResponse(responseCode = "200", description = "New access and refresh tokens")
     @ApiResponse(responseCode = "400", description = "Invalid input")
@@ -61,7 +59,6 @@ public class AuthController {
         return authService.refresh(request.refreshToken(), ClientInfo.from(http));
     }
 
-    /** The user the access token belongs to. */
     @Operation(summary = "Get the current user", security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponse(responseCode = "200", description = "The authenticated user")
     @ApiResponse(responseCode = "401", description = "Missing, invalid or expired access token")

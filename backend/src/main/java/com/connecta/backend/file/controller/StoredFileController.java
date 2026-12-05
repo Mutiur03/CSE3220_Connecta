@@ -24,22 +24,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Two reads of a stored file, both with HTTP Range support (Spring answers a Range request on a Resource body with
- * 206 Partial Content).
- * <ul>
- * <li>Member read. Role rule: any member of the organization (ADMIN or AGENT); the URL rule in SecurityConfig is
- * "authenticated" and the service checks the membership. A non-member and another tenant's file get 404.</li>
- * <li>Signed read. Role rule: public on purpose (permit-all in SecurityConfig), because Meta fetches attachments
- * without a token. The unexpired HMAC signature is the check; without it every request is 404.</li>
- * </ul>
- */
 @RestController
 @Tag(name = "Files", description = "Read stored files (attachments)")
 @RequiredArgsConstructor
 public class StoredFileController {
-
-    /** Short and private: a member removed from the organization must stop being served from caches soon. */
     private static final CacheControl MEMBER_CACHE = CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate();
 
     private final StoredFileService files;
@@ -67,10 +55,6 @@ public class StoredFileController {
         return serve(files.loadSigned(id, expires, signature), CacheControl.noStore());
     }
 
-    /**
-     * The bytes as a Resource, so Spring writes Content-Length, Accept-Ranges and any requested range. The file is
-     * a BYTEA column, which the driver reads whole, so a range saves bandwidth, not server memory.
-     */
     private static ResponseEntity<Resource> serve(StoredFileContent file, CacheControl cache) {
         ContentDisposition.Builder disposition = ContentDisposition.inline();
         if (file.fileName() != null) {

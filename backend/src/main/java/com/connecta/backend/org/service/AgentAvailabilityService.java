@@ -20,15 +20,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Whether each member takes new conversations. Only an ADMIN lists everyone's and sets the assignable
- * switch. A member without a row is not assignable. Rows are always read by membership AND
- * organization, and the caller must belong to the organization, so another tenant reads as not found.
- */
 @Service
 @RequiredArgsConstructor
 public class AgentAvailabilityService {
-
     private static final Sort BY_NAME = Sort.by("user.fullName").ascending().and(Sort.by("id"));
 
     private final AgentAvailabilityRepository availabilities;
@@ -38,7 +32,6 @@ public class AgentAvailabilityService {
     private final TenantAccessService tenants;
     private final ActiveCaller activeCaller;
 
-    /** ADMIN or above: lets a member of the organization receive automatic assignments, or not. */
     @Transactional
     public AssignableResponse setAssignable(String subject, UUID organizationId, UUID membershipId,
             boolean assignable) {
@@ -51,14 +44,12 @@ public class AgentAvailabilityService {
         return new AssignableResponse(membershipId, availabilities.saveAndFlush(row).isAssignable());
     }
 
-    /** Insert-if-absent, then read: a concurrent first toggle that won the insert is simply reused. */
     private AgentAvailability createRow(Membership member) {
         UUID organizationId = member.getOrganization().getId();
         availabilities.insertIfAbsent(organizationId, member.getId());
         return availabilities.findByMembershipIdAndOrganizationId(member.getId(), organizationId).orElseThrow();
     }
 
-    /** ADMIN or above: every member of the organization with their availability. */
     @Transactional(readOnly = true)
     public PageResponse<AvailabilityResponse> list(String subject, UUID organizationId, int page, int size) {
         tenants.requireRole(organizationId, activeCaller.load(subject).getId(), Roles.ADMIN);

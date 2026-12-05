@@ -8,7 +8,6 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class HistoryImportPropertiesTests {
-
     @Test
     void missingOrNonPositiveValuesMeanNoCapOnConversationsAndMessagesAndFiftyPerConversation() {
         HistoryImportProperties p = new HistoryImportProperties(null, 0, -1, 0, 0, Duration.ZERO, 0, -5, 0);

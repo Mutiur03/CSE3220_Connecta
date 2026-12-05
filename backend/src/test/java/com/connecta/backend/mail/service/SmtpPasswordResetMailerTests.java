@@ -15,7 +15,6 @@ import org.springframework.mail.javamail.JavaMailSender;
 
 @ExtendWith(MockitoExtension.class)
 class SmtpPasswordResetMailerTests {
-
     @Mock
     JavaMailSender sender;
 

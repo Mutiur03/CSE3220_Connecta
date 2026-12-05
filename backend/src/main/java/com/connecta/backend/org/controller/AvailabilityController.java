@@ -27,15 +27,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rules (checked by AgentAvailabilityService through TenantAccessService). Listing everyone's
- * availability, the time report and the assignable switch need ADMIN or above (AGENT gets 403).
- */
 @RestController
 @Tag(name = "Availability", description = "Whether a member takes new conversations")
 @RequiredArgsConstructor
 public class AvailabilityController {
-
     private final AgentAvailabilityService availability;
     private final AvailabilityReportService report;
 

@@ -24,7 +24,6 @@ type Action = (
   formData: FormData,
 ) => Promise<OrgActionState>;
 
-// The socket command behind the form, replaced by each test's action.
 const commands = vi.hoisted(() => ({ assign: null as null | Action }));
 vi.mock("@/lib/inbox-commands", () => ({
   assignConversation: (
@@ -114,7 +113,6 @@ describe("AssignConversationForm", () => {
     expect(action.mock.calls[0][1].get("membershipId")).toBe("m1");
     expect(container.textContent).toContain("Assignee saved.");
 
-    // The server refresh hands the form its new saved assignee.
     await render(action, "m1");
     expect(select().value).toBe("m1");
   });

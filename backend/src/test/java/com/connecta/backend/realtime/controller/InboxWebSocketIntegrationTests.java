@@ -49,14 +49,9 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-/**
- * Real handshake over a random port (no database): origin check, single-use ticket, the tenant
- * boundary of the push, the frame cap, revocation and ticket-free logs. Runs without Docker.
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @MockRepositories
 class InboxWebSocketIntegrationTests {
-
     private static final String ORIGIN = "http://localhost:3000";
 
     private final UUID orgA = UUID.randomUUID();
@@ -113,10 +108,6 @@ class InboxWebSocketIntegrationTests {
         return session;
     }
 
-    /**
-     * The client handshake can finish before the server registers the session. The server answers a frame
-     * only after it has registered the session, so a pong means a published event will reach it.
-     */
     private static void awaitRegistered(WebSocketSession session, BlockingQueue<String> inbox) throws Exception {
         session.sendMessage(new TextMessage(InboxWebSocketHandler.PING));
         assertThat(inbox.poll(5, TimeUnit.SECONDS)).isEqualTo(InboxWebSocketHandler.PONG);
@@ -338,7 +329,6 @@ class InboxWebSocketIntegrationTests {
         assertThat(closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(4003);
     }
 
-    /** At the default log levels; Spring Security's DEBUG line "Securing GET ..." would print the query. */
     @Test
     void theTicketNeverAppearsInLogs() throws Exception {
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);

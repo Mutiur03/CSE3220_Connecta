@@ -18,21 +18,10 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Processes stored webhook events as the broker delivers them (competing consumers on one queue). A message is
- * only an event id: {@link #handle} claims the event from {@link WebhookEventQueue} (a done, given-up or held event
- * is skipped) and hands each entry to {@link WebhookEventProcessor} in its own transaction. An event whose entries
- * all succeed is marked processed. A failing entry leaves the event pending and the message is still acknowledged,
- * so the broker never redelivers in a tight loop: the sweeper publishes the event again after the retry back-off,
- * and every entry runs again, which is safe because delivered messages are recorded and skipped. After
- * max-attempts, or once a failing event is older than max-age, it is marked failed. Logs the event id, attempt
- * count and exception class only, never the payload.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WebhookEventConsumer {
-
     static final String PROCESSING_METER = "meta.webhook.processing";
     static final String PROCESSED = "processed";
     static final String RETRIED = "retried";
@@ -55,7 +44,6 @@ public class WebhookEventConsumer {
         }
     }
 
-    /** Claims and processes one event. Returns false when it was not taken: already done, given up, or held. */
     public boolean handle(UUID eventId) {
         Instant now = clock.instant();
         Optional<MetaWebhookEvent> claimed = queue.claim(eventId, now, now.minus(properties.retryBackoff()));
@@ -76,11 +64,6 @@ public class WebhookEventConsumer {
         count(PROCESSED);
     }
 
-    /**
-     * A unique-key violation means another writer (a duplicate delivery on another consumer, or the history import)
-     * stored the same row first. PostgreSQL raises it only once that writer committed, and it poisons the failed
-     * transaction, so the entry is run once more in a fresh one: the rows are visible now and are skipped.
-     */
     private void processEntry(WebhookObject object, JsonNode entry) {
         try {
             processor.processEntry(object, entry);

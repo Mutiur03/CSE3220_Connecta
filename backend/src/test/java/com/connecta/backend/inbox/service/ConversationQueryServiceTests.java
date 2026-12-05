@@ -48,10 +48,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** Built by hand so the real TenantAccessService runs under the rule being tested. */
 @ExtendWith(MockitoExtension.class)
 class ConversationQueryServiceTests {
-
     @Mock
     ConversationRepository conversations;
 
@@ -109,7 +107,6 @@ class ConversationQueryServiceTests {
 
     @Nested
     class Access {
-
         @Test
         void anAgentMayList() {
             callerIs(Roles.AGENT);
@@ -138,7 +135,6 @@ class ConversationQueryServiceTests {
 
     @Nested
     class Summaries {
-
         @Test
         void eachRowCarriesChannelCustomerNameAndLastMessagePreview() {
             callerIs(Roles.AGENT);
@@ -196,7 +192,6 @@ class ConversationQueryServiceTests {
 
     @Nested
     class Paging {
-
         @Test
         void sizeIsClampedToTheMaximumAndSortedNewestFirst() {
             callerIs(Roles.AGENT);
@@ -226,7 +221,6 @@ class ConversationQueryServiceTests {
 
     @Nested
     class Filters {
-
         @Test
         void aClosedConversationReportsItsStatus() {
             callerIs(Roles.AGENT);
@@ -265,7 +259,6 @@ class ConversationQueryServiceTests {
 
     @Nested
     class Assignees {
-
         private Conversation assignedTo(User user) {
             Conversation conversation = conversation(Channel.MESSENGER);
             Membership member = new Membership(organization, user, new Role(Roles.AGENT));
@@ -329,7 +322,6 @@ class ConversationQueryServiceTests {
 
     @Nested
     class UnreadCount {
-
         @Test
         void countsTheOrganizationsUnreadConversationsForAMember() {
             callerIs(Roles.AGENT);

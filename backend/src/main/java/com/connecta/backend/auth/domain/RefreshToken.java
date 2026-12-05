@@ -23,7 +23,6 @@ import org.hibernate.type.SqlTypes;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RefreshToken {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -32,8 +31,6 @@ public class RefreshToken {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // The migration creates CHAR(64) (a SHA-256 hex digest is always 64 characters); without this
-    // Hibernate expects VARCHAR and schema validation refuses to start the app.
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
@@ -47,7 +44,6 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    /** Constant across rotations: identifies the device, while the token row changes on every refresh. */
     @Column(name = "session_id", nullable = false, updatable = false)
     private UUID sessionId;
 

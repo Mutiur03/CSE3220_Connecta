@@ -15,9 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
-/** The bodies carry a status and a message only: no stack trace, no SQL, no class names. */
 class ProductExceptionHandlerTests {
-
     private final ProductExceptionHandler handler = new ProductExceptionHandler();
 
     private static void assertCleanBody(ProblemDetail problem) {
@@ -29,7 +27,6 @@ class ProductExceptionHandlerTests {
 
     @Nested
     class CategoryErrors {
-
         @Test
         void notFoundIsAProblemWithoutInternals() {
             ProblemDetail problem = handler.notFound(new ProductCategoryNotFoundException());
@@ -50,7 +47,6 @@ class ProductExceptionHandlerTests {
 
     @Nested
     class SkuErrors {
-
         @Test
         void skuTakenIsAConflictWithoutInternals() {
             ProblemDetail problem = handler.nameTaken(new ProductSkuTakenException());
@@ -63,7 +59,6 @@ class ProductExceptionHandlerTests {
 
     @Nested
     class ImageErrors {
-
         @Test
         void notFoundIs404() {
             ProblemDetail problem = handler.notFound(new ProductImageNotFoundException());

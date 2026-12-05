@@ -23,14 +23,13 @@ export const listCategories = (
   page: number,
   size: number,
 ) =>
-  request<Page<Category>>(`${categoriesPath(orgId)}?page=${page}&size=${size}`, {
-    accessToken,
-  });
+  request<Page<Category>>(
+    `${categoriesPath(orgId)}?page=${page}&size=${size}`,
+    {
+      accessToken,
+    },
+  );
 
-/**
- * Every category of the organization, in the backend's order. The first page gives the
- * total, the remaining pages are fetched in parallel and joined in page order.
- */
 export async function listAllCategories(
   accessToken: string,
   orgId: string,
@@ -43,8 +42,6 @@ export async function listAllCategories(
     ),
   );
   const pages = [first, ...rest];
-  // A page that should hold rows but is empty means the server changed under us or is stuck.
-  // Fail instead of returning a silently short list.
   if (
     pages.some((page, index) => index < pageCount && page.content.length === 0)
   ) {
@@ -64,7 +61,11 @@ export const createCategory = (
   orgId: string,
   body: CategoryInput,
 ) =>
-  request<Category>(categoriesPath(orgId), { method: "POST", body, accessToken });
+  request<Category>(categoriesPath(orgId), {
+    method: "POST",
+    body,
+    accessToken,
+  });
 
 export const updateCategory = (
   accessToken: string,

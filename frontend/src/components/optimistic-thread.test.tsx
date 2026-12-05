@@ -62,7 +62,6 @@ function mount(messages: Message[] = [], live = true) {
   document.body.appendChild(container);
   const root = createRoot(container);
   mounted = { container, root };
-  // A new organization per test: the send queue of an organization outlives a mounted thread.
   const orgId = `org-${orgs++}`;
   act(() =>
     root.render(
@@ -80,7 +79,6 @@ function mount(messages: Message[] = [], live = true) {
   );
 }
 
-/** What the socket delivers to everyone joined to it, the send queue included. */
 const deliver = (
   event: Partial<RealtimeEvent> & { type: RealtimeEvent["type"] },
 ) =>
@@ -118,7 +116,6 @@ const stored = (id: string, text: string): Message => ({
   attachments: [],
 });
 
-/** True when the page asks before unloading. */
 const guarded = () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);

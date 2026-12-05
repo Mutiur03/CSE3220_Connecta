@@ -12,13 +12,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ReportRangeTests {
-
-    /** 20:00 UTC on 15 November is already 16 November in Dhaka (UTC+6). */
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-15T20:00:00Z"), ZoneOffset.UTC);
 
     @Nested
     class Defaults {
-
         @Test
         void noValuesMeanTheLastThirtyDaysEndingTodayInUtc() {
             ReportRange range = ReportRange.of(null, null, null, clock);
@@ -55,7 +52,6 @@ class ReportRangeTests {
 
     @Nested
     class Validation {
-
         @Test
         void fromAfterToIsRefused() {
             assertThrows(InvalidReportRangeException.class,
@@ -96,7 +92,6 @@ class ReportRangeTests {
 
     @Nested
     class Boundaries {
-
         @Test
         void startAndEndAreTheDayEdgesInTheZone() {
             ReportRange range = new ReportRange(LocalDate.parse("2026-11-10"), LocalDate.parse("2026-11-12"),

@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class HistoryImportTriggerTests {
-
     private static final HistoryImportProperties ON = HistoryImportProperties.defaults();
     private static final HistoryImportProperties OFF = new HistoryImportProperties(false, 0, 0, 0, 0,
             Duration.ofSeconds(1), 1, 1, 1);
@@ -35,7 +34,6 @@ class HistoryImportTriggerTests {
 
     @Nested
     class OnConnect {
-
         @Test
         void aConnectionImportsThatAccount() {
             trigger(ON).onConnected(new ChannelConnectedEvent(Channel.MESSENGER, accountId));
@@ -86,7 +84,6 @@ class HistoryImportTriggerTests {
 
     @Nested
     class CatchUp {
-
         @Test
         void importsEveryPendingConnectionOneAfterAnother() {
             UUID other = UUID.randomUUID();

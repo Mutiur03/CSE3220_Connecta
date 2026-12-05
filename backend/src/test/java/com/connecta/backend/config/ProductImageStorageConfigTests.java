@@ -22,7 +22,6 @@ import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
 
 class ProductImageStorageConfigTests {
-
     private static final String BASE_URL = "https://images.example.test";
     private static final String SECRET = "test-secret-key";
     private static final String ENDPOINT = "http://minio.example.test:9000";
@@ -34,7 +33,6 @@ class ProductImageStorageConfigTests {
 
     @Nested
     class Selection {
-
         @Test
         void devFallsBackToTheLocalStoreWhenS3IsNotConfigured() {
             S3StorageProperties unset = new S3StorageProperties("", "", "", "", "", false, "", false);
@@ -95,7 +93,6 @@ class ProductImageStorageConfigTests {
 
     @Nested
     class ClientSettings {
-
         @Test
         void theEndpointIsOverriddenOnlyWhenConfigured() {
             S3ClientBuilder builder = mock(S3ClientBuilder.class, RETURNS_SELF);
@@ -149,7 +146,6 @@ class ProductImageStorageConfigTests {
 
     @Nested
     class PublicBaseUrl {
-
         @Test
         void aTrailingSlashIsNotDoubled() {
             ProductImageStorage storage = new ProductImageStorageConfig()

@@ -19,23 +19,17 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/**
- * Adapter for Instagram Business Login. Short-lived tokens come from api.instagram.com, long-lived tokens and the
- * account lookup from graph.instagram.com. The app secret stays on the server; failures are logged with their
- * status and reach callers as a generic {@link MetaAuthorizationFailedException}.
- */
 @Slf4j
 @Component
 class GraphInstagramOAuthClient implements InstagramOAuthClient {
-
     private static final String LOGIN_HOST = "https://www.instagram.com/oauth/authorize";
     private static final String API_HOST = "https://api.instagram.com";
     private static final String GRAPH_HOST = "https://graph.instagram.com/";
-    /** Unversioned, as documented for Instagram API with Instagram Login. */
+
     private static final String REFRESH_URL = "https://graph.instagram.com/refresh_access_token";
     private static final String SCOPES = "instagram_business_basic,instagram_business_manage_messages";
     private static final String SUBSCRIBED_APPS_PATH = "/{accountId}/subscribed_apps";
-    /** Only messages: the webhook intake does not read reactions or edits. */
+
     static final String SUBSCRIBED_FIELDS = "messages";
 
     private final InstagramProperties instagram;
@@ -49,7 +43,6 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
         this(instagram, meta, MetaRestClients.timed(http), clock);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it; production uses a timed builder. */
     GraphInstagramOAuthClient(InstagramProperties instagram, MetaProperties meta, RestClient.Builder restClients,
             Clock clock) {
         this.instagram = instagram;
@@ -84,7 +77,7 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
                 .body(form)
                 .retrieve()
                 .body(ShortTokenResponse.class));
-        // Instagram answers either flat or wrapped in data[0], depending on the API version.
+
         String token = null;
         if (body != null) {
             ShortTokenEntry entry = body.data() != null && !body.data().isEmpty() ? body.data().get(0) : null;
@@ -109,7 +102,6 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
         return longLived(body, "Instagram returned no long-lived token");
     }
 
-    /** The token and its expiry (now plus expires_in) from a long-lived token response. */
     private MetaOAuthClient.MetaUserToken longLived(GraphMetaOAuthClient.TokenResponse body, String missing) {
         if (body == null || body.accessToken() == null || body.accessToken().isBlank()) {
             throw new MetaAuthorizationFailedException(missing);
@@ -195,7 +187,6 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
                         && app.subscribedFields().contains(SUBSCRIBED_FIELDS));
     }
 
-    /** Throws {@link ChannelTokenExpiredException} when Meta rejected the token itself, else returns. */
     private static void rejectToken(RestClientResponseException e, String action) {
         Integer code = GraphErrors.code(e);
         if (GraphErrors.tokenRejected(code)) {
@@ -214,7 +205,6 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
         }
     }
 
-    /** Short-lived token response: flat, or wrapped in data (both shapes occur). */
     record ShortTokenResponse(@JsonProperty("data") List<ShortTokenEntry> data,
             @JsonProperty("access_token") String accessToken) {
     }
@@ -222,7 +212,6 @@ class GraphInstagramOAuthClient implements InstagramOAuthClient {
     record ShortTokenEntry(@JsonProperty("access_token") String accessToken) {
     }
 
-    /** The apps subscribed to the account (GET /{id}/subscribed_apps); only ours is visible to our token. */
     record SubscribedAppsResponse(List<SubscribedApp> data) {
     }
 

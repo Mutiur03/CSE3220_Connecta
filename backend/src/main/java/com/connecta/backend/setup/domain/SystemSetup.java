@@ -10,13 +10,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** The one row that records the first-run setup: who became the system owner, and when. */
 @Entity
 @Table(name = "system_setup")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SystemSetup {
-
     @Id
     private Short id;
 

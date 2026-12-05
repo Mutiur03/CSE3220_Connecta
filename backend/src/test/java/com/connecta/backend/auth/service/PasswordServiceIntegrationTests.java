@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ContextConfiguration;
 
-/** Real PostgreSQL: a password change persists the new hash and revokes the other sessions. */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -27,7 +26,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class PasswordServiceIntegrationTests extends SharedPostgres {
-
     static final String OLD = "old-password-123";
     static final String NEW = "new-password-456";
 

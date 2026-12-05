@@ -12,13 +12,10 @@ type Props = {
   orgId: string;
   conversationId: string;
   currentId: string | null;
-  /** Null when the member list could not be loaded. */
   members: MemberAvailability[] | null;
-  /** Null when the history could not be loaded. */
   history: Page<AssignmentRecord> | null;
 };
 
-/** Admin only, in the details pane's Assignee row: change the assignee and read who held the conversation before. */
 export default function AssignmentPanel({
   orgId,
   conversationId,

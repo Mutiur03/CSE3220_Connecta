@@ -1,7 +1,3 @@
-// Downloads a city-level IP database to backend/geoip/ so local sessions can show a location.
-// Default: DB-IP "City Lite" (free, CC BY 4.0, published monthly, better city coverage than GeoLite2 for
-// many ISP ranges). Override with GEOIP_DB_URL=<direct link to a .mmdb or .mmdb.gz>.
-// Usage: pnpm geoip
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

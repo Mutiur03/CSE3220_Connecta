@@ -7,15 +7,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer: when a member is removed, closes that user's live sessions for that organization once the
- * removal is committed. It never throws, so a close problem cannot affect the publisher.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class MembershipRealtimeListener {
-
     private final RealtimeSessionRegistry registry;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

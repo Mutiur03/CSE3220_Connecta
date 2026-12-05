@@ -9,7 +9,6 @@ import * as sessionApi from "./session-api";
 
 const SESSIONS_PAGE = "/settings";
 
-/** Runs one backend call; a failure becomes a message for the button's alert line. */
 async function attempt(
   call: (accessToken: string) => Promise<void>,
 ): Promise<OrgActionState> {
@@ -17,7 +16,6 @@ async function attempt(
   try {
     await call(accessToken);
   } catch (error) {
-    // The session may already be gone (revoked elsewhere): the refreshed list shows the truth.
     if (!(error instanceof ApiError && error.status === 404)) {
       return { message: actionErrorMessage(error) };
     }
@@ -26,12 +24,12 @@ async function attempt(
   return {};
 }
 
-/** Signs one device out. */
-export async function revokeSession(sessionId: string): Promise<OrgActionState> {
+export async function revokeSession(
+  sessionId: string,
+): Promise<OrgActionState> {
   return attempt((token) => sessionApi.revokeSession(token, sessionId));
 }
 
-/** Signs out every device except the one making the request. */
 export async function revokeOtherSessions(): Promise<OrgActionState> {
   return attempt((token) => sessionApi.revokeOtherSessions(token));
 }

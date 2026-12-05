@@ -13,12 +13,9 @@ type Props = {
   label: string;
   pendingLabel: string;
   ariaLabel?: string;
-  /** Asks for confirmation in a dialog first; cancelling sends nothing. */
   confirm?: string;
   tone?: "neutral" | "danger";
-  /** "sm" inside a table row. */
   size?: "md" | "sm";
-  /** Fill the width of the cell, so buttons in one column share a width. */
   block?: boolean;
 };
 

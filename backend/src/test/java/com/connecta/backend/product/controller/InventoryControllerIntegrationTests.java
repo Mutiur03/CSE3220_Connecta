@@ -32,7 +32,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** The inventory summary against real PostgreSQL: totals, stock value and the low and out counts. Skipped without Docker. */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -41,7 +40,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class InventoryControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -87,7 +85,6 @@ class InventoryControllerIntegrationTests extends SharedPostgres {
         memberships.saveAndFlush(new Membership(organization, user, agent));
     }
 
-    /** A product with a price, a reorder level and a stock level (set directly, as movements are tested apart). */
     private void product(Organization organization, String name, String price, int reorderLevel, int stock) {
         Product product = products.saveAndFlush(new Product(organization, null, name, null, null,
                 new BigDecimal(price), reorderLevel));
@@ -96,15 +93,14 @@ class InventoryControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Summary {
-
         @Test
         void aMemberSeesTotalsStockValueAndLowAndOutCounts() throws Exception {
             User agent = newUser();
             Organization acme = organization("Acme");
             join(acme, agent);
-            product(acme, "Hats", "2.50", 0, 4);     // in stock: no reorder level set
-            product(acme, "Shoes", "2.50", 5, 3);    // low stock
-            product(acme, "Bags", "10.00", 2, 0);    // out of stock
+            product(acme, "Hats", "2.50", 0, 4);
+            product(acme, "Shoes", "2.50", 5, 3);
+            product(acme, "Bags", "10.00", 2, 0);
 
             mvc.perform(get(summaryPath(acme)).header(AUTH, TestTokens.bearer(jwtProperties, agent)))
                     .andExpect(status().isOk())

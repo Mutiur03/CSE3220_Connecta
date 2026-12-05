@@ -11,7 +11,6 @@ const ACTIVE =
 type RailLinkProps = {
   href: string;
   label: string;
-  /** Match only this exact path (Home), not everything below it. */
   exact?: boolean;
   children: ReactNode;
 };

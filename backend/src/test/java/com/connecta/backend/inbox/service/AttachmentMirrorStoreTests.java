@@ -32,7 +32,6 @@ import org.springframework.data.domain.Limit;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class AttachmentMirrorStoreTests {
-
     private static final String SOURCE = "https://scontent.fbcdn.net/a.png";
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G'};
 
@@ -67,7 +66,6 @@ class AttachmentMirrorStoreTests {
 
     @Nested
     class Pending {
-
         @Test
         void theSweepAsksForYoungUncopiedAttachmentsNotTriedRecentlyInOneBoundedBatch() {
             when(attachments.findMirrorPending(TestClock.NOW.minus(Duration.ofDays(3)),
@@ -93,7 +91,6 @@ class AttachmentMirrorStoreTests {
 
     @Nested
     class Claim {
-
         @Test
         void onlyTheWorkerWhoseUpdateHitTheRowMayDownload() {
             when(attachments.claimMirror(candidate.attachmentId(), acme.getId(), TestClock.NOW,
@@ -106,7 +103,6 @@ class AttachmentMirrorStoreTests {
 
     @Nested
     class GiveUp {
-
         @Test
         void dropsTheSourceSoItIsNoLongerACandidateAndKeepsTheMetaLink() {
             when(attachments.findForMirrorUpdate(attachment.getId(), acme.getId()))
@@ -145,7 +141,6 @@ class AttachmentMirrorStoreTests {
 
     @Nested
     class SaveCopy {
-
         @Test
         void storesTheFileForTheAttachmentsOrganizationAndServesTheCopy() {
             UUID fileId = UUID.randomUUID();

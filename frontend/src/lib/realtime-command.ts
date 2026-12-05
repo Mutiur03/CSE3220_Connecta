@@ -1,7 +1,3 @@
-// Asking the server something over the organization's live socket instead of HTTP (backend protocol: README
-// "Realtime"). Each call writes one `command` frame with its own request id and waits for the matching
-// `command.result` or `command.error`, which the server sends to this socket only.
-
 import { sendRealtimeFrame, subscribeRealtime } from "./realtime-hub";
 
 export const COMMAND_TIMEOUT_MS = 10_000;
@@ -9,7 +5,6 @@ export const COMMAND_NO_ANSWER =
   "The server did not answer. Check your connection and try again.";
 const SIGNED_OUT = "Your session ended. Sign in again.";
 
-/** A refused or unanswered command. `code` is the server's (NOT_FOUND, REFUSED, FORBIDDEN, ...). */
 export class CommandError extends Error {
   constructor(
     readonly code: string,
@@ -19,10 +14,6 @@ export class CommandError extends Error {
   }
 }
 
-/**
- * Runs `name` with `args` on the server and resolves with its result. The frame is written once, as soon as a
- * connection is open; it is never resent, because a command (unlike a reply) carries no idempotency key.
- */
 export function runCommand<T>(
   orgId: string,
   name: string,
@@ -70,7 +61,6 @@ export function runCommand<T>(
   });
 }
 
-/** The message to show for a failed command. */
 export function commandErrorMessage(error: unknown): string {
   return error instanceof CommandError ? error.message : COMMAND_NO_ANSWER;
 }

@@ -8,16 +8,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer: once a received message is committed, copies its attachments; after a history import, copies one
- * bounded batch of the organization's pending ones (the sweep does the rest). Runs on the bounded mirror executor,
- * never inside the webhook transaction, and never throws.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class AttachmentMirrorListener {
-
     private final AttachmentMirrorService mirror;
 
     @Async(AttachmentMirrorConfig.EXECUTOR)

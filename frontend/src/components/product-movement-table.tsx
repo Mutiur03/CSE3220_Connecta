@@ -6,14 +6,12 @@ import { TableScroll } from "./ui/table-scroll";
 
 const DASH = "—";
 
-/** A signed change for the history: "+5", "−3", or "0" for an adjustment that changed nothing. */
 export function formatDelta(delta: number): string {
   if (delta > 0) return `+${delta}`;
   if (delta < 0) return `−${Math.abs(delta)}`;
   return "0";
 }
 
-/** The product's movements, newest first, as rows. Empty history gets a line that says what to do. */
 export default function ProductMovementTable({
   movements,
 }: {

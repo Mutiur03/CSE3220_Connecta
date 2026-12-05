@@ -24,16 +24,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Organization lifecycle. Membership and role checks belong to {@link TenantAccessService}; this service
- * only chooses which role each operation requires. Every operation first confirms the caller's account is
- * still enabled, so a disabled user with an unexpired token is refused.
- */
 @Service
 @RequiredArgsConstructor
 public class OrganizationService {
-
-    /** Stable order for lists: by name, then by membership id so equal names never swap places. */
     private static final Sort BY_NAME = Sort.by("organization.name").ascending().and(Sort.by("id"));
 
     private final OrganizationRepository organizations;
@@ -43,7 +36,6 @@ public class OrganizationService {
     private final ActiveCaller activeCaller;
     private final ApplicationEventPublisher events;
 
-    /** Any signed-in user. The creator becomes the organization's ADMIN. */
     @Transactional
     public OrganizationResponse create(String subject, CreateOrganizationRequest request) {
         User creator = activeCaller.load(subject);
@@ -55,12 +47,10 @@ public class OrganizationService {
             Organization organization = organizations.saveAndFlush(new Organization(request.name(), request.slug()));
             return OrganizationResponse.from(memberships.save(new Membership(organization, creator, admin)));
         } catch (DataIntegrityViolationException e) {
-            // A concurrent create with the same slug surfaces here, as a 409, and not at commit.
             throw new OrganizationSlugTakenException();
         }
     }
 
-    /** The system OWNER only: every organization, with its member count, whoever created it. */
     @PreAuthorize("hasRole('" + Roles.OWNER + "')")
     @Transactional(readOnly = true)
     public PageResponse<OrganizationSummaryResponse> listAll(int page, int size) {
@@ -69,7 +59,6 @@ public class OrganizationService {
                 OrganizationSummaryResponse::from);
     }
 
-    /** Any member, whatever their role. */
     @Transactional(readOnly = true)
     public PageResponse<OrganizationResponse> listForCaller(String subject, int page, int size) {
         UUID callerId = activeCaller.load(subject).getId();
@@ -77,14 +66,12 @@ public class OrganizationService {
         return PageResponse.from(found, OrganizationResponse::from);
     }
 
-    /** Any member, whatever their role. */
     @Transactional(readOnly = true)
     public OrganizationResponse get(String subject, UUID organizationId) {
         UUID callerId = activeCaller.load(subject).getId();
         return OrganizationResponse.from(tenants.requireMembership(organizationId, callerId));
     }
 
-    /** ADMIN of the organization. */
     @Transactional
     public OrganizationResponse rename(String subject, UUID organizationId, UpdateOrganizationRequest request) {
         Membership membership = tenants.requireRole(organizationId, activeCaller.load(subject).getId(), Roles.ADMIN);
@@ -92,10 +79,6 @@ public class OrganizationService {
         return OrganizationResponse.from(membership);
     }
 
-    /**
-     * ADMIN of the organization. The caller's membership goes first, because it still references the
-     * organization inside this transaction; the other members' rows go with it (ON DELETE CASCADE).
-     */
     @Transactional
     public void delete(String subject, UUID organizationId) {
         Membership membership = tenants.requireRole(organizationId, activeCaller.load(subject).getId(), Roles.ADMIN);

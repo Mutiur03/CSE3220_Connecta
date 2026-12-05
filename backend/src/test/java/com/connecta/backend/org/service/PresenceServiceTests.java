@@ -33,10 +33,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.TaskScheduler;
 
-/** The scheduler is a mock: the test runs the captured close itself, so no real time passes. */
 @ExtendWith(MockitoExtension.class)
 class PresenceServiceTests {
-
     private static final Duration GRACE = Duration.ofSeconds(60);
 
     @Mock
@@ -94,7 +92,6 @@ class PresenceServiceTests {
 
     @Nested
     class Connecting {
-
         @Test
         void theFirstConnectionOpensAnIntervalAndMarksOnline() {
             knows(acme, userA, acmeA);
@@ -156,7 +153,6 @@ class PresenceServiceTests {
 
     @Nested
     class ConnectedMembershipIds {
-
         @Test
         void listsEachConnectedMemberOnceHoweverManyTabs() {
             knows(acme, userA, acmeA);
@@ -197,7 +193,6 @@ class PresenceServiceTests {
 
     @Nested
     class Disconnecting {
-
         @Test
         void aRemainingTabKeepsTheMemberOnlineAndSchedulesNothing() {
             knows(acme, userA, acmeA);

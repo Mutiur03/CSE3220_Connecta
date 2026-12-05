@@ -3,7 +3,6 @@ import { badgeClasses, type BadgeTone } from "./classes";
 
 type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
   tone?: BadgeTone;
-  /** A 6px brass dot for a status that needs a look (pending, unread). Never for decoration. */
   dot?: boolean;
 };
 

@@ -1,12 +1,5 @@
-// Strict rule: every commit is authored AND committed by the collaborator the issue is assigned to,
-// and the gh account acting (commit/push/PR) is that same collaborator.
-// Runs locally in Husky pre-commit and pre-push only.
-// usage: node scripts/check-author.mjs identity        (identity about to commit)
-//        node scripts/check-author.mjs range <base>    (commits in <base>..HEAD)
 import { execFileSync } from 'node:child_process';
 
-// Each login has the email GitHub itself uses for that account (so local and GitHub-made commits
-// match) and the old noreply address, which stays valid for commits made before the switch.
 const USERS = {
   'mutiur5bb@gmail.com': 'Mutiur03',
   '173971250+mutiur03@users.noreply.github.com': 'Mutiur03',
@@ -20,7 +13,7 @@ const fail = (msg) => { console.error(`\nAUTHOR CHECK FAILED: ${msg}\nSee "Accou
 const emailOf = (ident) => ident.match(/<(.*)>/)[1];
 
 const [mode, base] = process.argv.slice(2);
-let commits; // [{ what, author, committer }]
+let commits;
 if (mode === 'identity') {
   commits = [{
     what: 'current identity',
@@ -49,11 +42,9 @@ for (const { what, author, committer } of commits) {
   logins.add(authorLogin);
 }
 
-// The gh account that pushes / opens the PR (GH_TOKEN or active account) must be the author too.
 const actor = run('gh', ['api', 'user', '--jq', '.login']);
 for (const l of logins) if (l !== actor) fail(`commits are by ${l}, but gh is acting as ${actor}. Run \`source scripts/use-account.sh ${l}\`.`);
 
-// Branch <type>/<issue#>-<slug> links the work to an issue; its assignee must be the author.
 const branch = run('git', ['branch', '--show-current']);
 const issue = branch.match(/^[a-z]+\/(\d+)-/)?.[1];
 if (issue) {

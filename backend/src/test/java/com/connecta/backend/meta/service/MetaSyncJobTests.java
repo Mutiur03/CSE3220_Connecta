@@ -31,13 +31,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 class MetaSyncJobTests {
-
     private final InMemoryLocks locks = new InMemoryLocks();
 
     private static final MetaSyncProperties ON = MetaSyncProperties.defaults();
     private static final MetaSyncProperties OFF = new MetaSyncProperties(false, null, 0, 0, null, null, 0, null);
     private static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
-    /** What an account that never synced is read with: a first window back. */
+
     private static final HistoryBounds FIRST_RUN = ON.bounds(ON.since(null, NOW));
     private static final Duration BUDGET = ON.accountBudget();
 
@@ -59,7 +58,6 @@ class MetaSyncJobTests {
 
     @Nested
     class Visiting {
-
         @Test
         void everyConnectedAccountIsSyncedWithTheSmallBounds() {
             when(store.connected()).thenReturn(List.of(page, instagram));
@@ -123,7 +121,6 @@ class MetaSyncJobTests {
 
     @Nested
     class Scheduling {
-
         @Test
         void aDisabledSyncDoesNothing() {
             job(OFF, Runnable::run).sync();
@@ -168,7 +165,6 @@ class MetaSyncJobTests {
 
     @Nested
     class RateLimits {
-
         @Test
         void anAccountInBackOffIsSkippedAndTheOthersAreSynced() {
             when(store.connected()).thenReturn(List.of(page, instagram));
@@ -201,7 +197,6 @@ class MetaSyncJobTests {
 
     @Nested
     class Fairness {
-
         private final UUID acme = UUID.randomUUID();
         private final UUID globex = UUID.randomUUID();
         private final UUID initech = UUID.randomUUID();
@@ -244,12 +239,10 @@ class MetaSyncJobTests {
 
     @Nested
     class Parallelism {
-
         private final MetaSyncProperties threeWorkers =
                 new MetaSyncProperties(true, null, 0, 0, null, null, 3, Duration.ofSeconds(45));
         private final List<Runnable> queued = new ArrayList<>();
 
-        /** Runs every task inline and counts it, so the number of workers a run starts can be checked. */
         private final Executor counting = task -> {
             queued.add(task);
             task.run();
@@ -325,7 +318,6 @@ class MetaSyncJobTests {
 
     @Nested
     class Meters {
-
         @Test
         void aRunCountsItsAccountsByResultAndRecordsItsDuration() {
             when(store.connected()).thenReturn(List.of(page, instagram, otherPage));
@@ -369,7 +361,6 @@ class MetaSyncJobTests {
 
     @Nested
     class ClusterLock {
-
         @Test
         void aRunIsSkippedWhileAnotherInstanceHoldsTheLock() {
             locks.holdElsewhere(MetaSyncJob.LOCK);

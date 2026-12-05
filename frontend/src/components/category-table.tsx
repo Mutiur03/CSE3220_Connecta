@@ -8,14 +8,9 @@ import OrgActionButton from "./org-action-button";
 type Props = {
   orgId: string;
   categories: Category[];
-  /** Only an ADMIN sees the edit and delete controls. AGENT gets a read-only list. */
   canManage: boolean;
 };
 
-/**
- * The categories as a bordered list of rows: name and description on the left, the last update and
- * the row actions on the right. On a narrow screen the right side wraps under the name.
- */
 export default function CategoryTable({ orgId, categories, canManage }: Props) {
   return (
     <ul

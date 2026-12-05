@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class ClientInfoTests {
-
     @Test
     void readsUserAgentAndRemoteAddress() {
         MockHttpServletRequest request = new MockHttpServletRequest();

@@ -30,7 +30,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class MessagingEligibilityServiceTests {
-
     private static final Instant NOW = TestClock.NOW;
     private static final Duration ONE_SECOND = Duration.ofSeconds(1);
     private static final Duration DAY = Duration.ofHours(24);
@@ -71,7 +70,6 @@ class MessagingEligibilityServiceTests {
 
     @Nested
     class Standard {
-
         @ParameterizedTest
         @EnumSource(Channel.class)
         void aMessageJustNowIsStandardAndTheWindowEnds24hLater(Channel channel) {
@@ -103,7 +101,6 @@ class MessagingEligibilityServiceTests {
 
     @Nested
     class HumanAgent {
-
         @ParameterizedTest
         @EnumSource(Channel.class)
         void justPast24hWithTheFlagOnIsHumanAgentUntil7Days(Channel channel) {
@@ -150,7 +147,6 @@ class MessagingEligibilityServiceTests {
 
     @Nested
     class Closed {
-
         @ParameterizedTest
         @EnumSource(Channel.class)
         void justPast24hWithTheFlagOffIsClosedSoTheTagIsNeverUsed(Channel channel) {
@@ -187,7 +183,6 @@ class MessagingEligibilityServiceTests {
 
     @Nested
     class RequireReplyAllowed {
-
         @Test
         void returnsStandardInsideTheWindow() {
             customerWrote(Duration.ofHours(1));

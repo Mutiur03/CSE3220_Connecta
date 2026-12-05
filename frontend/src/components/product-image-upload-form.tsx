@@ -20,19 +20,16 @@ import { ImageIcon } from "./icons";
 import { Button, PendingLabel } from "./ui/button";
 
 type Props = {
-  /** The server action bound to this organization and product: one file per call. */
   action: (
     previous: OrgActionState,
     formData: FormData,
   ) => Promise<OrgActionState>;
-  /** Images the product has now. The limit is checked against it before each upload. */
   existing: number;
 };
 
 const ACCEPT = PRODUCT_IMAGE_TYPES.join(",");
 const HINT = "JPEG, PNG or WebP, up to 5 MB each. Choose several at once.";
 
-/** Sends one file through the action and turns its state into a result for the list. */
 async function sendOne(
   action: Props["action"],
   file: File,
@@ -47,11 +44,6 @@ async function sendOne(
   };
 }
 
-/**
- * Picks several images and uploads them one after another, one action call per file, so the
- * server enforces the limit on each. Bad files are refused on the picker before any request;
- * the results list then says, per file, whether it was added and why it was not.
- */
 export default function ProductImageUploadForm({ action, existing }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -155,7 +147,6 @@ export default function ProductImageUploadForm({ action, existing }: Props) {
         {files.map((file, index) => (
           <li key={`${file.name}-${index}`} className="flex flex-col gap-2">
             <span className="relative block aspect-square w-full overflow-hidden rounded-control border border-line bg-hover">
-              {/* eslint-disable-next-line @next/next/no-img-element -- blob preview, nothing to optimize */}
               <img
                 src={previews[index]}
                 alt={`Preview of ${file.name}`}

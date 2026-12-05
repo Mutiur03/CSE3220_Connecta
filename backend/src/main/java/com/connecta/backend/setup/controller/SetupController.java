@@ -17,16 +17,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: both endpoints are public by design, because nobody can sign in before the owner exists.
- * POST closes itself: once the OWNER exists it answers 409 to everyone.
- */
 @RestController
 @Tag(name = "Setup", description = "First-run setup of the system owner")
 @RequestMapping("/api/setup")
 @RequiredArgsConstructor
 public class SetupController {
-
     private final SetupService setup;
 
     @Operation(summary = "Whether the first-run setup is still needed (public)")

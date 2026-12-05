@@ -1,4 +1,3 @@
-// Test doubles for the browser audio APIs the voice recorder uses (jsdom has none of them).
 import { vi } from "vitest";
 
 export class FakeMediaRecorder {
@@ -42,7 +41,6 @@ class FakeOfflineAudioContext {
   }
 }
 
-/** Installs a working microphone; returns its track and getUserMedia so a test can check or break them. */
 export function installMicrophone() {
   const track = { stop: vi.fn() };
   const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }));

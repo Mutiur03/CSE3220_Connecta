@@ -11,14 +11,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
-/**
- * Checks Meta's X-Hub-Signature-256 over the raw webhook body. Each product signs with its own app secret: the
- * Facebook app for Pages, the Instagram app for Instagram, so one secret never validates the other product's
- * events. A missing secret fails closed: the event is refused, never accepted unchecked.
- */
 @Component
 public class WebhookSignatureVerifier {
-
     private static final String PREFIX = "sha256=";
     private static final String HMAC = "HmacSHA256";
 
@@ -30,7 +24,6 @@ public class WebhookSignatureVerifier {
         this.instagram = instagram;
     }
 
-    /** Accepts the delivery only when its signature matches the body under the object's secret. */
     public void verify(WebhookObject object, String rawBody, String signatureHeader) {
         String secret = secretFor(object);
         if (signatureHeader == null || !signatureHeader.startsWith(PREFIX)) {

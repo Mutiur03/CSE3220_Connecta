@@ -13,15 +13,12 @@ import { TableScroll } from "./ui/table-scroll";
 type Props = {
   orgId: string;
   products: Product[];
-  /** Proxy address of the first image, keyed by product id. A product without one shows a placeholder. */
   thumbnails: Record<string, string>;
-  /** Only an ADMIN sees the edit and delete controls. AGENT gets a read-only table. */
   canManage: boolean;
 };
 
 const DASH = "—";
 
-/** The catalog as rows. Wide tables scroll inside their named region. */
 export default function ProductTable({
   orgId,
   products,
@@ -82,9 +79,6 @@ export default function ProductTable({
                   <ProductImagePlaceholder />
                 )}
               </td>
-              {/* w-full + max-w-0: the name column takes only the width the other columns leave, so a long
-                  description truncates instead of pushing status and actions out of view. min-w-44 wins over
-                  max-w-0 and keeps the name readable on narrow screens, where TableScroll scrolls. */}
               <td className="w-full max-w-0 min-w-44 px-4 py-2 align-middle">
                 <Link
                   href={`/organizations/${orgId}/products/${product.id}`}

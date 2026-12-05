@@ -31,9 +31,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The handler alone, with the registry mocked: frame limits and the ping/pong exchange. */
 class InboxWebSocketHandlerTests {
-
     private static final int MAX_FRAME_BYTES = 16;
 
     private final RealtimeSessionRegistry registry = mock(RealtimeSessionRegistry.class);
@@ -51,7 +49,6 @@ class InboxWebSocketHandlerTests {
 
     @Nested
     class Connect {
-
         @Test
         void registersTheSessionUnderTheGrantedOrganizationAndUser() {
             RealtimeGrant grant = new RealtimeGrant(UUID.randomUUID(), UUID.randomUUID(), Instant.now());
@@ -70,7 +67,6 @@ class InboxWebSocketHandlerTests {
 
     @Nested
     class Messages {
-
         @Test
         void aPingRefreshesTheSessionAndIsAnsweredWithAPong() {
             when(session.getId()).thenReturn("s1");
@@ -162,7 +158,6 @@ class InboxWebSocketHandlerTests {
 
     @Nested
     class Disconnect {
-
         @Test
         void aClosedConnectionIsForgotten() {
             when(session.getId()).thenReturn("s1");

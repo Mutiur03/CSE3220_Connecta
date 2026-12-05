@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class UpdateReadStateCommandTests {
-
     private final ConversationDetailService service = mock(ConversationDetailService.class);
     private final RealtimeGrant grant = new RealtimeGrant(UUID.randomUUID(), UUID.randomUUID(), Instant.now());
     private final String subject = grant.userId().toString();

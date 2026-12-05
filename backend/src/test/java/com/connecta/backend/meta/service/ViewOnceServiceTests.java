@@ -25,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class ViewOnceServiceTests {
-
     private final InMemoryLocks locks = new InMemoryLocks();
 
     private static final Instant SENT = Instant.ofEpochMilli(1700000000123L);

@@ -47,7 +47,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class MessengerChannelClientTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String URL = "https://graph.facebook.com/v27.0/me/messages";
 
@@ -171,7 +170,6 @@ class MessengerChannelClientTests {
 
     @Nested
     class ConversationAccount {
-
         private MetaConnectedPage pageWithToken(String pageId, String token) {
             MetaConnectedPage page = new MetaConnectedPage(organization, pageId);
             page.replace("Page " + pageId, cipher.encrypt(token), null, Instant.EPOCH);
@@ -223,7 +221,6 @@ class MessengerChannelClientTests {
 
     @Nested
     class Attachments {
-
         private static final String FILE_URL = "https://api.example.com/api/files/1";
 
         @Test
@@ -279,7 +276,6 @@ class MessengerChannelClientTests {
 
     @Nested
     class MessagingType {
-
         private static final String FILE_URL = "https://api.example.com/api/files/2";
 
         @Test

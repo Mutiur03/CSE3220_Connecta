@@ -41,7 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class OutboundMessageQueueTests {
-
     @Mock
     MessageRepository messages;
 
@@ -74,7 +73,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Claim {
-
         @Test
         void aLostClaimReadsNothingAndAnnouncesNothing() {
             when(messages.claimQueued(messageId, TestClock.NOW)).thenReturn(0);
@@ -120,7 +118,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Transitions {
-
         @Test
         void markSentReportsWhetherThisCallerChangedTheRow() {
             when(messages.markSent(messageId, "mid.1")).thenReturn(1).thenReturn(0);
@@ -198,7 +195,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Backlog {
-
         @Test
         void combinesTheQueuedAndSendingCountsWithTheOldestQueuedWriteTime() {
             when(messages.countByStatus(MessageStatus.QUEUED)).thenReturn(3L);
@@ -211,7 +207,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Sweeping {
-
         @Test
         void staleQueuedRepliesCarryTheirConversationForRouting() {
             when(messages.findStaleQueued(TestClock.NOW, 10)).thenReturn(List.of(message));
@@ -248,7 +243,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Waking {
-
         private void expectEvents(Object... expected) {
             ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
             verify(publisher, times(expected.length)).publishEvent(events.capture());
@@ -318,7 +312,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class NextDue {
-
         private Message first(MessageStatus status, Instant due) {
             Message first = Message.queuedOutbound(thread, null, "first", TestClock.NOW);
             TestUsers.set(first, "id", messageId);

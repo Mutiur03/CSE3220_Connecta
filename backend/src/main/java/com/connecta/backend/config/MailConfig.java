@@ -12,13 +12,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
-/**
- * Chooses the mailer once, at startup: SMTP when a host is configured, otherwise a no-op. The mail sender is
- * built here, not by Spring Boot's auto-configuration, so a blank SMTP_HOST can never half-configure it.
- */
 @Configuration
 class MailConfig {
-
     private static final int TIMEOUT_MILLIS = 10_000;
 
     @Bean

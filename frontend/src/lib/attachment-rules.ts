@@ -1,5 +1,3 @@
-// Client-side checks that mirror the backend's attachment allow-list and size limit. The backend checks
-// again and answers 413, 415, 422 or 502; attachmentErrorMessage turns those into plain words.
 export const ATTACHMENT_TYPES = [
   "image/jpeg",
   "image/png",
@@ -20,7 +18,6 @@ export const ATTACHMENT_EMPTY_MESSAGE = "This file is empty.";
 export const ATTACHMENT_META_MESSAGE =
   "Meta could not deliver the file. Try again.";
 
-/** The problem with a picked file, or undefined when it can be sent. */
 export function attachmentProblem(file: {
   type: string;
   size: number;
@@ -32,10 +29,6 @@ export function attachmentProblem(file: {
   return undefined;
 }
 
-/**
- * The alert text for a failed upload, by the backend's status. A 422 (reply window closed, channel not
- * connected, not supported on Instagram) keeps the backend's own wording, which `fallback` carries.
- */
 export function attachmentErrorMessage(
   status: number | undefined,
   fallback: string,
@@ -46,7 +39,6 @@ export function attachmentErrorMessage(
   return fallback;
 }
 
-/** "830 B", "12 KB", "2.4 MB". */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

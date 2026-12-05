@@ -6,7 +6,6 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class MetaRateLimitPropertiesTests {
-
     @Test
     void outOfRangeOrMissingValuesFallBackToTheDefaults() {
         MetaRateLimitProperties p = new MetaRateLimitProperties(150, Duration.ZERO, null);

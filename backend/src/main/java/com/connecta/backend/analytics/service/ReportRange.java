@@ -7,12 +7,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
-/**
- * The days a report covers: {@code from} and {@code to} inclusive, read in {@code zone}. Always valid once built:
- * {@code from} is not after {@code to} and the range is at most {@value #MAX_DAYS} days.
- */
 public record ReportRange(LocalDate from, LocalDate to, ZoneId zone) {
-
     public static final int DEFAULT_DAYS = 30;
     public static final int MAX_DAYS = 366;
     public static final ZoneId DEFAULT_ZONE = ZoneId.of("UTC");
@@ -29,10 +24,6 @@ public record ReportRange(LocalDate from, LocalDate to, ZoneId zone) {
         }
     }
 
-    /**
-     * Builds a range from optional request values. No zone means UTC; no {@code to} means today in that zone; no
-     * {@code from} means the {@value #DEFAULT_DAYS} days ending on {@code to}. A zone must be an IANA region id.
-     */
     public static ReportRange of(LocalDate from, LocalDate to, String zone, Clock clock) {
         ZoneId zoneId = parseZone(zone);
         LocalDate end = to != null ? to : LocalDate.now(clock.withZone(zoneId));
@@ -40,20 +31,14 @@ public record ReportRange(LocalDate from, LocalDate to, ZoneId zone) {
         return new ReportRange(start, end, zoneId);
     }
 
-    /** The first instant of {@code from} in the zone. */
     public Instant start() {
         return from.atStartOfDay(zone).toInstant();
     }
 
-    /** The first instant after {@code to} in the zone (exclusive end). */
     public Instant end() {
         return to.plusDays(1).atStartOfDay(zone).toInstant();
     }
 
-    /**
-     * Only named IANA zones: an offset such as {@code +06:00} would be read with the opposite sign by PostgreSQL's
-     * POSIX rules, so it is refused rather than silently shifting every day.
-     */
     private static ZoneId parseZone(String zone) {
         if (zone == null || zone.isBlank()) {
             return DEFAULT_ZONE;

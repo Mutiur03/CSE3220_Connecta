@@ -11,14 +11,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-/**
- * The bounded executor of the customer profile lookup. A full queue drops the task (logged and counted); the
- * next message retries. On shutdown queued lookups finish within {@code shutdown-timeout}.
- */
 @Configuration
 @EnableAsync
 public class ProfileLookupConfig {
-
     public static final String EXECUTOR = "profileLookupExecutor";
     public static final String DROPPED_METRIC = "meta.profile.lookup.dropped";
 
@@ -37,7 +32,6 @@ public class ProfileLookupConfig {
         return executor;
     }
 
-    /** Drops the lookup without throwing into the publisher; the customer is looked up on the next message. */
     static RejectedExecutionHandler droppedLookupHandler(int queueCapacity, MeterRegistry meters) {
         Counter dropped = Counter.builder(DROPPED_METRIC)
                 .description("Customer profile lookups dropped because the queue was full")

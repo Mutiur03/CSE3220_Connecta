@@ -6,13 +6,10 @@ import { TableScroll } from "./ui/table-scroll";
 
 type Props = {
   members: MemberAvailabilityReport[];
-  /** The report's dates, in order, for the column headings. */
   dates: string[];
-  /** Today's UTC date; its column is tinted. */
   today: string;
 };
 
-/** Members down, UTC days across, available time in each cell and a total at the end. */
 export default function AvailabilityTimeTable({
   members,
   dates,

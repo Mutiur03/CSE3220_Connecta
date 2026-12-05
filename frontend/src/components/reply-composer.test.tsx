@@ -14,9 +14,6 @@ type Action = (
   data: FormData,
 ) => Promise<{ message?: string }>;
 
-// The thread around the composer: a text reply goes to its send queue, faked here by `thread.send`; a refusal
-// (a resolved `message`) comes back through the reply's onRefused, as the socket queue does.
-// A file is uploaded first (faked by `thread.attach`, which sees it as the `file` field) and then queued by its slot.
 const thread = vi.hoisted(() => ({
   send: null as
     | null

@@ -5,10 +5,12 @@ import { ApiError } from "./api";
 import type { OrgActionState } from "./org-actions";
 import { actionErrorMessage } from "./org-errors";
 import * as imageApi from "./product-image-api";
-import { imageUploadMessage, validateImageSelection } from "./product-image-validation";
+import {
+  imageUploadMessage,
+  validateImageSelection,
+} from "./product-image-validation";
 import { getAccessToken } from "./session";
 
-/** Uploads one image. Only an ADMIN may; the backend answers 403 otherwise and that shows as alert text. */
 export async function uploadProductImage(
   orgId: string,
   productId: string,

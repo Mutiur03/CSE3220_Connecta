@@ -12,16 +12,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-/**
- * Sends a reply for a socket session. It does what the REST endpoint does (the same {@link OutgoingMessageService},
- * so the same membership, rate, window and idempotency rules, checked again for every frame) and turns each outcome
- * into a {@link SendReply} instead of an HTTP status. Role rule: any member of the session's organization.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class RealtimeSendService {
-
     private static final Pattern CLIENT_ID = Pattern.compile(SendMessageRequest.CLIENT_ID_PATTERN);
 
     private final OutgoingMessageService outgoing;
@@ -29,12 +23,7 @@ public class RealtimeSendService {
     private final OutgoingAttachmentService attachments;
     private final PendingUploads uploads;
 
-    /**
-     * One frame's fields as the client sent them; any may be null when the frame was malformed. A frame with an
-     * {@code uploadId} sends the file put into that slot instead of text.
-     */
     public record Frame(String clientMessageId, String conversationId, String text, String uploadId) {
-
         public Frame(String clientMessageId, String conversationId, String text) {
             this(clientMessageId, conversationId, text, null);
         }
@@ -65,7 +54,6 @@ public class RealtimeSendService {
         }
     }
 
-    /** The slot's file, sent once through the REST endpoint's own service; a repeat gets the same reply. */
     private SendReply sendFile(RealtimeGrant grant, String clientId, UUID conversationId, String uploadId) {
         if (grant.sessionId() != null && !sessions.isLive(grant.sessionId())) {
             return SendReply.error(clientId, RealtimeErrorCode.FORBIDDEN, null, "Session ended, sign in again");

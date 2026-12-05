@@ -19,9 +19,7 @@ import com.connecta.backend.user.repository.UserRepository;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Saves users, organizations and conversations through the real repositories of a database-backed test. */
 public final class InboxFixtures {
-
     private final UserRepository users;
     private final RoleRepository roles;
     private final OrganizationRepository organizations;
@@ -59,7 +57,6 @@ public final class InboxFixtures {
         memberships.saveAndFlush(new Membership(organization, user, roles.findByName(roleName).orElseThrow()));
     }
 
-    /** A conversation with one customer and one inbound message. */
     public Conversation conversation(Organization organization, Channel channel, String customer, String text,
             Instant at) {
         Participant participant = participants.saveAndFlush(

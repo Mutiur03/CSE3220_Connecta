@@ -38,11 +38,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The product category endpoints against real PostgreSQL (Flyway runs the migrations). Each write has an
- * allowed role and a denied role, plus 401, validation, the duplicate 409 and the cross-tenant 404.
- * Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -51,7 +46,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductCategoryControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -113,7 +107,6 @@ class ProductCategoryControllerIntegrationTests extends SharedPostgres {
         return TestTokens.bearer(jwtProperties, user);
     }
 
-    /** An organization with one admin and one agent, plus a category; the admin and agent are members. */
     private record Seeded(Organization acme, User admin, User agent, ProductCategory shoes) {
     }
 
@@ -128,7 +121,6 @@ class ProductCategoryControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListCategories {
-
         @Test
         void aMemberGetsOnePageOfCategories() throws Exception {
             Seeded s = seedAcme();
@@ -161,7 +153,6 @@ class ProductCategoryControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Get {
-
         @Test
         void aCategoryOfAnotherOrganizationIsNotFound() throws Exception {
             Seeded s = seedAcme();
@@ -177,7 +168,6 @@ class ProductCategoryControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Create {
-
         @Test
         void anAdminCreatesACategoryWithLocation() throws Exception {
             Seeded s = seedAcme();
@@ -220,7 +210,6 @@ class ProductCategoryControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Update {
-
         @Test
         void anAdminReplacesTheCategory() throws Exception {
             Seeded s = seedAcme();
@@ -243,7 +232,6 @@ class ProductCategoryControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Delete {
-
         @Test
         void anAdminDeletesTheCategoryAndItIsGone() throws Exception {
             Seeded s = seedAcme();

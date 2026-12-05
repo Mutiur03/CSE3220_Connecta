@@ -20,12 +20,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/**
- * Our own files are answered as a file id for the member route, never as a public link; other links pass. Media we
- * never copied is marked unavailable once it is older than the mirror's maximum age.
- */
 class AttachmentResponseTests {
-
     private static final String META_URL = "https://scontent.fbcdn.net/v/a.jpg?oh=1";
     private static final Instant EXPIRED_BEFORE = TestClock.NOW.minus(Duration.ofDays(3));
 
@@ -75,7 +70,6 @@ class AttachmentResponseTests {
 
     @Nested
     class Available {
-
         @Test
         void mediaNotCopiedWithinTheMirrorAgeIsStillAvailable() {
             MessageAttachment young = created(MessageAttachment.fromProvider(message, AttachmentKind.IMAGE, META_URL,

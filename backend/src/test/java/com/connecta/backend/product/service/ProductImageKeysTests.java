@@ -10,13 +10,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ProductImageKeysTests {
-
     private static final UUID ORGANIZATION = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID PRODUCT = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     @Nested
     class Create {
-
         @Test
         void theKeyCarriesTheOrganizationAndTheProduct() {
             String key = ProductImageKeys.create(ORGANIZATION, PRODUCT, "image/png");
@@ -50,7 +48,6 @@ class ProductImageKeysTests {
 
     @Nested
     class OrganizationPrefix {
-
         @Test
         void matchesTheStartOfEveryKeyOfThatOrganization() {
             assertEquals("organizations/" + ORGANIZATION + "/", ProductImageKeys.organizationPrefix(ORGANIZATION));

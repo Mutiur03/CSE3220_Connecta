@@ -32,23 +32,17 @@ import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
 type Props = {
-  /** Who the reply goes to and where, e.g. "Nadia Rahman on Messenger"; shown as the placeholder. */
   recipient?: string;
-  /** Shows the product picker, which searches, previews and sends over the live socket. */
   productShare?: boolean;
-  /** Whether Meta allows a reply now. CLOSED and NO_CUSTOMER_MESSAGE switch the composer off. */
   eligibility?: ReplyEligibility;
-  /** When a HUMAN_AGENT window ends (ISO instant). */
   windowEndsAt?: string | null;
 };
 
-/** Show the remaining characters only when the limit is near. */
 const COUNTER_FROM = 100;
 const BOX_ID = "reply-text";
 const STOP_ID = "reply-recording-stop";
 const NOTICE_ID = "reply-window";
 
-/** Why no reply can be sent. The backend refuses these sends too; this only says so before trying. */
 const BLOCKED: Partial<Record<ReplyEligibility, string>> = {
   CLOSED:
     "Replies are closed because the customer last wrote outside Meta's reply window. You can reply again once they write.",
@@ -56,12 +50,9 @@ const BLOCKED: Partial<Record<ReplyEligibility, string>> = {
 };
 const SECONDS_PER_MINUTE = 60;
 
-/** 75 -> "1:15". */
 const clock = (seconds: number) =>
   `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
 
-// One frame holds the file, the text and the footer. It takes the field's focus ring and invalid border,
-// so the whole composer reads as a single input; a file dragged over it shows the same ring.
 const FRAME =
   "flex min-w-0 flex-col rounded-panel border border-line-field bg-surface shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow,background-color] duration-150 ease-out hover:not-focus-within:border-line-strong focus-within:border-accent focus-within:shadow-none focus-within:ring-3 focus-within:ring-accent/20 has-[textarea[aria-invalid=true]]:border-danger has-[textarea[aria-invalid=true]]:focus-within:ring-danger/20 data-dragging:border-accent data-dragging:bg-selected data-dragging:ring-3 data-dragging:ring-accent/20 motion-reduce:transition-none";
 const TOOL =
@@ -69,26 +60,16 @@ const TOOL =
 const KEY =
   "inline-grid min-w-5 place-items-center rounded-[4px] border border-line bg-app px-1 font-sans text-[11px] leading-4 font-medium text-secondary";
 
-/**
- * The reply box pinned under a thread: one frame with an optional file chip, the text, and a footer of
- * tools, key hints and Send. It grows with its text (CSS field-sizing, capped), Enter sends and
- * Shift+Enter adds a line. A file comes from the paperclip, a drop on the frame, a pasted image or the
- * microphone, whose recording takes the text row's place until it is stopped or cancelled. Meta
- * cannot carry a file and text in one message, so the file goes first and the text second. What went
- * out is cleared; what did not is kept.
- */
 export default function ReplyComposer({
   recipient,
   productShare,
   eligibility: servedEligibility = "STANDARD",
   windowEndsAt: servedWindowEndsAt,
 }: Props) {
-  // The reply window moves while the thread is open (a customer writes, time passes): follow the live conversation.
   const live = useLiveConversation();
   const eligibility = live?.replyEligibility ?? servedEligibility;
   const windowEndsAt = live ? live.replyWindowEndsAt : servedWindowEndsAt;
   const blocked = BLOCKED[eligibility];
-  // The Human Agent tag stretches the window to 7 days; say when it ends.
   const humanAgent = eligibility === "HUMAN_AGENT" ? windowEndsAt : null;
   const formRef = useRef<HTMLFormElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -123,10 +104,8 @@ export default function ReplyComposer({
         : null,
     [productShare, target],
   );
-  // Why the last text reply was not sent (refused, or the server never answered); cleared by the next submit.
   const [sendError, setSendError] = useState<string>();
 
-  /** Text goes onto the live thread's send queue; a refusal puts it back in the box unless new typing is there. */
   const queueText = (sent: string) => {
     setSendError(undefined);
     replies?.add(sent, (reason) => {
@@ -135,8 +114,6 @@ export default function ReplyComposer({
     });
   };
 
-  // Only an upload locks the box: once the file is up, it and the text are queued on the socket in that order
-  // (Meta cannot carry both in one message), so the box is usable again while they go.
   const [uploading, setUploading] = useState(false);
   const sendFile = async (picked: File) => {
     if (!target || !replies) return;
@@ -176,7 +153,6 @@ export default function ReplyComposer({
     wasLocked.current = locked;
   }, [locked]);
 
-  // One file at a time: a new one replaces the old. A file that breaks a rule is not kept.
   const attach = (picked: File) => {
     const problem = attachmentProblem(picked);
     setFileError(problem);
@@ -185,7 +161,6 @@ export default function ReplyComposer({
     return !problem;
   };
 
-  // A recording is attached like a picked file, so the same checks, chip and send order apply.
   const voice = useVoiceRecorder({
     onStarted: () => setAnnouncement("Recording started"),
     onRecorded: (recorded, capped) => {
@@ -204,7 +179,6 @@ export default function ReplyComposer({
   const recording = voice.status === "recording" || voice.status === "saving";
   const micBusy = voice.status !== "idle";
 
-  // Stop takes focus when recording begins; the box gets it back when the recording bar goes away.
   const wasRecording = useRef(false);
   useEffect(() => {
     if (recording && !wasRecording.current)
@@ -241,7 +215,6 @@ export default function ReplyComposer({
     boxRef.current?.focus();
   };
 
-  // Only a pasted file is taken over; pasted text goes into the box as usual.
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = event.clipboardData.files[0];
     if (!pasted) return;
@@ -284,7 +257,6 @@ export default function ReplyComposer({
     if (canSend) formRef.current?.requestSubmit();
   };
 
-  // Puts the emoji where the caret (or selection) was and leaves the caret right after it.
   const insertEmoji = (emoji: string) => {
     const box = boxRef.current;
     if (!box) return;
@@ -303,8 +275,6 @@ export default function ReplyComposer({
     <form
       ref={formRef}
       onSubmit={(event) => {
-        // Nothing from a thread goes through a form action (a server round trip through Next): text is shown at
-        // once and sent over the live socket, and a file is uploaded straight to the backend first.
         event.preventDefault();
         if (!canSend) return;
         if (file) {
@@ -404,7 +374,6 @@ export default function ReplyComposer({
         />
         <div className="flex items-center gap-3 py-2 pr-2 pl-2">
           <div className="flex items-center gap-1">
-            {/* display: contents, so this fieldset only switches its tools off while the microphone is on. */}
             <fieldset disabled={micBusy} className="contents">
               <button
                 type="button"
@@ -424,7 +393,6 @@ export default function ReplyComposer({
                 className="sr-only"
                 onChange={(event) => {
                   const picked = event.target.files?.[0];
-                  // Cleared so picking the same file again still fires a change.
                   event.target.value = "";
                   if (picked) attach(picked);
                 }}

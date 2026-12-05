@@ -14,19 +14,7 @@ import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import java.time.Duration;
 import java.util.Optional;
 
-/**
- * What a failed send means for the queue. Only a failure that is certain not to have reached Meta is retried
- * ({@link Outcome#RETRY}: throttled, or the connection could not be opened) and only up to the attempt limit. A
- * refusal that is certain is final ({@link Outcome#FAIL} with its reason). Anything else, a timeout after the
- * request left or an error nobody classified, is {@link Outcome#UNCERTAIN}: Meta's Send API has no idempotency key,
- * so a second request could deliver the reply twice, and the queue never sends it again.
- *
- * @param retryAfter how long Meta says the throttle lasts, for a RETRY
- * @param reason the failure reason, for a FAIL
- */
 record OutboundFailure(Outcome outcome, MessageFailureReason reason, Optional<Duration> retryAfter) {
-
-    /** RETRY is a throttle; RETRY_UNREACHABLE is a failed connection, which has its own, shorter schedule. */
     enum Outcome { RETRY, RETRY_UNREACHABLE, FAIL, UNCERTAIN }
 
     static OutboundFailure of(RuntimeException failure) {

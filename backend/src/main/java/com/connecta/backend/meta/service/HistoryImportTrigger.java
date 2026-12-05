@@ -9,16 +9,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer: starts history imports. A connect starts the account import once the connection is committed; at
- * startup every connection never imported to the end (connected before this existed, or a failed run) is
- * imported in the background. Neither blocks the caller, and neither can fail it.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class HistoryImportTrigger {
-
     private final HistoryImportScheduler scheduler;
     private final HistoryAccountStore store;
     private final HistoryImportProperties properties;

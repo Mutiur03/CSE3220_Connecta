@@ -17,20 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.stereotype.Service;
 
-/**
- * Cluster-wide mutual exclusion on PostgreSQL session advisory locks (no table, no extra dependency), so a job
- * or an import runs on one app instance at a time. A name maps to a stable 64-bit key.
- *
- * <p>A session lock belongs to one database connection, so a held lock keeps one pooled connection checked out
- * until it is released; the lock is taken, held and released on that same connection. PostgreSQL also releases
- * it if the instance dies (the connection closes). Callers are a few singleton jobs and one lock per account
- * import, so the pool use is bounded by the sync parallelism plus the number of jobs.
- */
 @Slf4j
 @Service
 public class AdvisoryLockService {
-
-    /** A held lock; closing it releases the lock. Closing twice is harmless. */
     public interface Lease extends AutoCloseable {
         @Override
         void close();
@@ -38,7 +27,6 @@ public class AdvisoryLockService {
 
     private final Supplier<DataSource> dataSource;
 
-    /** The data source is looked up on first use, so a context without a database (some tests) still starts. */
     @Autowired
     public AdvisoryLockService(ObjectProvider<DataSource> dataSource) {
         this(dataSource::getObject);
@@ -48,7 +36,6 @@ public class AdvisoryLockService {
         this.dataSource = dataSource;
     }
 
-    /** Takes the lock for {@code name} without waiting; empty when another session (instance) holds it. */
     public Optional<Lease> tryLock(String name) {
         long key = keyOf(name);
         Connection connection = open();
@@ -64,7 +51,6 @@ public class AdvisoryLockService {
         return Optional.of(new Held(connection, key));
     }
 
-    /** Runs {@code body} only if the lock is free; false (and the body is not run) when another instance has it. */
     public boolean runExclusively(String name, Runnable body) {
         Optional<Lease> lease = tryLock(name);
         if (lease.isEmpty()) {
@@ -77,7 +63,6 @@ public class AdvisoryLockService {
         }
     }
 
-    /** Stable 64-bit key: the first eight bytes of SHA-256 of the name. */
     static long keyOf(String name) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(name.getBytes(StandardCharsets.UTF_8));
@@ -104,7 +89,6 @@ public class AdvisoryLockService {
         }
     }
 
-    /** Drops a connection whose lock state is unknown, so the pool never reuses a session that still holds it. */
     private static void abort(Connection connection) {
         try {
             connection.abort(Runnable::run);
@@ -114,7 +98,6 @@ public class AdvisoryLockService {
     }
 
     private static final class Held implements Lease {
-
         private final Connection connection;
         private final long key;
         private boolean released;

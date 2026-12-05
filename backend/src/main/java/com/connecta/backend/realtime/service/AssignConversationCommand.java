@@ -4,11 +4,9 @@ import com.connecta.backend.inbox.service.ConversationAssignmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** {@code {conversationId, membershipId}} (null unassigns): as {@code POST .../assignment}. ADMIN of the organization. */
 @Component
 @RequiredArgsConstructor
 public class AssignConversationCommand implements RealtimeCommand {
-
     static final String NAME = "conversation.assign";
 
     private final ConversationAssignmentService assignments;

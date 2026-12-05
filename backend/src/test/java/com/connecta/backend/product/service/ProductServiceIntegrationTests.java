@@ -29,11 +29,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * The product list must not issue one extra statement per product (the category is fetched with the page). Hibernate
- * Statistics count the prepared statements of each list call on real PostgreSQL; the count must match for a small
- * and a full page of the same products.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -41,7 +36,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductServiceIntegrationTests extends SharedPostgres {
-
     private static final int PRODUCTS = 10;
 
     @Autowired

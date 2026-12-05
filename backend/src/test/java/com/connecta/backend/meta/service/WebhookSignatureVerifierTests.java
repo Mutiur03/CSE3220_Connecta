@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class WebhookSignatureVerifierTests {
-
     private static final String PAGE_SECRET = "page-app-secret";
     private static final String INSTAGRAM_SECRET = "instagram-app-secret";
     private static final String BODY = "{\"object\":\"page\",\"entry\":[]}";
@@ -35,7 +34,6 @@ class WebhookSignatureVerifierTests {
 
     @Nested
     class Accepts {
-
         @Test
         void aPageEventSignedWithTheFacebookAppSecret() {
             assertDoesNotThrow(() -> verifier.verify(WebhookObject.PAGE, BODY, sign(PAGE_SECRET, BODY)));
@@ -49,7 +47,6 @@ class WebhookSignatureVerifierTests {
 
     @Nested
     class Refuses {
-
         @Test
         void aMissingHeader() {
             assertThrows(InvalidWebhookSignatureException.class,

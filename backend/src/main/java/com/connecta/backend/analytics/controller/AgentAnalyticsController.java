@@ -21,15 +21,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: ADMIN of the organization (OWNER inherits), stated in SecurityConfig and on the service. An AGENT
- * gets 403, a non-member or another organization's id gets 404.
- */
 @RestController
 @Tag(name = "Analytics", description = "Conversation and agent metrics for a date range")
 @RequiredArgsConstructor
 public class AgentAnalyticsController {
-
     private final AgentAnalyticsService analytics;
 
     @Operation(summary = "Per-member performance for a date range (ADMIN)",

@@ -44,10 +44,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/**
- * Conversation analytics end to end on PostgreSQL. The range 10-12 November in Asia/Dhaka (UTC+6) runs from
- * 2026-11-09T18:00Z to 2026-11-12T18:00Z, so several messages sit on a different day in Dhaka than in UTC.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -56,7 +52,6 @@ import org.springframework.test.web.servlet.ResultActions;
 @Import({TestClock.class, StubChannelClients.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ConversationAnalyticsControllerIntegrationTests extends SharedPostgres {
-
     private static final String DHAKA_RANGE = "?from=2026-11-10&to=2026-11-12&zone=Asia/Dhaka";
 
     @Autowired
@@ -106,23 +101,22 @@ class ConversationAnalyticsControllerIntegrationTests extends SharedPostgres {
         fixtures.join(orgA, adminA, Roles.ADMIN);
         fixtures.join(orgB, adminB, Roles.ADMIN);
 
-        // 10 Nov 00:30 in Dhaka (still 9 Nov in UTC), answered after 600 s.
         Chat c1 = thread(orgA, Channel.MESSENGER);
         c1.inbound("2026-11-09T18:30:00Z").outbound("2026-11-09T18:40:00Z");
-        // 12 Nov 01:00 in Dhaka (11 Nov in UTC), answered after 120 s, then a second reply.
+
         Chat c2 = thread(orgA, Channel.INSTAGRAM);
         c2.inbound("2026-11-11T19:00:00Z").outbound("2026-11-11T19:02:00Z").outbound("2026-11-11T19:30:00Z");
-        // 11 Nov, answered after 1800 s.
+
         thread(orgA, Channel.INSTAGRAM).inbound("2026-11-11T05:00:00Z").outbound("2026-11-11T05:30:00Z");
-        // 11 Nov, never answered, closed.
+
         Chat c4 = thread(orgA, Channel.MESSENGER).inbound("2026-11-11T06:00:00Z");
         c4.conversation.changeStatus(ConversationStatus.CLOSED, adminA, TestClock.NOW);
         conversations.saveAndFlush(c4.conversation);
-        // Started before the range: its message in the range counts as received, not as started.
+
         thread(orgA, Channel.MESSENGER).inbound("2026-11-01T10:00:00Z").inbound("2026-11-10T10:00:00Z");
-        // 13 Nov 00:00 in Dhaka: the exclusive end, so outside the range.
+
         thread(orgA, Channel.INSTAGRAM).inbound("2026-11-12T18:00:00Z");
-        // Another organization inside the range: never counted for A.
+
         thread(orgB, Channel.INSTAGRAM).inbound("2026-11-11T05:00:00Z").outbound("2026-11-11T05:01:00Z");
     }
 
@@ -135,9 +129,7 @@ class ConversationAnalyticsControllerIntegrationTests extends SharedPostgres {
         return new Chat(conversation, customer);
     }
 
-    /** One conversation with its customer, to add messages in order. */
     private final class Chat {
-
         private final Conversation conversation;
         private final Participant customer;
 
@@ -166,7 +158,6 @@ class ConversationAnalyticsControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Report {
-
         @Test
         void countsTheOrganizationsConversationsByDayInTheZone() throws Exception {
             report(orgA, adminA, DHAKA_RANGE)
@@ -229,7 +220,6 @@ class ConversationAnalyticsControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class InvalidRange {
-
         @Test
         void fromAfterToIsBadRequest() throws Exception {
             report(orgA, adminA, "?from=2026-11-12&to=2026-11-10")
@@ -260,7 +250,6 @@ class ConversationAnalyticsControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Access {
-
         @Test
         void requiresAuthentication() throws Exception {
             mvc.perform(get("/api/organizations/" + orgA.getId() + "/analytics/conversations"))

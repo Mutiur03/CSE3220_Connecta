@@ -22,7 +22,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Real PostgreSQL: the round-robin selection query. Skipped without Docker. */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -30,7 +29,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AgentAvailabilityRepositoryIntegrationTests extends SharedPostgres {
-
     @Autowired
     EntityManager entities;
 

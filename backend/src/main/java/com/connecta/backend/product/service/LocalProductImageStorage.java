@@ -5,12 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * In-memory {@link ProductImageStorage} for dev and tests. Bytes are lost on restart and nothing serves the
- * {@code local://} URLs, so it is never the production store.
- */
 public class LocalProductImageStorage implements ProductImageStorage {
-
     private static final String LOCAL_URL_PREFIX = "local://";
 
     private final Map<String, byte[]> objects = new ConcurrentHashMap<>();

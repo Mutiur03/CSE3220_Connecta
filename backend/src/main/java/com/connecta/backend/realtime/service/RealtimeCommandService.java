@@ -18,17 +18,9 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-/**
- * Runs one socket command for a session: finds the {@link RealtimeCommand} by name, checks that the sign-in session
- * is still live, runs it as the socket's user and turns the outcome into a {@link CommandReply}. The user's current
- * roles are put in the security context for the call, so a service's {@code @PreAuthorize} rule holds over the
- * socket exactly as over REST. Role rule per command: the one its service states.
- */
 @Service
 @Slf4j
 public class RealtimeCommandService {
-
-    /** Request ids are the client's own: short, safe characters only, echoed back verbatim. */
     private static final Pattern REQUEST_ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
     private final Map<String, RealtimeCommand> commands;
@@ -42,7 +34,6 @@ public class RealtimeCommandService {
         this.users = users;
     }
 
-    /** One command frame's fields as the client sent them; any may be null when the frame was malformed. */
     public record Frame(String id, String name, CommandArgs args) {
     }
 

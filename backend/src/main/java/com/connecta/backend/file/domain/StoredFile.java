@@ -14,17 +14,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * The bytes of one file an organization stored, served publicly by its unguessable id. The organization is kept
- * as its id (the foreign key and its cascade live in the migration), so this feature needs no other feature's
- * entities. Immutable once stored.
- */
 @Entity
 @Table(name = "stored_files")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StoredFile {
-
     public static final int CONTENT_TYPE_MAX_LENGTH = 100;
     public static final int FILE_NAME_MAX_LENGTH = 255;
 

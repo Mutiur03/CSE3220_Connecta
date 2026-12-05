@@ -14,13 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
-/**
- * JSON error bodies (RFC 9457 problem details) for security failures, in the same shape the
- * controllers use. 401 keeps the standard {@code WWW-Authenticate: Bearer ...} header, which
- * says {@code invalid_token} for an expired or tampered token.
- */
 public class ProblemDetailAccessHandlers implements AuthenticationEntryPoint, AccessDeniedHandler {
-
     private final BearerTokenAuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
     private final JacksonJsonHttpMessageConverter converter = new JacksonJsonHttpMessageConverter();
 

@@ -22,13 +22,11 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** An invitation to join an organization with a role. Only the token's SHA-256 hash is stored. */
 @Entity
 @Table(name = "invitations")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Invitation {
-
     public static final int EMAIL_MAX_LENGTH = 254;
 
     public enum Status {
@@ -54,7 +52,6 @@ public class Invitation {
     @JoinColumn(name = "invited_by", nullable = false)
     private User invitedBy;
 
-    // CHAR(64) in the migration, as in RefreshToken: a SHA-256 hex digest is always 64 characters.
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
@@ -88,7 +85,6 @@ public class Invitation {
         return !expiresAt.isAfter(now);
     }
 
-    /** Only a pending, unexpired invitation can be accepted. */
     public void accept(Clock clock) {
         if (status == Status.ACCEPTED) {
             throw new InvitationAlreadyAcceptedException();
@@ -101,7 +97,6 @@ public class Invitation {
         acceptedAt = now;
     }
 
-    /** Revoking twice is harmless; an accepted invitation cannot be revoked. */
     public void revoke() {
         if (status == Status.ACCEPTED) {
             throw new InvitationAlreadyAcceptedException();

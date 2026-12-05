@@ -1,7 +1,6 @@
 import { request } from "./api";
 import type { Page } from "./org-api";
 
-/** Totals across the organization's products. stockValue is stock times unit price, 2 places. */
 export type InventorySummary = {
   productCount: number;
   totalUnits: number;
@@ -20,7 +19,6 @@ export type StockMovement = {
   quantityDelta: number;
   quantityAfter: number;
   reason: string | null;
-  /** Null when the user who recorded the movement no longer exists. */
   createdBy: { id: string; fullName: string } | null;
   createdAt: string;
 };
@@ -33,7 +31,6 @@ export const getInventorySummary = (accessToken: string, orgId: string) =>
     accessToken,
   });
 
-/** The organization's movements, newest first, across all products. */
 export const listStockMovements = (
   accessToken: string,
   orgId: string,

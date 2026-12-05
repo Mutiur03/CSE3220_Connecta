@@ -7,11 +7,6 @@ import { selectCurrentOrganization } from "@/lib/current-org";
 import { subscribeRealtime } from "@/lib/realtime-hub";
 import { affectsUnreadCount, withUnreadCount } from "@/lib/unread-title";
 
-/**
- * Renders nothing. Puts the current organization's unread count in the tab title, "(3) Inbox · Connecta",
- * the way a chat app does. The count is asked over the live socket on arrival, on every route change, when a live
- * event can change it (a customer message, a read state or status change), and when the tab is shown again.
- */
 export default function UnreadTitle({
   organizations,
   remembered,
@@ -54,7 +49,6 @@ export default function UnreadTitle({
 
   const shown = orgId ? count : 0;
   useEffect(() => {
-    // Next rewrites the title on every navigation, so the prefix is reapplied whenever it changes.
     const apply = () => {
       const next = withUnreadCount(document.title, shown);
       if (next !== document.title) document.title = next;

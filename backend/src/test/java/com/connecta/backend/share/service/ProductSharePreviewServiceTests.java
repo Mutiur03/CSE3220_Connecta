@@ -28,7 +28,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ProductSharePreviewServiceTests {
-
     private static final String SUBJECT = UUID.randomUUID().toString();
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
@@ -56,7 +55,6 @@ class ProductSharePreviewServiceTests {
 
     @Nested
     class Preview {
-
         @Test
         void composesTheTextAndUsesTheFirstImage() {
             when(products.get(SUBJECT, orgId, productId)).thenReturn(product());

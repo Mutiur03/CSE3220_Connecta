@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 class InstagramWebhookSubscriberTests {
-
     private final InstagramOAuthClient client = mock(InstagramOAuthClient.class);
     private final InstagramWebhookSubscriber subscriber = new InstagramWebhookSubscriber(client);
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();

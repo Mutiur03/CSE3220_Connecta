@@ -4,7 +4,6 @@ import { buttonClasses, type ButtonSize, type ButtonTone } from "./classes";
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonTone;
   size?: ButtonSize;
-  /** Fill the row. Sign-in style forms use it; everywhere else a button is as wide as its label. */
   block?: boolean;
 };
 
@@ -29,10 +28,6 @@ export function Button({
   );
 }
 
-/**
- * A button label that swaps to a busy text without changing the button's width: the longer of
- * the two texts is reserved invisibly (via CSS, so it is not read out or duplicated in the DOM).
- */
 export function PendingLabel({
   pending,
   idle,

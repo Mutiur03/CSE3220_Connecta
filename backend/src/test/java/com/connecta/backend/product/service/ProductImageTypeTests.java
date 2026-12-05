@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class ProductImageTypeTests {
-
     @Test
     void detectsEachAllowedFormatFromItsMagicBytes() {
         assertEquals(ProductImageType.PNG, ProductImageType.detect(ProductImageSamples.PNG).orElseThrow());

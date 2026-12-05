@@ -3,7 +3,6 @@
 import { useSyncExternalStore, type ComponentProps } from "react";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 
-/** How much of a moment to show: the day, the day and the clock, or the clock alone. */
 export type TimeKind = "date" | "dateTime" | "time";
 
 const FORMATTERS = {
@@ -16,11 +15,6 @@ const SERVER_TIME_ZONE = "UTC";
 
 const subscribeToNothing = () => () => {};
 
-/**
- * The text of a moment. In the browser it is in the reader's own time zone; while rendering on the server (and
- * while hydrating) it is in UTC, because the server cannot know the reader's zone. Reading the browser through
- * useSyncExternalStore lets React swap the text in after hydration without a mismatch warning.
- */
 function useMomentText(iso: string, kind: TimeKind | undefined): string {
   return useSyncExternalStore(
     subscribeToNothing,
@@ -31,13 +25,10 @@ function useMomentText(iso: string, kind: TimeKind | undefined): string {
 
 type LocalTimeProps = {
   iso: string;
-  /** What to print. Left out, the children are printed (for wording such as "5 minutes ago"). */
   kind?: TimeKind;
-  /** A hover tooltip with the moment in local time. */
   titleKind?: TimeKind;
 } & Omit<ComponentProps<"time">, "dateTime" | "title">;
 
-/** A `<time>` that shows an ISO timestamp, and optionally a tooltip for it, in the reader's local time. */
 export function LocalTime({
   iso,
   kind,
@@ -59,7 +50,6 @@ type LocalTitledProps = { iso: string; kind?: TimeKind } & Omit<
   "title"
 >;
 
-/** A `<div>` whose hover tooltip is a moment in the reader's local time (an attribute cannot come from LocalTime). */
 export function LocalTitled({
   iso,
   kind = "dateTime",

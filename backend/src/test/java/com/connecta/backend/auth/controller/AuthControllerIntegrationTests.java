@@ -43,7 +43,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 @MockRepositories
 class AuthControllerIntegrationTests {
-
     private static final String VALID_REGISTER =
             "{\"email\":\"jane@example.com\",\"password\":\"correct-password\",\"fullName\":\"Jane\"}";
     private static final String VALID_LOGIN = "{\"email\":\"jane@example.com\",\"password\":\"correct-password\"}";
@@ -72,7 +71,6 @@ class AuthControllerIntegrationTests {
 
     @Nested
     class Register {
-
         @Test
         void registerReturns201WithTheUserAndNoPassword() throws Exception {
             when(authService.register(any(RegisterRequest.class))).thenReturn(jane());
@@ -116,7 +114,6 @@ class AuthControllerIntegrationTests {
 
     @Nested
     class Login {
-
         @Test
         void loginReturnsBothTokensAndTheUser() throws Exception {
             when(authService.login(any(LoginRequest.class), any(ClientInfo.class))).thenReturn(tokens());
@@ -151,7 +148,6 @@ class AuthControllerIntegrationTests {
 
     @Nested
     class Refresh {
-
         @Test
         void refreshReturnsNewTokens() throws Exception {
             when(authService.refresh(eq("some-refresh-token"), any(ClientInfo.class))).thenReturn(tokens());
@@ -182,7 +178,6 @@ class AuthControllerIntegrationTests {
 
     @Nested
     class Logout {
-
         @Test
         void logoutReturns204AndRevokesTheToken() throws Exception {
             doNothing().when(authService).logout("some-refresh-token");
@@ -197,7 +192,6 @@ class AuthControllerIntegrationTests {
 
     @Nested
     class CurrentUser {
-
         @Test
         void meReturnsTheUserOfTheAccessToken() throws Exception {
             User user = TestUsers.user("jane@example.com", Roles.AGENT);

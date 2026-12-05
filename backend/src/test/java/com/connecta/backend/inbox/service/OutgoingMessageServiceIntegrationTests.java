@@ -40,11 +40,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/**
- * The real Spring proxies around {@link OutgoingMessageService} on PostgreSQL: the request stores a QUEUED row inside
- * one transaction and never calls Meta, a refusal stores nothing. A mock-based test cannot prove this, because
- * {@code @Transactional} only takes effect through the proxy.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -52,11 +47,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Import({TestClock.class, StubChannelClients.class, OutgoingMessageServiceIntegrationTests.RecorderProbe.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OutgoingMessageServiceIntegrationTests extends SharedPostgres {
-
-    /** Observes the events the recorder publishes while its own transaction is open. */
     @TestConfiguration(proxyBeanMethods = false)
     static class RecorderProbe {
-
         final List<Boolean> transactionDuringRecord = new ArrayList<>();
 
         @EventListener

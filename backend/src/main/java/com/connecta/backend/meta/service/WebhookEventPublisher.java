@@ -12,16 +12,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Tells the broker that a stored webhook event is waiting (Observer: reacts to {@link WebhookEventStored} after the
- * intake transaction commits). The publish waits for the broker's confirm, so published means written to disk. A
- * failed publish is only logged: the event is already stored, and {@link WebhookEventSweeper} publishes it again.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WebhookEventPublisher {
-
     static final Duration CONFIRM_TIMEOUT = Duration.ofSeconds(2);
 
     private final RabbitTemplate rabbit;
@@ -31,7 +25,6 @@ public class WebhookEventPublisher {
         publish(stored.eventId());
     }
 
-    /** Publishes the event id and waits for the broker's confirm. False when the broker did not take it. */
     public boolean publish(UUID eventId) {
         try {
             rabbit.invoke(operations -> {

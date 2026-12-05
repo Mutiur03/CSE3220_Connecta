@@ -31,7 +31,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 @MockRepositories
 class PasswordControllerIntegrationTests {
-
     static final UUID SESSION = UUID.randomUUID();
     static final String VALID = "{\"currentPassword\":\"current-password\",\"newPassword\":\"brand-new-password\"}";
 

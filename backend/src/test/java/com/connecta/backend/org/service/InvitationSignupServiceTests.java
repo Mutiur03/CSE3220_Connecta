@@ -45,10 +45,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-/** Built by hand so the real token hasher, the real encoder and the fixed clock run under the rules being tested. */
 @ExtendWith(MockitoExtension.class)
 class InvitationSignupServiceTests {
-
     private static final String EMAIL = "newbie@example.com";
     private static final String RAW_TOKEN = "raw-token";
 
@@ -100,7 +98,6 @@ class InvitationSignupServiceTests {
 
     @Nested
     class Preview {
-
         @Test
         void showsTheInvitationAndThatNoAccountExistsYet() {
             pending(Roles.AGENT);
@@ -154,7 +151,6 @@ class InvitationSignupServiceTests {
 
     @Nested
     class AcceptAndSignUp {
-
         @Test
         void createsTheAccountWithTheInvitedRoleJoinsAndSignsIn() {
             Invitation invitation = pending(Roles.AGENT);

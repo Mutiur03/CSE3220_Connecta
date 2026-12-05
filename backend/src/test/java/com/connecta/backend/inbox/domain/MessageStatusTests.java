@@ -9,10 +9,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class MessageStatusTests {
-
     @Nested
     class CanMoveTo {
-
         @Test
         void movesForwardAlongQueuedSendingSentDeliveredRead() {
             assertTrue(MessageStatus.QUEUED.canMoveTo(MessageStatus.SENDING));
@@ -61,7 +59,6 @@ class MessageStatusTests {
 
     @Nested
     class AdvanceableByReceipt {
-
         @Test
         void aDeliveryMovesOnlySentMessages() {
             assertEquals(Set.of(MessageStatus.SENT), MessageStatus.advanceableByReceiptTo(MessageStatus.DELIVERED));

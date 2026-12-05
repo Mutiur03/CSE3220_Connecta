@@ -35,7 +35,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class StoredFileServiceTests {
-
     private static final byte[] BYTES = {1, 2, 3};
 
     @Mock
@@ -60,7 +59,6 @@ class StoredFileServiceTests {
 
     @Nested
     class Store {
-
         @Test
         void savesTheBytesTypeAndNameForTheOrganizationAndReturnsTheId() {
             when(files.save(any(StoredFile.class))).thenAnswer(call -> {
@@ -84,7 +82,6 @@ class StoredFileServiceTests {
 
     @Nested
     class SafeFileName {
-
         @Test
         void keepsOnlyTheLastPathSegment() {
             assertEquals("cat.png", StoredFileService.safeFileName("C:\\Users\\ann\\cat.png"));
@@ -111,7 +108,6 @@ class StoredFileServiceTests {
 
     @Nested
     class PublicUrl {
-
         @Test
         void isTheSignedFilesPathUnderThePublicBaseUrl() {
             assertEquals("https://api.example.com/api/files/" + fileId + "?" + signer.signedQuery(fileId),
@@ -127,7 +123,6 @@ class StoredFileServiceTests {
 
     @Nested
     class Load {
-
         @Test
         void returnsTheOrganizationsStoredContent() {
             when(files.findByIdAndOrganizationId(fileId, organizationId)).thenReturn(Optional.of(
@@ -150,7 +145,6 @@ class StoredFileServiceTests {
 
     @Nested
     class LoadForMember {
-
         private final User caller = TestUsers.user("agent@example.com");
         private final String subject = caller.getId().toString();
 
@@ -177,7 +171,6 @@ class StoredFileServiceTests {
 
     @Nested
     class LoadSigned {
-
         private String param(String query, String name) {
             for (String pair : query.split("&")) {
                 if (pair.startsWith(name + "=")) {
@@ -219,7 +212,6 @@ class StoredFileServiceTests {
 
     @Nested
     class FileIdOf {
-
         @Test
         void readsTheIdFromAnUnsignedOrSignedLinkOnAnyHost() {
             assertEquals(Optional.of(fileId),
@@ -240,7 +232,6 @@ class StoredFileServiceTests {
 
     @Nested
     class Delete {
-
         @Test
         void deletesScopedToTheOrganization() {
             service("").delete(organizationId, fileId);

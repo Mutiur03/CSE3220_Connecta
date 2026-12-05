@@ -33,12 +33,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Product search inside a conversation with the service mocked: 200 body, paging 400, 401, roles, 404s. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class ProductShareSearchControllerIntegrationTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final String url = "/api/organizations/" + orgId + "/conversations/" + conversationId

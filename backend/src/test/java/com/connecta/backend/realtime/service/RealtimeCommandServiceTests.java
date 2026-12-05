@@ -24,7 +24,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.json.JsonMapper;
 
 class RealtimeCommandServiceTests {
-
     private final SessionService sessions = mock(SessionService.class);
     private final UserService users = mock(UserService.class);
     private final UUID userId = UUID.randomUUID();
@@ -62,7 +61,6 @@ class RealtimeCommandServiceTests {
 
     @Nested
     class Dispatch {
-
         @Test
         void runsTheNamedCommandAndEchoesTheRequestId() {
             liveAs("AGENT");
@@ -91,7 +89,6 @@ class RealtimeCommandServiceTests {
 
     @Nested
     class Refusals {
-
         @Test
         void aMissingOrMalformedRequestIdIsInvalid() {
             RealtimeCommandService service = service(command("a.b", (g, a) -> 1));

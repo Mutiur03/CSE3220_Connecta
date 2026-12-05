@@ -35,10 +35,6 @@ const Summary = ({ invitation }: { invitation: InvitationPreview }) => (
   </p>
 );
 
-/**
- * What the visitor sees depends on the token and on who they are: someone with no account creates
- * one here, someone with an account signs in first, and a signed-in match just joins.
- */
 export default async function AcceptInvitationContent({
   searchParams,
 }: {
@@ -48,7 +44,6 @@ export default async function AcceptInvitationContent({
   const user = await signedInUser();
 
   if (typeof token !== "string" || !token) {
-    // No link to open: a signed-in person can still paste the token they were given.
     return user ? (
       <OrgAcceptForm initialToken="" />
     ) : (

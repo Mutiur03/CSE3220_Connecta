@@ -26,7 +26,6 @@ const PATH = "/admin/users";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// The system owner's view: every account, with a way to disable and re-enable it.
 export default function UsersPage({
   searchParams,
 }: {
@@ -42,7 +41,6 @@ export default function UsersPage({
 
 async function Users({ searchParams }: { searchParams: SearchParams }) {
   const user = await getCurrentUser(PATH);
-  // Other roles get the same page as an unknown address, so the route is not advertised.
   if (!isSystemOwner(user.roles)) notFound();
 
   const accessToken = await getAccessToken(PATH);

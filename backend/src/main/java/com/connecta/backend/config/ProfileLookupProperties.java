@@ -3,16 +3,9 @@ package com.connecta.backend.config;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/**
- * The customer profile lookup against Meta (app.meta.profile-lookup.*): the HTTP timeout and the bounded
- * executor it runs on (shutdown-timeout: how long queued lookups may finish on shutdown). picture-ttl: a stored
- * profile is looked up again once it is this old (Meta picture URLs expire). import-refresh-limit: most customers
- * looked up after one history import (0 turns that off). When the queue is full the lookup is dropped and retried on the next inbound message.
- */
 @ConfigurationProperties(prefix = "app.meta.profile-lookup")
 public record ProfileLookupProperties(Duration timeout, Integer poolSize, Integer queueCapacity,
         Duration shutdownTimeout, Duration pictureTtl, Integer importRefreshLimit) {
-
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(3);
     private static final int DEFAULT_POOL_SIZE = 2;
     private static final int DEFAULT_QUEUE_CAPACITY = 100;

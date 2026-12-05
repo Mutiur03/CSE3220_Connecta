@@ -39,15 +39,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * Sending a reply with the service mocked: 202 with the queued message, validation, 401, ADMIN and AGENT
- * allowed, a non-member and another tenant 404, and the 422 of every refusal made before the reply is queued.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class OutgoingMessageControllerIntegrationTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final String url = "/api/organizations/" + orgId + "/conversations/" + conversationId + "/messages";

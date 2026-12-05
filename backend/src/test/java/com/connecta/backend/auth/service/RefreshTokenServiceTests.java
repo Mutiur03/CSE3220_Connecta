@@ -33,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class RefreshTokenServiceTests {
-
     static final Instant NOW = Instant.parse("2026-11-15T12:00:00Z");
     static final java.util.UUID SESSION = java.util.UUID.fromString("00000000-0000-0000-0000-000000000001");
 
@@ -63,7 +62,6 @@ class RefreshTokenServiceTests {
 
     @Nested
     class Issue {
-
         @Test
         void issueStoresOnlyTheHashWithTheConfiguredLifetime() {
             String raw = service.issue(user, ClientInfo.UNKNOWN).rawToken();
@@ -73,7 +71,7 @@ class RefreshTokenServiceTests {
             assertEquals(RefreshTokenService.hash(raw), saved.getValue().getTokenHash());
             assertNotEquals(raw, saved.getValue().getTokenHash());
             assertEquals(NOW.plus(Duration.ofDays(7)), saved.getValue().getExpiresAt());
-            assertEquals(43, raw.length()); // 32 random bytes, base64url without padding
+            assertEquals(43, raw.length());
         }
 
         @Test
@@ -91,7 +89,6 @@ class RefreshTokenServiceTests {
 
     @Nested
     class Rotate {
-
         @Test
         void rotateRevokesTheOldTokenAndIssuesANewOne() {
             RefreshToken old = stored("old-raw", NOW.plusSeconds(3600));
@@ -219,7 +216,6 @@ class RefreshTokenServiceTests {
 
     @Nested
     class Revoke {
-
         @Test
         void revokeMarksTheTokenAndIsSafeToRepeat() {
             RefreshToken token = stored("out-raw", NOW.plusSeconds(3600));
@@ -247,7 +243,7 @@ class RefreshTokenServiceTests {
         void revokeIgnoresUnknownTokens() {
             when(tokens.findByTokenHash(any())).thenReturn(Optional.empty());
 
-            service.revoke("unknown"); // must not throw
+            service.revoke("unknown");
             verify(tokens, never()).save(any());
         }
 
@@ -255,8 +251,6 @@ class RefreshTokenServiceTests {
 
     @Nested
     class TransactionBoundaries {
-
-        // Reuse detection revokes sessions and then rejects the request; a rollback would undo the revocation.
         @Test
         void rotationKeepsItsRevocationsWhenTheRequestIsRejected() throws Exception {
             var rotate = RefreshTokenService.class.getMethod("rotate", String.class, ClientInfo.class);

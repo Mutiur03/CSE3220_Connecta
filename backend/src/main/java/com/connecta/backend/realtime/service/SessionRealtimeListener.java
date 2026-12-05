@@ -7,15 +7,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer: when sessions are revoked, closes the live sockets that were opened with them, once the change is
- * committed. It never throws, so a close problem cannot affect the publisher.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class SessionRealtimeListener {
-
     private final RealtimeSessionRegistry registry;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

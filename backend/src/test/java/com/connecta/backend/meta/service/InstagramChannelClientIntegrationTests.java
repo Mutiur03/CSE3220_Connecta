@@ -51,12 +51,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-/**
- * Sends a reply for a conversation linked to a connected account, against real PostgreSQL. After the
- * transaction that loaded it, the conversation is detached and its account is an uninitialized lazy proxy, as in
- * production (the Meta call runs outside a transaction). The send must not throw LazyInitializationException and
- * must use the linked account's token, not the organization's other account. Only Meta's HTTP boundary is stubbed.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -64,13 +58,10 @@ import org.springframework.web.client.RestClient;
 @Import({TestClock.class, InstagramChannelClientIntegrationTests.MetaHttpStub.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class InstagramChannelClientIntegrationTests extends SharedPostgres {
-
     private static final String SEND_URL = "https://graph.instagram.com/v27.0/me/messages";
 
-    /** The real Instagram adapter and factory, with Meta's HTTP endpoint replaced by a mock server. */
     @TestConfiguration(proxyBeanMethods = false)
     static class MetaHttpStub {
-
         final RestClient.Builder builder = RestClient.builder();
         final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
@@ -149,7 +140,6 @@ class InstagramChannelClientIntegrationTests extends SharedPostgres {
         return conversations.saveAndFlush(conversation);
     }
 
-    /** What the outbound consumer does: the detached conversation goes to the channel adapter. */
     private String send(Conversation conversation) {
         Conversation loaded = details.find(agent.getId().toString(), acme.getId(), conversation.getId());
         return channels.forChannel(Channel.INSTAGRAM).send(loaded, "hello", ReplyEligibility.STANDARD);

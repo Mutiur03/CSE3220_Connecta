@@ -21,7 +21,6 @@ import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class SessionServiceTests {
-
     @Mock
     RefreshTokenRepository tokens;
 
@@ -47,7 +46,6 @@ class SessionServiceTests {
 
     @Nested
     class Revoking {
-
         @Test
         void oneSessionIsRevokedAndItsSocketsAreToldToClose() {
             when(tokens.revokeSession(user, session, TestClock.NOW)).thenReturn(1);
@@ -83,7 +81,6 @@ class SessionServiceTests {
 
     @Nested
     class Liveness {
-
         @Test
         void aSessionWithALiveTokenIsLive() {
             when(tokens.existsBySessionIdAndRevokedAtIsNullAndExpiresAtAfter(session, TestClock.NOW)).thenReturn(true);

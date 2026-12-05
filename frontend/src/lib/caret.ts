@@ -1,4 +1,3 @@
-/** Replaces the selection `start..end` of `value` with `insert`; `caret` is the position just after it. */
 export function insertAtCaret(
   value: string,
   start: number,

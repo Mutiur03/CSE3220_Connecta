@@ -10,16 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-/**
- * Runs history imports off the request thread on the bounded history import executor, one job per account, so a
- * large account never holds up the others behind it in one long job. A full queue drops the job (the startup
- * catch-up retries it, since the account stays unmarked); a failed import is logged by type only, never with a
- * token, a Meta error text or customer data. Nothing here ever throws to the caller.
- */
 @Slf4j
 @Component
 class HistoryImportScheduler {
-
     private final HistoryImportService imports;
     private final Executor executor;
 
@@ -29,12 +22,10 @@ class HistoryImportScheduler {
         this.executor = executor;
     }
 
-    /** Imports one account in the background. */
     void submit(Channel channel, UUID accountId) {
         submitAll(List.of(new PendingHistoryImport(channel, accountId)));
     }
 
-    /** Imports the accounts in the background, one job each; those the queue cannot take wait for the next start. */
     void submitAll(List<PendingHistoryImport> pending) {
         int dropped = 0;
         for (PendingHistoryImport job : pending) {

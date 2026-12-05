@@ -17,8 +17,6 @@ type Props = {
   categories: CategoryOption[];
 };
 
-// A plain GET form: the filters live in the URL, so a filtered list can be shared, reloaded and
-// paged without JavaScript. Submitting drops the page number, so a new search starts on page 1.
 export default function ProductFilterBar({
   listPath,
   filters,
@@ -34,8 +32,6 @@ export default function ProductFilterBar({
       action={listPath}
       className="flex flex-wrap items-center gap-2"
     >
-      {/* The labels are for screen readers: the placeholder and each "All ..." option already say
-          what the control filters, so the row stays one line on a desktop. */}
       <div className="flex min-w-56 flex-[2_1_16rem] items-center gap-2">
         <label htmlFor="product-search" className="sr-only">
           Search

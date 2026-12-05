@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class InvitationTests {
-
     private static final Instant CREATED = TestClock.NOW;
     private static final Instant EXPIRES = CREATED.plus(Duration.ofDays(7));
 
@@ -34,7 +33,6 @@ class InvitationTests {
 
     @Nested
     class Creation {
-
         @Test
         void startsPendingWithANormalizedEmailAndNoAcceptanceTime() {
             Invitation invitation = pending();
@@ -47,7 +45,6 @@ class InvitationTests {
 
     @Nested
     class Expiry {
-
         @Test
         void exactlyAtTheExpiryInstantIsAlreadyExpired() {
             assertFalse(pending().isExpired(EXPIRES.minusSeconds(1)));
@@ -57,7 +54,6 @@ class InvitationTests {
 
     @Nested
     class Accept {
-
         @Test
         void aPendingUnexpiredInvitationBecomesAccepted() {
             Invitation invitation = pending();
@@ -95,7 +91,6 @@ class InvitationTests {
 
     @Nested
     class Revoke {
-
         @Test
         void aPendingInvitationIsRevoked() {
             Invitation invitation = pending();

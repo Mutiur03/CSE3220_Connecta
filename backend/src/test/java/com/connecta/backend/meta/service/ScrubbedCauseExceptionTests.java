@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.client.ResourceAccessException;
 
 class ScrubbedCauseExceptionTests {
-
     @Test
     void theQueryStringIsRemovedFromTheMessage() {
         String message = ScrubbedCauseException

@@ -7,15 +7,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer: when an organization is deleted, closes every live session of it once the deletion is committed.
- * It never throws, so a close problem cannot affect the publisher.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class OrganizationRealtimeListener {
-
     private final RealtimeSessionRegistry registry;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

@@ -41,7 +41,6 @@ describe("conversation thread api", () => {
 
 describe("conversation list and read state api", () => {
   it("asks for open conversations by default and none for the All tab", async () => {
-    // A fresh body per call: a Response can be read once.
     const fetchMock = vi.fn().mockImplementation(
       async () =>
         new Response(JSON.stringify({ content: [] }), {

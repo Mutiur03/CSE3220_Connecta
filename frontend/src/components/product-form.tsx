@@ -18,7 +18,6 @@ import {
   PRODUCT_SKU_MAX_LENGTH,
 } from "@/lib/product-validation";
 
-/** Every field as text, the way the form sends and echoes them back. */
 export type ProductFormValues = {
   name: string;
   description: string;
@@ -35,14 +34,12 @@ type Props = {
   ) => Promise<OrgActionState>;
   defaults: ProductFormValues;
   categories: CategoryOption[];
-  /** Shown read only on the edit page. Stock moves through recorded movements, not this form. */
   stockQuantity?: number;
   submitLabel: string;
   busyLabel: string;
   cancelHref: string;
 };
 
-/** The create and edit form for a product. Field errors show on their field; the alert is the backend's. */
 export default function ProductForm({
   action,
   defaults,

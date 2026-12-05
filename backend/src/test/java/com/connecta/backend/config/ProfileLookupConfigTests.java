@@ -18,7 +18,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 class ProfileLookupConfigTests {
-
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     private final Logger logger = (Logger) LoggerFactory.getLogger(ProfileLookupConfig.class);
@@ -62,8 +61,8 @@ class ProfileLookupConfigTests {
     void fullQueueDropsLookupLogsOnceAndCountsWithoutThrowing() throws InterruptedException {
         executor = build(new ProfileLookupProperties(null, 1, 1, null, null, null));
         CountDownLatch release = new CountDownLatch(1);
-        executor.execute(() -> await(release)); // occupies the single worker
-        executor.execute(() -> { }); // fills the single queue slot
+        executor.execute(() -> await(release));
+        executor.execute(() -> { });
 
         assertDoesNotThrow(() -> executor.execute(() -> { }));
         release.countDown();

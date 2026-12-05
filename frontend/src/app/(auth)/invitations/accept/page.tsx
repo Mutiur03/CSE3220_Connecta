@@ -4,7 +4,6 @@ import AcceptInvitationContent from "./accept-invitation-content";
 
 export const metadata: Metadata = { title: "Accept invitation" };
 
-// Open to signed-out visitors: an invited person has no account yet.
 export default function AcceptInvitationPage({
   searchParams,
 }: {

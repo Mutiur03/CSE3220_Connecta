@@ -37,7 +37,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTests {
-
     private static final String EMAIL = "jane@example.com";
 
     @Mock
@@ -54,7 +53,6 @@ class UserServiceTests {
 
     @Nested
     class EmailExists {
-
         @Test
         void isTrueWhenTheRepositoryHasTheEmail() {
             when(users.existsByEmail(EMAIL)).thenReturn(true);
@@ -70,7 +68,6 @@ class UserServiceTests {
 
     @Nested
     class FindByEmail {
-
         @Test
         void returnsTheUser() {
             User user = new User(EMAIL, "hash", "Jane");
@@ -89,7 +86,6 @@ class UserServiceTests {
 
     @Nested
     class FindEnabledById {
-
         private final UUID id = UUID.randomUUID();
 
         @Test
@@ -131,7 +127,6 @@ class UserServiceTests {
 
     @Nested
     class Create {
-
         @Test
         void savesTheUserWithTheGivenRole() {
             when(roles.findByName(Roles.ADMIN)).thenReturn(Optional.of(new Role(Roles.ADMIN)));
@@ -164,7 +159,6 @@ class UserServiceTests {
 
     @Nested
     class OwnerExists {
-
         @Test
         void asksTheRepositoryForTheOwnerRole() {
             when(users.existsByRolesName(Roles.OWNER)).thenReturn(true);
@@ -175,7 +169,6 @@ class UserServiceTests {
 
     @Nested
     class Disable {
-
         @Test
         void disablesTheUserAndPublishesTheEventOnce() {
             User user = TestUsers.user(EMAIL, Roles.AGENT);
@@ -219,7 +212,6 @@ class UserServiceTests {
 
     @Nested
     class Enable {
-
         @Test
         void enablesADisabledUser() {
             User user = TestUsers.user(EMAIL, Roles.AGENT);
@@ -250,7 +242,6 @@ class UserServiceTests {
 
     @Nested
     class ChangeEnabled {
-
         @Test
         void falseDisablesAndReturnsTheUpdatedUser() {
             User user = TestUsers.user(EMAIL, Roles.AGENT);
@@ -274,7 +265,6 @@ class UserServiceTests {
 
     @Nested
     class ListAll {
-
         @Test
         void mapsOnePageAskingForTheCallerFirst() {
             User user = TestUsers.user(EMAIL, Roles.AGENT);

@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class WebhookSubscriptionCheckJobTests {
-
     private final InMemoryLocks locks = new InMemoryLocks();
 
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
@@ -68,7 +67,6 @@ class WebhookSubscriptionCheckJobTests {
 
     @Nested
     class Messenger {
-
         @Test
         void resubscribesAPageThatLostItsSubscriptionAndSkipsAHealthyOne() {
             MetaConnectedPage healthy = page("p1", "t1");
@@ -126,7 +124,6 @@ class WebhookSubscriptionCheckJobTests {
 
     @Nested
     class Instagram {
-
         @Test
         void resubscribesAnAccountThatLostItsSubscriptionAndSkipsAHealthyOne() {
             stored(List.of(), List.of(account("111", "t1"), account("222", "t2")));
@@ -153,7 +150,6 @@ class WebhookSubscriptionCheckJobTests {
 
     @Nested
     class Isolation {
-
         @Test
         void oneFailedConnectionDoesNotStopTheOthers() {
             MetaConnectedAccount failing = account("111", "t1");

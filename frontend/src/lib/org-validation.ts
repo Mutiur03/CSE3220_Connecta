@@ -1,4 +1,3 @@
-// Client-side checks so obvious mistakes never reach the backend. The backend validates again.
 export const ORGANIZATION_NAME_MAX_LENGTH = 100;
 export const SLUG_MAX_LENGTH = 60;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -14,7 +13,6 @@ export function validateOrganizationName(name: string): string | undefined {
   return undefined;
 }
 
-/** A URL-safe slug from a name: "Acme Studio!" becomes "acme-studio". Empty when no letters or digits. */
 export function slugify(name: string): string {
   return name
     .normalize("NFKD")

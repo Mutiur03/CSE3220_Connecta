@@ -30,15 +30,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- * Role rules (checked by ProductImageService through TenantAccessService). Listing and content need any membership
- * of the organization. Upload and delete need ADMIN of it. A non-member or another tenant's id is 404.
- */
 @RestController
 @Tag(name = "Product images", description = "Images of a product")
 @RequiredArgsConstructor
 public class ProductImageController {
-
     private static final String IMAGES_PATH = "/api/organizations/{organizationId}/products/{productId}/images";
 
     private final ProductImageService images;

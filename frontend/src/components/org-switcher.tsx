@@ -23,11 +23,6 @@ const ICON_BUTTON =
 
 const initials = (name: string) => name.slice(0, 2).toUpperCase();
 
-/**
- * Shows the organization the person is working in and lets them switch. "Current" is the
- * organization in the address when there is one, else the last one used (kept in a cookie),
- * else the first.
- */
 export default function OrgSwitcher({
   organizations,
   remembered,

@@ -4,11 +4,9 @@ import com.connecta.backend.inbox.service.ConversationQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** {@code {}}: the organization's unread count for the tab title. Any member. */
 @Component
 @RequiredArgsConstructor
 public class UnreadCountCommand implements RealtimeCommand {
-
     static final String NAME = "conversations.unread-count";
 
     private final ConversationQueryService conversations;

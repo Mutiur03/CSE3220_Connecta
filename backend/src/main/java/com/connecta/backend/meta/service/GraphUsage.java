@@ -9,15 +9,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.MissingNode;
 
-/**
- * Reads Graph's usage headers (documented in Meta's "Rate Limits" page). {@code X-App-Usage} is one JSON object of
- * whole percentages ({@code call_count}, {@code total_time}, {@code total_cputime}) for the app.
- * {@code X-Business-Use-Case-Usage} maps each business object id to a list of the same percentages per use case
- * (messenger, instagram, pages, ...) plus {@code estimated_time_to_regain_access} in minutes. A missing or
- * unreadable header reads as no usage: it never fails a request.
- */
 final class GraphUsage {
-
     static final String APP_USAGE = "X-App-Usage";
     static final String BUSINESS_USE_CASE_USAGE = "X-Business-Use-Case-Usage";
     private static final String[] PERCENT_FIELDS = {"call_count", "total_time", "total_cputime"};
@@ -26,12 +18,10 @@ final class GraphUsage {
     private GraphUsage() {
     }
 
-    /** The highest app usage percentage, or 0. */
     static int appPercent(HttpHeaders headers) {
         return highestPercent(header(headers, APP_USAGE));
     }
 
-    /** The highest business use case percentage over every object and use case, or 0. */
     static int accountPercent(HttpHeaders headers) {
         int highest = 0;
         for (JsonNode usage : useCases(headers)) {
@@ -40,7 +30,6 @@ final class GraphUsage {
         return highest;
     }
 
-    /** The longest {@code estimated_time_to_regain_access}, or null when no use case is blocked. */
     static Duration regainTime(HttpHeaders headers) {
         int minutes = 0;
         for (JsonNode usage : useCases(headers)) {

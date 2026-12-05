@@ -42,10 +42,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * Stock movement endpoints against real PostgreSQL. Any member may record and read; a non-member and another
- * tenant's product or movement are 404; an ISSUE beyond stock is 422. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -54,7 +50,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class StockMovementControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -143,7 +138,6 @@ class StockMovementControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Record {
-
         @Test
         void aMemberRecordsAReceiveAndGetsTheMovementWithALocation() throws Exception {
             User agent = newUser();
@@ -254,7 +248,6 @@ class StockMovementControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Read {
-
         @Test
         void aProductsHistoryIsPagedNewestFirst() throws Exception {
             User agent = newUser();
@@ -349,7 +342,6 @@ class StockMovementControllerIntegrationTests extends SharedPostgres {
         }
     }
 
-    /** A member of the organization records one movement through the API and returns the new movement's id. */
     private String recordAndGetId(User user, Organization organization, Product product, String body)
             throws Exception {
         String response = mvc.perform(json(post(movementsPath(organization, product)).header(AUTH, bearer(user)), body))

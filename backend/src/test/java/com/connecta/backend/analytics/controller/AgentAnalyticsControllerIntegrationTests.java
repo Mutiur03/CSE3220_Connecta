@@ -41,10 +41,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/**
- * Agent analytics end to end on PostgreSQL. Organization A has an admin and an agent; the agent answered one
- * conversation after 600 s and closed it, all inside 1-7 November (UTC). Organization B is the other tenant.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -53,7 +49,6 @@ import org.springframework.test.web.servlet.ResultActions;
 @Import({TestClock.class, StubChannelClients.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AgentAnalyticsControllerIntegrationTests extends SharedPostgres {
-
     private static final String RANGE = "?from=2026-11-01&to=2026-11-07";
     private static final String AGENT_ROW = "$.content[?(@.role=='AGENT')]";
 
@@ -121,7 +116,6 @@ class AgentAnalyticsControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Report {
-
         @Test
         void listsEveryMemberWithTheirNumbers() throws Exception {
             report(adminA, RANGE + "&zone=UTC")
@@ -152,7 +146,6 @@ class AgentAnalyticsControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class BadRequest {
-
         @Test
         void fromAfterToIsRefused() throws Exception {
             report(adminA, "?from=2026-11-07&to=2026-11-01")
@@ -179,7 +172,6 @@ class AgentAnalyticsControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Access {
-
         @Test
         void requiresAuthentication() throws Exception {
             mvc.perform(get("/api/organizations/" + orgA.getId() + "/analytics/agents"))

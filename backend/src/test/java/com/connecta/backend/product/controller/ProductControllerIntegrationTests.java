@@ -41,10 +41,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The product endpoints against real PostgreSQL (Flyway runs the migrations). Each endpoint has an allowed
- * role and a denied role, plus 401, the cross-tenant 404 and the duplicate-name 409. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -53,7 +49,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -132,7 +127,6 @@ class ProductControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListAndGet {
-
         @Test
         void aMemberSeesAPageOfProductsWithTotals() throws Exception {
             User agent = newUser();
@@ -190,7 +184,6 @@ class ProductControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class CreateUpdateDelete {
-
         @Test
         void anAgentCannotCreateAProduct() throws Exception {
             User agent = newUser();
@@ -299,7 +292,6 @@ class ProductControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class InventoryFields {
-
         @Test
         void createReturnsSkuPriceStockAndStatus() throws Exception {
             User admin = newUser();
@@ -427,7 +419,6 @@ class ProductControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListFilters {
-
         @Test
         void qMatchesNameOrSkuIgnoringCase() throws Exception {
             User agent = newUser();

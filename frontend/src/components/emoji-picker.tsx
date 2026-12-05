@@ -5,9 +5,7 @@ import { EMOJI_COLUMNS, EMOJI_GROUPS } from "@/lib/emoji";
 import { SmileIcon } from "./icons";
 
 type Props = {
-  /** Called with the chosen emoji; the picker has already closed. */
   onPick: (emoji: string) => void;
-  /** Called when Escape closes the picker, so the caller can take focus back. */
   onDismiss: () => void;
 };
 
@@ -21,11 +19,6 @@ const STEP: Record<string, number> = {
 const CELL =
   "grid size-8 place-items-center rounded-lg text-lg leading-none transition-colors duration-150 ease-out hover:bg-hover focus-visible:bg-hover motion-reduce:transition-none pointer-coarse:size-11";
 
-/**
- * An emoji button and its picker: a native popover (top layer, light dismiss, Escape) holding a short grid
- * of common emojis in labelled groups. Opening focuses the first emoji; arrow keys, Home and End move
- * through the grid.
- */
 export default function EmojiPicker({ onPick, onDismiss }: Props) {
   const id = useId();
   const popoverRef = useRef<HTMLDivElement>(null);

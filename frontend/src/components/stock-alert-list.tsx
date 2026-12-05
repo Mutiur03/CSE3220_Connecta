@@ -9,10 +9,8 @@ type Props = {
   headingId: string;
   title: string;
   products: Product[];
-  /** Every product with this stock status, which can be more than the rows shown. */
   total: number;
   emptyText: string;
-  /** The request failed: show an error instead of a list that only looks empty. */
   failed?: boolean;
   viewAllHref: string;
   productHref: (productId: string) => string;
@@ -21,8 +19,6 @@ type Props = {
 const ROW_LIST =
   "flex flex-col divide-y divide-line-subtle rounded-control border border-line";
 
-// The first rows of a stock alert, each with its stock against the reorder level, and a link to the
-// full filtered list when there are more than shown.
 export function StockAlertList({
   headingId,
   title,

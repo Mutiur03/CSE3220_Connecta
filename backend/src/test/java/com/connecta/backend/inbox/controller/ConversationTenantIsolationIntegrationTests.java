@@ -47,12 +47,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * Tenant isolation through the database: real controllers, services and repositories on PostgreSQL, with only
- * Meta stubbed. A member of organization B never reaches organization A's conversation: the list, the detail,
- * the message history, the status change and the send all answer 404, whether B asks under A's organization id
- * (not a member) or under its own id with A's conversation id (not found). Nothing of A's is changed or sent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -61,7 +55,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import({TestClock.class, StubChannelClients.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
-
     @Autowired
     MockMvc mvc;
 
@@ -144,7 +137,6 @@ class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
 
     @Nested
     class Listing {
-
         @Test
         void bSeesOnlyItsOwnEmptyList() throws Exception {
             mvc.perform(get(conversations(orgB)).header(HttpHeaders.AUTHORIZATION, asB()))
@@ -171,7 +163,6 @@ class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
 
     @Nested
     class Detail {
-
         @Test
         void underAsOrganizationIdIsNotFound() throws Exception {
             mvc.perform(get(conversation(orgA)).header(HttpHeaders.AUTHORIZATION, asB()))
@@ -196,7 +187,6 @@ class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
 
     @Nested
     class History {
-
         @Test
         void aStillReadsItsOwnHistory() throws Exception {
             mvc.perform(get(conversation(orgA) + "/messages").header(HttpHeaders.AUTHORIZATION, asA()))
@@ -222,7 +212,6 @@ class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
 
     @Nested
     class Attachments {
-
         private Message messageOfA;
 
         @BeforeEach
@@ -261,7 +250,6 @@ class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
 
     @Nested
     class StatusChange {
-
         @Test
         void aCanStillCloseItsOwnConversation() throws Exception {
             mvc.perform(json(patch(conversation(orgA)), asA(), "{\"status\":\"CLOSED\"}"))
@@ -295,7 +283,6 @@ class ConversationTenantIsolationIntegrationTests extends SharedPostgres {
 
     @Nested
     class Send {
-
         @Test
         void aStillSendsOnItsOwnConversationExactlyOnce() throws Exception {
             mvc.perform(json(post(conversation(orgA) + "/messages"), asA(), "{\"text\":\"hi\"}"))

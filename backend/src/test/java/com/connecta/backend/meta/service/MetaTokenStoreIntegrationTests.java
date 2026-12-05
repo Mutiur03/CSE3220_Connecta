@@ -31,11 +31,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-/**
- * Token health on real PostgreSQL (Flyway runs, including the token columns): the conditional writes that stop a
- * double refresh and never overwrite a reconnect, the refresh job end to end with Instagram stubbed, and the
- * import and sync lists that skip invalid connections. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -43,7 +38,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MetaTokenStoreIntegrationTests extends SharedPostgres {
-
     private static final Instant NOW = TestClock.NOW;
     private static final Instant TWO_DAYS_AGO = NOW.minus(Duration.ofDays(2));
 
@@ -98,7 +92,6 @@ class MetaTokenStoreIntegrationTests extends SharedPostgres {
 
     @Nested
     class ConditionalWrites {
-
         @Test
         void twoRefreshesOfTheSameTokenWriteOnlyOnce() {
             MetaConnectedAccount account = account("old", NOW.plus(Duration.ofDays(5)), TWO_DAYS_AGO);
@@ -180,7 +173,6 @@ class MetaTokenStoreIntegrationTests extends SharedPostgres {
 
     @Nested
     class DueForRefresh {
-
         private List<UUID> dueIds() {
             return tokens.dueForRefresh(NOW.plus(Duration.ofDays(10)), NOW.minus(Duration.ofHours(24))).stream()
                     .map(MetaConnectedAccount::getId).toList();
@@ -207,7 +199,6 @@ class MetaTokenStoreIntegrationTests extends SharedPostgres {
 
     @Nested
     class RefreshJob {
-
         @Test
         void refreshesEachDueTokenAndOneFailureNeverStopsTheOthers() {
             String marker = UUID.randomUUID().toString();
@@ -237,7 +228,6 @@ class MetaTokenStoreIntegrationTests extends SharedPostgres {
 
     @Nested
     class ImportAndSyncLists {
-
         @Test
         void invalidConnectionsAreNeitherImportedNorSynced() {
             MetaConnectedPage validPage = page("valid");

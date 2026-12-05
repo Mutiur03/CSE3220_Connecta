@@ -19,12 +19,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Both endpoints are public: no token is sent, so a 401 here would mean the security rule is missing. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class PasswordResetControllerIntegrationTests {
-
     static final String REQUEST = "{\"email\":\"jane@example.com\"}";
     static final String RESET = "{\"token\":\"raw-token\",\"newPassword\":\"brand-new-password\"}";
 

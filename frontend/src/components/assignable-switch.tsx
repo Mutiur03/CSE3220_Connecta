@@ -6,20 +6,14 @@ import type { OrgActionState } from "@/lib/org-actions";
 import { Alert } from "./ui/alert";
 
 type Props = {
-  /** Saves the switch; the page binds the organization and member. */
   action: (
     previous: OrgActionState,
     formData: FormData,
   ) => Promise<OrgActionState>;
   assignable: boolean;
-  /** The member's name, for the switch's accessible name. */
   name: string;
 };
 
-/**
- * Admin only: flipping the switch saves at once. It is uncontrolled and keyed by the saved value, so after a
- * failed save React resets the form and it falls back to what is stored.
- */
 export default function AssignableSwitch({ action, assignable, name }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const alert = alertText(state);

@@ -8,7 +8,6 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class ViewOncePropertiesTests {
-
     @Test
     void defaultsKeepPhotosAndUseAShortWindow() {
         ViewOnceProperties p = ViewOnceProperties.defaults();

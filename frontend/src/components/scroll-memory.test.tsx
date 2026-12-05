@@ -62,7 +62,6 @@ describe("ScrollMemory", () => {
           </ScrollMemory>,
         ),
       );
-      // Row top 500, box 0..200 (height 200): centre it, so scroll by 500 - (200 - 64) / 2.
       expect((container.firstElementChild as HTMLDivElement).scrollTop).toBe(
         432,
       );
@@ -94,7 +93,6 @@ describe("ScrollMemory", () => {
       return container.firstElementChild as HTMLDivElement;
     };
     try {
-      // Row top 500, box 0..200 (height 200): centre it, so scroll by 500 - (200 - 64) / 2 = 432.
       expect(render("list:cold").scrollTop).toBe(432);
       sessionStorage.setItem("list:warm", "10");
       expect(render("list:warm").scrollTop).toBe(442);

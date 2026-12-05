@@ -13,12 +13,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Runs before GlobalExceptionHandler, whose catch-all would otherwise answer this with a 500. */
 @RestControllerAdvice(basePackageClasses = RealtimeTicketController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RequiredArgsConstructor
 class RealtimeExceptionHandler {
-
     private final RealtimeProperties properties;
 
     @ExceptionHandler(TooManyTicketsException.class)

@@ -2,9 +2,7 @@ import { cache } from "react";
 import { request } from "./api";
 import type { OrgRole } from "./org-permissions";
 
-/** Default page size for the organization list. */
 export const PAGE_SIZE = 20;
-/** The backend's largest page. The default for member and invitation lists; the pages pass their own size. */
 export const MAX_PAGE_SIZE = 100;
 
 export type Page<T> = {
@@ -18,7 +16,6 @@ export type Organization = {
   id: string;
   name: string;
   slug: string;
-  /** The caller's own role in this organization. */
   callerRole: OrgRole;
   createdAt: string;
 };
@@ -43,7 +40,6 @@ export type Invitation = {
   createdAt: string;
 };
 
-/** Creating an invitation returns the raw token once; the backend never returns it again. */
 export type CreatedInvitation = { invitation: Invitation; token: string };
 
 const orgPath = (orgId: string) =>
@@ -59,15 +55,10 @@ export const listOrganizations = (
     accessToken,
   });
 
-/**
- * The caller's organizations as the sidebar lists them. cache() runs it once per request, so a page
- * that also needs the list (the home page count) shares the sidebar's request.
- */
 export const listMemberOrganizations = cache((accessToken: string) =>
   listOrganizations(accessToken, 0, MAX_PAGE_SIZE),
 );
 
-/** One row of the system owner's view of every organization. */
 export type OrganizationSummary = {
   id: string;
   name: string;
@@ -76,7 +67,6 @@ export type OrganizationSummary = {
   createdAt: string;
 };
 
-/** Every organization in the system. Only the system owner may call this. */
 export const listAllOrganizations = (
   accessToken: string,
   page = 0,

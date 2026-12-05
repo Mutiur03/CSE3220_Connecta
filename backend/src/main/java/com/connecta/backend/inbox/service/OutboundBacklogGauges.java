@@ -8,20 +8,9 @@ import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-/**
- * Gauges of the outbound send queue: {@code meta.outbound.backlog.size{status=queued|sending|retry_waiting}}
- * (retry_waiting is part of queued: the replies waiting for a retry, so a held-up conversation is told apart from
- * a long queue) and
- * {@code meta.outbound.backlog.age.seconds} (age of the oldest QUEUED reply, 0 when none). Age counts from when the
- * reply was written ({@code sent_at}), not from its due time: the sweeper rewrites the due time every time it
- * republishes, so only {@code sent_at} says how long the reply has really been waiting, backoff included.
- * Everything reads one snapshot refreshed at most every {@link #TTL}, so scraping costs no more queries per
- * interval however many scrapers there are (same approach as {@code WebhookBacklogGauges}).
- */
 @Slf4j
 @Component
 public class OutboundBacklogGauges {
-
     static final String SIZE = "meta.outbound.backlog.size";
     static final String AGE = "meta.outbound.backlog.age.seconds";
     static final String STATUS_TAG = "status";

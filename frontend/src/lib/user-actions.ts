@@ -10,7 +10,6 @@ import * as userApi from "./user-api";
 const USERS_PATH = "/admin/users";
 const NOT_ALLOWED = "Only the system owner can manage users.";
 
-/** Disables or enables one account. The backend refuses owners (422); its message is shown as is. */
 export async function setUserEnabled(
   userId: string,
   enabled: boolean,

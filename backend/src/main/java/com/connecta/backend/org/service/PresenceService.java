@@ -18,21 +18,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Service;
 
-/**
- * A member is online while they hold at least one realtime connection to the organization. The first
- * connection opens an availability interval; when the last one drops, the interval closes after the grace
- * period, stamped with the moment the connection dropped (the grace never inflates the hours). A reconnect
- * inside the grace cancels the pending close. Several tabs count once.
- *
- * <p>ponytail: connection counts live in this process's memory, so this is correct for one backend
- * instance only. Several instances need a shared store (Redis) for the counts, and the startup cleanup
- * would then have to close only its own instance's intervals.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class PresenceService {
-
     private record Key(UUID organizationId, UUID userId) {
     }
 
@@ -76,12 +65,10 @@ public class PresenceService {
                 state.droppedAt.plus(properties.gracePeriod()));
     }
 
-    /** Connected now, or inside the grace period after the last connection dropped. */
     public synchronized boolean isOnline(UUID organizationId, UUID userId) {
         return states.containsKey(new Key(organizationId, userId));
     }
 
-    /** Members holding a connection right now; one still inside its grace period is gone and not listed. */
     public synchronized Set<UUID> connectedMembershipIds() {
         return states.values().stream().filter(state -> state.connections > 0)
                 .map(state -> state.membershipId).filter(Objects::nonNull).collect(Collectors.toSet());

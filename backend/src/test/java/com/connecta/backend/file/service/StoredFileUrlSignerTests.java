@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class StoredFileUrlSignerTests {
-
     private static final JwtProperties JWT = new JwtProperties("s".repeat(32), "connecta", Duration.ofMinutes(1),
             Duration.ofDays(1));
     private static final Duration TTL = Duration.ofMinutes(30);
@@ -39,7 +38,6 @@ class StoredFileUrlSignerTests {
 
     @Nested
     class SignedQuery {
-
         @Test
         void expiresAfterTheConfiguredTtl() {
             assertEquals(String.valueOf(TestClock.NOW.plus(TTL).getEpochSecond()),
@@ -65,7 +63,6 @@ class StoredFileUrlSignerTests {
 
     @Nested
     class IsValid {
-
         @Test
         void acceptsItsOwnLinkUntilItExpires() {
             String query = signer.signedQuery(fileId);

@@ -10,7 +10,6 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string;
   error?: string;
-  /** A control that sits inside the right edge of the input (show or hide a password). */
   trailing?: ReactNode;
 };
 
@@ -61,13 +60,11 @@ export function Field({
 type TextareaFieldProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   id: string;
   label: string;
-  /** Shown after the label in the secondary colour, such as "(optional)". */
   labelNote?: string;
   hint?: string;
   error?: string;
 };
 
-/** A multi-line Field: same label, hint and error wiring, resizable vertically. */
 export function TextareaField({
   id,
   label,

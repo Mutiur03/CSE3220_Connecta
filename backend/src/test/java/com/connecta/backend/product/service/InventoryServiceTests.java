@@ -33,14 +33,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/**
- * The summary math. The product counts come from the same StockStatus specifications the list uses; the
- * repository tests prove those predicates agree with the rule. Here each count is stubbed in call order:
- * all products, then low stock, then out of stock.
- */
 @ExtendWith(MockitoExtension.class)
 class InventoryServiceTests {
-
     @Mock
     ProductRepository products;
 
@@ -79,7 +73,6 @@ class InventoryServiceTests {
 
     @Nested
     class Summary {
-
         @Test
         void addsUpTheTotalsAndCountsLowAndOutOfStockProducts() {
             callerIsAMember();

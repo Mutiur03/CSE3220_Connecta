@@ -15,13 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Forgot-password flow for a signed-out visitor. Public: the emailed single-use token is the check. */
 @RestController
 @Tag(name = "Password reset", description = "Choose a new password through an emailed link")
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class PasswordResetController {
-
     private final PasswordResetService resets;
 
     @Operation(summary = "Email a password reset link. Always 202, so accounts cannot be probed")

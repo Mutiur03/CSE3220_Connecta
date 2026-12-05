@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class OrganizationTests {
-
     @Test
     void nameIsTrimmedAndSlugIsKeptAsGiven() {
         Organization org = new Organization("  Acme Support ", "acme-support");

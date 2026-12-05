@@ -43,7 +43,6 @@ import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class MessageHistoryServiceTests {
-
     @Mock
     ConversationDetailService conversations;
 

@@ -1,4 +1,3 @@
-/** A reply submitted but not yet confirmed sent; kept in localStorage so a reload cannot lose it. */
 export type OutboxEntry = { id: string; text: string; at: number };
 
 export const outboxKey = (orgId: string, conversationId: string): string =>
@@ -13,7 +12,6 @@ const isEntry = (value: unknown): value is OutboxEntry => {
   );
 };
 
-/** The saved entries in order; missing, corrupt or unreadable storage gives an empty list. */
 export function loadOutbox(key: string): OutboxEntry[] {
   try {
     const parsed: unknown = JSON.parse(
@@ -25,15 +23,12 @@ export function loadOutbox(key: string): OutboxEntry[] {
   }
 }
 
-/** Storage that is off (private mode, quota, no window) leaves the reply in page memory only. */
 function save(key: string, entries: OutboxEntry[]): void {
   try {
     if (entries.length)
       window.localStorage.setItem(key, JSON.stringify(entries));
     else window.localStorage.removeItem(key);
-  } catch {
-    // Memory only: sending must not depend on storage.
-  }
+  } catch {}
 }
 
 export const addToOutbox = (key: string, entry: OutboxEntry): void =>

@@ -14,12 +14,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Role rule (checked by InventoryService through TenantAccessService): any member. A non-member is 404. */
 @RestController
 @Tag(name = "Inventory", description = "Totals, stock value and low or out-of-stock counts for an organization")
 @RequiredArgsConstructor
 public class InventoryController {
-
     private final InventoryService inventory;
 
     @Operation(summary = "Inventory summary: product count, total units, stock value, low and out-of-stock counts (any member)",

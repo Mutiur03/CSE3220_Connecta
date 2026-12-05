@@ -23,17 +23,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Manual assignment: an ADMIN of the organization hands a conversation to a member, to another member, or
- * back to nobody. Every hand-over is saved as history with source MANUAL. The target may be away: a manager
- * can override availability. Conversation and target are both looked up inside the organization, so another
- * tenant's ids read as not found. The history is readable by ADMIN only.
- */
 @Service
 @RequiredArgsConstructor
 public class ConversationAssignmentService {
-
-    /** Newest first, then by id so hand-overs in the same instant never swap places between pages. */
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final ConversationRepository conversations;
@@ -43,7 +35,6 @@ public class ConversationAssignmentService {
     private final ActiveCaller activeCaller;
     private final ApplicationEventPublisher publisher;
 
-    /** Assigns, reassigns or (null {@code membershipId}) unassigns. Asking for the current state is a 422. */
     @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
     @Transactional
     public ConversationAssigneeResponse assign(String subject, UUID organizationId, UUID conversationId,
@@ -62,7 +53,6 @@ public class ConversationAssignmentService {
         return result;
     }
 
-    /** ADMIN of the organization. */
     @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
     @Transactional(readOnly = true)
     public PageResponse<ConversationAssignmentResponse> list(String subject, UUID organizationId,

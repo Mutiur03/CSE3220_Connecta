@@ -14,15 +14,10 @@ const STATUS_TEXT: Record<CopyStatus, string> = {
   failed: "Copy failed. Select the link and copy it by hand.",
 };
 
-/** The page the invitee opens to join. The token is URL-safe, but encode it anyway. */
 export function invitationLink(origin: string, token: string): string {
   return `${origin}/invitations/accept?token=${encodeURIComponent(token)}`;
 }
 
-/**
- * Shows a new invitation link once, with a copy button. Remount it per token (key). It only mounts
- * after the invite action returns, so it always renders in the browser and can read the origin.
- */
 export default function OrgTokenBox({ token }: { token: string }) {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const origin = typeof window === "undefined" ? "" : window.location.origin;

@@ -1,16 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/**
- * Critical signed-in flows. They need a running stack (frontend and backend) with an account that
- * can reach an organization with at least one product and one conversation. Nothing is seeded here:
- * point the specs at your own data with
- *
- *   E2E_EMAIL, E2E_PASSWORD   credentials of an ADMIN of that organization
- *   E2E_ORG_ID                the organization id (its /organizations/<id> URL segment)
- *
- * Without all three the whole file is skipped. CI does not run e2e, so it never needs them.
- * See docs/frontend-testing.md.
- */
 const email = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
 const orgId = process.env.E2E_ORG_ID;
@@ -34,9 +23,14 @@ async function openFirstConversation(page: Page) {
     .getByRole("list", { name: "Conversations" })
     .getByRole("link")
     .first();
-  await expect(first, "the organization needs at least one conversation").toBeVisible();
+  await expect(
+    first,
+    "the organization needs at least one conversation",
+  ).toBeVisible();
   await first.click();
-  await expect(page).toHaveURL(new RegExp(`/organizations/${orgId}/inbox/[^/]+`));
+  await expect(page).toHaveURL(
+    new RegExp(`/organizations/${orgId}/inbox/[^/]+`),
+  );
 }
 
 test("a wrong password is refused and keeps the visitor on the login page", async ({
@@ -83,7 +77,10 @@ test("open a conversation and assign it", async ({ page }) => {
 
   const assignee = page.getByLabel("Assignee").first();
   const options = await assignee.locator("option").all();
-  test.skip(options.length < 2, "needs an assignable member besides Unassigned");
+  test.skip(
+    options.length < 2,
+    "needs an assignable member besides Unassigned",
+  );
   const target = await options[1].getAttribute("value");
   await assignee.selectOption(target!);
   await expect(assignee).toHaveValue(target!);
@@ -100,7 +97,10 @@ test("share a product into a conversation", async ({ page }) => {
   await dialog.getByRole("searchbox", { name: /Search products/ }).fill("");
   await dialog.getByRole("button", { name: "Search" }).click();
   const firstProduct = dialog.getByRole("list").getByRole("button").first();
-  await expect(firstProduct, "the organization needs at least one product").toBeVisible();
+  await expect(
+    firstProduct,
+    "the organization needs at least one product",
+  ).toBeVisible();
   await firstProduct.click();
 
   await expect(dialog.getByLabel("Message")).not.toBeEmpty();

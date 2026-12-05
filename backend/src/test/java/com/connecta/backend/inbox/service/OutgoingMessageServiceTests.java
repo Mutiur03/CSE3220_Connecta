@@ -41,7 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class OutgoingMessageServiceTests {
-
     @Mock
     ConversationDetailService conversations;
 
@@ -82,7 +81,6 @@ class OutgoingMessageServiceTests {
 
     @Nested
     class Send {
-
         @Test
         void checksTheReplyWindowAndTheChannelThenQueuesTheReplyInThatOrder() {
             conversationFound();
@@ -125,7 +123,6 @@ class OutgoingMessageServiceTests {
 
     @Nested
     class Refusals {
-
         @Test
         void aNonMemberStoresNothing() {
             when(conversations.find(subject, organizationId, conversationId)).thenThrow(new NotAMemberException());
@@ -183,7 +180,6 @@ class OutgoingMessageServiceTests {
 
     @Nested
     class ClientMessageId {
-
         private final UUID userId = UUID.fromString(subject);
         private static final String CLIENT_ID = "0b2f5c1e-1111-4222-8333-944455556666";
 

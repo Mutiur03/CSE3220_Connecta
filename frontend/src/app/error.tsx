@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { buttonClasses } from "@/components/ui/classes";
 
-// The error itself is not shown: production hides its message, and it can carry server details.
 export default function AppError({
   retry,
 }: {

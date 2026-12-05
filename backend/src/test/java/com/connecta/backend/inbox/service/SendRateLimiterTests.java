@@ -12,7 +12,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class SendRateLimiterTests {
-
     private final MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
     private final SendRateLimiter limiter = new SendRateLimiter(new RealtimeProperties(Duration.ofSeconds(30),
             Duration.ofSeconds(90), Duration.ofSeconds(30), 5, Duration.ofSeconds(5), 65536, 5, 20,

@@ -19,14 +19,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The signed-in user's own password. Any authenticated user; the account comes from the token. */
 @RestController
 @Tag(name = "Password", description = "Change the caller's password")
 @RequestMapping("/api/auth/password")
 @RequiredArgsConstructor
 @SecurityRequirement(name = "bearerAuth")
 public class PasswordController {
-
     private final PasswordService passwords;
 
     @Operation(summary = "Change my password and sign out my other devices")

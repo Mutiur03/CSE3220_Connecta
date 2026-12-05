@@ -6,7 +6,6 @@ import { encodeWav, WAV_HEADER_BYTES } from "@/lib/wav";
 
 export const VOICE_SAMPLE_RATE = 16000;
 const WAV_BYTES_PER_SECOND = VOICE_SAMPLE_RATE * 2;
-/** Four minutes of 16 kHz mono 16-bit WAV is about 7.7 MB, kept under the 8 MB attachment limit. */
 export const VOICE_MAX_SECONDS = Math.min(
   4 * 60,
   Math.floor((ATTACHMENT_MAX_BYTES - WAV_HEADER_BYTES) / WAV_BYTES_PER_SECOND),
@@ -36,9 +35,7 @@ const MIC_ERRORS: Record<string, string> = {
 export type VoiceStatus = "idle" | "starting" | "recording" | "saving";
 
 type Options = {
-  /** The microphone is on and recording has begun. */
   onStarted: () => void;
-  /** The finished WAV file; `capped` is true when the time limit stopped it. */
   onRecorded: (file: File, capped: boolean) => void;
   onError: (message: string) => void;
 };
@@ -57,11 +54,9 @@ const canRecord = () =>
 const noSubscribe = () => () => {};
 
 const pad = (n: number) => String(n).padStart(2, "0");
-/** "voice-message-20261125-143005.wav", local time. */
 export const voiceFileName = (at: Date) =>
   `voice-message-${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}.wav`;
 
-/** Decodes what MediaRecorder made (WebM/Opus, which Meta refuses), mixes it to 16 kHz mono and encodes WAV. */
 async function toWav(recorded: Blob) {
   const context = new AudioContext();
   try {
@@ -82,17 +77,11 @@ async function toWav(recorded: Blob) {
   }
 }
 
-/**
- * Records one voice message: asks for the microphone, runs MediaRecorder, counts the seconds, stops itself
- * at the cap and hands back a WAV file. The microphone is released on stop, cancel, error and unmount.
- * `supported` is false on the server and on the first client render, so both render the same markup.
- */
 export function useVoiceRecorder({ onStarted, onRecorded, onError }: Options) {
   const supported = useSyncExternalStore(noSubscribe, canRecord, () => false);
   const [status, setStatus] = useState<VoiceStatus>("idle");
   const [seconds, setSeconds] = useState(0);
   const session = useRef<Session | null>(null);
-  // Bumped on cancel and unmount, so a microphone prompt or conversion that finishes late is dropped.
   const generation = useRef(0);
   const callbacks = useRef({ onStarted, onRecorded, onError });
   useEffect(() => {
@@ -201,7 +190,6 @@ export function useVoiceRecorder({ onStarted, onRecorded, onError }: Options) {
     setSeconds(0);
   };
 
-  // Leaving the page or the thread mid-recording must not leave the microphone on.
   useEffect(
     () => () => {
       generation.current++;

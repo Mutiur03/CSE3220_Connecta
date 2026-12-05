@@ -14,16 +14,10 @@ type Props = {
   orgId: string;
   conversationId: string;
   members: MemberAvailability[];
-  /** The current assignee's membership id, or null. */
   currentId: string | null;
-  /** Base for the element ids; two instances on one page (pane and header) need different ones. */
   idPrefix?: string;
 };
 
-/**
- * Admin only: picking a member (or nobody) saves at once, so there is no button to find. A quiet status line
- * says "Saving…" then "Saved"; a failure shows an alert and the select falls back to the saved assignee.
- */
 export default function AssignConversationForm({
   orgId,
   conversationId,
@@ -31,13 +25,11 @@ export default function AssignConversationForm({
   currentId,
   idPrefix = "assignee",
 }: Props) {
-  // Saved over the live socket; the new assignee reaches every open inbox as a conversation.assigned event.
   const [state, formAction, pending] = useActionState(
     (previous: OrgActionState, formData: FormData) =>
       assignConversation(orgId, conversationId, previous, formData),
     {},
   );
-  // Another admin (or auto-assignment) may change it while the thread is open: follow the live conversation.
   const live = useLiveConversation();
   const saved = (live ? live.assignee?.membershipId : currentId) ?? UNASSIGNED;
   const alert = alertText(state);
@@ -49,8 +41,6 @@ export default function AssignConversationForm({
       <label htmlFor={idPrefix} className="sr-only">
         Assignee
       </label>
-      {/* Uncontrolled: React resets the form after the action, and a controlled select would fall back to its
-          first option. The key remounts it with the new saved assignee as its default. */}
       <Select
         key={saved}
         id={idPrefix}

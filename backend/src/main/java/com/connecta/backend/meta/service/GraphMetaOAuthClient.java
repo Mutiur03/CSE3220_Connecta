@@ -21,15 +21,9 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/**
- * Adapter for Meta's Graph API and the Facebook login dialog (Facebook Login for Business). It holds the app
- * secret and calls Meta from the server only. A failed call is logged with its status, and callers get a
- * {@link MetaAuthorizationFailedException} without Meta's error text.
- */
 @Slf4j
 @Component
 class GraphMetaOAuthClient implements MetaOAuthClient {
-
     private static final String DIALOG_HOST = "https://www.facebook.com/";
     private static final String GRAPH_HOST = "https://graph.facebook.com/";
     private static final String TOKEN_PATH = "/oauth/access_token";
@@ -40,7 +34,7 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
     private static final String SUBSCRIBED_FIELDS = "messages,message_echoes,message_reactions,message_edits,"
             + "message_deliveries,message_reads";
     private static final List<String> SUBSCRIBED_FIELD_LIST = Arrays.asList(SUBSCRIBED_FIELDS.split(","));
-    /** Stops following /me/accounts paging links after this many pages (25 Pages each by default). */
+
     static final int MAX_PAGE_LIST_PAGES = 40;
     private static final int HTTPS_PORT = 443;
 
@@ -54,7 +48,6 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         this(properties, MetaRestClients.timed(http), clock);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it; production uses a timed builder. */
     GraphMetaOAuthClient(MetaProperties properties, RestClient.Builder restClients, Clock clock) {
         this.properties = properties;
         this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
@@ -94,7 +87,6 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
                 .queryParam("fb_exchange_token", shortLivedToken));
     }
 
-    /** GET with the query Meta documents for these two exchanges; failures are rethrown with a scrubbed cause. */
     private MetaUserToken requestToken(UnaryOperator<UriBuilder> query) {
         TokenResponse body;
         try {
@@ -113,10 +105,6 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         return new MetaUserToken(body.accessToken(), expiry(body.expiresIn()));
     }
 
-    /**
-     * Every granted Page: follows {@code paging.next} on the Graph host only (the link's token is dropped and sent
-     * as a Bearer header), for at most {@link #MAX_PAGE_LIST_PAGES} pages.
-     */
     @Override
     public List<MetaPage> listPages(String userAccessToken) {
         PagesResponse body = pageList(() -> graph.get()
@@ -161,7 +149,6 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         return body;
     }
 
-    /** The next page link, only when it is https on the Graph host (no userinfo, default port), minus its token. */
     private URI nextLink(PagesResponse body) {
         String next = body.paging() == null ? null : body.paging().next();
         if (next == null || next.isBlank()) {
@@ -268,30 +255,25 @@ class GraphMetaOAuthClient implements MetaOAuthClient {
         return expiresInSeconds == null ? null : clock.instant().plusSeconds(expiresInSeconds);
     }
 
-    /** The subset of Meta's token response this flow reads. */
     record TokenResponse(@JsonProperty("access_token") String accessToken,
             @JsonProperty("expires_in") Long expiresIn) {
     }
 
-    /** Meta's /me/accounts response: the Pages the user granted and the link to the next page, if any. */
     record PagesResponse(List<MetaPage> data, Paging paging) {
     }
 
     record Paging(String next) {
     }
 
-    /** The apps subscribed to a Page (GET /{page-id}/subscribed_apps): each app's id and fields. */
     record SubscribedAppsResponse(List<SubscribedApp> data) {
     }
 
     record SubscribedApp(String id, @JsonProperty("subscribed_fields") List<String> subscribedFields) {
     }
 
-    /** Meta's /me response: the app-scoped user id. */
     record UserResponse(String id) {
     }
 
-    /** Meta's subscription response. */
     record SuccessResponse(boolean success) {
     }
 }

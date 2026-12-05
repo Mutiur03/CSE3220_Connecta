@@ -4,11 +4,9 @@ import com.connecta.backend.share.service.ProductShareService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** {@code {conversationId, productId, text}}: sends the product's image and the text, as {@code POST .../product-shares}. Any member. */
 @Component
 @RequiredArgsConstructor
 public class ShareProductCommand implements RealtimeCommand {
-
     static final String NAME = "products.share";
 
     private final ProductShareService shares;

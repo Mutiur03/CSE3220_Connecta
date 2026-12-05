@@ -10,7 +10,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class SessionRealtimeListenerTests {
-
     private final RealtimeSessionRegistry registry = mock(RealtimeSessionRegistry.class);
     private final SessionRealtimeListener listener = new SessionRealtimeListener(registry);
     private final SessionsRevokedEvent event = new SessionsRevokedEvent(UUID.randomUUID(), UUID.randomUUID(), null);

@@ -34,7 +34,6 @@ type Props = {
     previous: OrgActionState,
     formData: FormData,
   ) => Promise<OrgActionState>;
-  /** Switches the trigger off, e.g. while the composer is sending or recording. */
   disabled?: boolean;
 };
 
@@ -45,10 +44,6 @@ const subscribeNever = () => () => {};
 
 type Chosen = { candidate: ShareCandidate; preview: ShareProductPreview };
 
-/**
- * The edit-and-send step. It owns the send action state and is remounted (by key) per chosen product and
- * per dialog open, so an old failure never shows on a new attempt.
- */
 function SendStep({
   chosen,
   send,
@@ -117,11 +112,6 @@ function SendStep({
   );
 }
 
-/**
- * The product picker behind the composer's package button. A native modal dialog (focus trap, Escape,
- * focus back to the button) holds two steps: search and pick a product, then edit the composed message
- * and send it. It renders in a portal because the composer is itself a form.
- */
 export default function ProductShareDialog({
   search,
   preview,
@@ -273,7 +263,6 @@ export default function ProductShareDialog({
     </dialog>
   );
 
-  // False on the server and during hydration, true after: the portal target only exists in the browser.
   const mounted = useSyncExternalStore(
     subscribeNever,
     () => true,

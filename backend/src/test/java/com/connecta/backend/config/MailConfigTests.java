@@ -12,7 +12,6 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class MailConfigTests {
-
     private static MailProperties props(String host) {
         return new MailProperties(host, 1025, "", "", false, "connecta@test.local", "http://localhost:3000");
     }

@@ -17,9 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 
 class GraphRateLimiterTests {
-
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
-    /** Base 1 minute, cap 10 minutes, threshold 80%. */
+
     private static final MetaRateLimitProperties PROPERTIES =
             new MetaRateLimitProperties(80, Duration.ofMinutes(1), Duration.ofMinutes(10));
 
@@ -27,7 +26,6 @@ class GraphRateLimiterTests {
     private final UUID account = UUID.randomUUID();
     private final UUID other = UUID.randomUUID();
 
-    /** Jitter fixed at half the ceiling, so every wait is predictable. */
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final GraphRateLimiter limiter =
             new GraphRateLimiter(PROPERTIES, clock, () -> 0.5, new MessagingMetrics(meters));
@@ -44,7 +42,6 @@ class GraphRateLimiterTests {
 
     @Nested
     class Detection {
-
         @Test
         void codeFourIsAnAppThrottle() {
             assertEquals(Scope.APP, limiter.throttleOf(null, 4).orElseThrow().scope());
@@ -105,7 +102,6 @@ class GraphRateLimiterTests {
 
     @Nested
     class Backoff {
-
         @Test
         void aRegainTimeBacksTheAccountOffForExactlyThatLong() {
             limiter.record(account, throttle(Scope.ACCOUNT, Duration.ofMinutes(15)));

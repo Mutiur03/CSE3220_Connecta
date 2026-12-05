@@ -12,7 +12,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ProductMessageComposerTests {
-
     private final ProductMessageComposer composer = new ProductMessageComposer();
 
     private static ProductResponse product(String name, String description, String sku, String price,

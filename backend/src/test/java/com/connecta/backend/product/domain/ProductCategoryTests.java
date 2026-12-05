@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class ProductCategoryTests {
-
     private static final Organization ORG = new Organization("Org", "org");
 
     private static ProductCategory withId(ProductCategory category, UUID id) {
@@ -22,7 +21,6 @@ class ProductCategoryTests {
 
     @Nested
     class Construction {
-
         @Test
         void trimsTheNameAndKeepsTheDescription() {
             ProductCategory category = new ProductCategory(ORG, "  Shoes  ", "Footwear");
@@ -35,7 +33,6 @@ class ProductCategoryTests {
 
     @Nested
     class Update {
-
         @Test
         void replacesNameAndDescription() {
             ProductCategory category = new ProductCategory(ORG, "Shoes", null);
@@ -49,7 +46,6 @@ class ProductCategoryTests {
 
     @Nested
     class Identity {
-
         @Test
         void twoCategoriesWithTheSameIdAreEqual() {
             UUID id = UUID.randomUUID();

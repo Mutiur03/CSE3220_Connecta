@@ -13,10 +13,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Adapter: reads a Messenger user's name and picture with the Page token (Graph {@code GET /{psid}?fields=name,profile_pic}). */
 @Component
 class MessengerCustomerProfileClient extends GraphCustomerProfileClient {
-
     private static final String GRAPH_HOST = "https://graph.facebook.com/";
 
     private final MetaConnectedPageRepository pages;
@@ -29,7 +27,6 @@ class MessengerCustomerProfileClient extends GraphCustomerProfileClient {
         this(pages, cipher, properties, RestClient.builder().requestFactory(timeouts(lookup)));
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it. */
     MessengerCustomerProfileClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaProperties properties,
             RestClient.Builder restClients) {
         this.pages = pages;

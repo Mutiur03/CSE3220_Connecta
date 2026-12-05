@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class MetaSignedRequestsTests {
-
     static final String FB_SECRET = "fb-secret";
     static final String IG_SECRET = "ig-secret";
 
@@ -31,7 +30,6 @@ class MetaSignedRequestsTests {
                 null), new InstagramProperties("ig-app", igSecret), JsonMapper.builder().build());
     }
 
-    /** A signed_request as Meta builds it: base64url(HMAC-SHA256(encoded payload)) + "." + encoded payload. */
     static String signedRequest(String secret, String payloadJson) {
         Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
         String payload = base64.encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
@@ -50,7 +48,6 @@ class MetaSignedRequestsTests {
 
     @Nested
     class Verify {
-
         @Test
         void theFacebookSecretNamesAFacebookUser() {
             SignedRequest request = signer.verify(signedRequest(FB_SECRET, payload("fb-user")));
@@ -109,7 +106,6 @@ class MetaSignedRequestsTests {
 
     @Nested
     class ConfirmationCodes {
-
         @Test
         void anIssuedCodeIsReadBackWithItsTime() {
             ConfirmationCode code = signer.issueCode(Channel.INSTAGRAM, TestClock.NOW);

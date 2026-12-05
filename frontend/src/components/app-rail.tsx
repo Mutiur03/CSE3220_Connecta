@@ -21,8 +21,6 @@ import RailOrgSection from "./rail-org-section";
 import UnreadTitle from "./unread-title";
 import ThemeToggle from "./theme-toggle";
 
-// Unlike getCurrentUser, this never redirects: the rail also renders on /login, where the
-// visitor is signed out. A rejected token shows as signed out; the pages still redirect.
 export async function signedInUser(): Promise<User | null> {
   const accessToken = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!accessToken) return null;
@@ -41,7 +39,6 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join("");
 
-// The sidebar must never break a page, so a failed list reads as "no organizations".
 async function memberOrganizations() {
   const store = await cookies();
   const accessToken = store.get(ACCESS_COOKIE)?.value;
@@ -124,7 +121,6 @@ async function RailAccount() {
   );
 }
 
-// A 240px sidebar on the left; under 800px a top bar opens it as a drawer (see RailShell).
 export default function AppRail() {
   return (
     <RailShell>

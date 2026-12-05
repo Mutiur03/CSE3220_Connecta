@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class RoundRobinAssignmentStrategyTests {
-
     private final Organization org = new Organization("Org", "org");
     private final Conversation conversation = new Conversation(org, Channel.MESSENGER, "thread");
     private final AgentAvailabilityRepository repository = mock(AgentAvailabilityRepository.class);
@@ -53,7 +52,6 @@ class RoundRobinAssignmentStrategyTests {
         return row;
     }
 
-    /** In-memory twin of the repository query: eligible rows, never-assigned first, then oldest. */
     private void fakeRepository(List<AgentAvailability> rows) {
         when(repository.lockNextAvailable(any())).thenAnswer(call -> rows.stream()
                 .filter(r -> r.isAssignable() && r.getMembership().getUser().isEnabled())
@@ -64,7 +62,6 @@ class RoundRobinAssignmentStrategyTests {
 
     @Nested
     class Choosing {
-
         @Test
         void anAssignableMemberIsChosen() {
             AgentAvailability assignable = row("away", true, true, null);

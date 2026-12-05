@@ -21,7 +21,6 @@ const productsPath = (orgId: string) => `/organizations/${orgId}/products`;
 const field = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "").trim();
 
-/** Runs one backend call; a failure becomes a message for the form instead of an exception. */
 async function attempt<T>(
   call: () => Promise<T>,
 ): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
@@ -32,7 +31,6 @@ async function attempt<T>(
   }
 }
 
-/** Reads the form, or returns the field errors to show on the form. */
 function readProductForm(formData: FormData) {
   const values = {
     name: field(formData, "name"),
