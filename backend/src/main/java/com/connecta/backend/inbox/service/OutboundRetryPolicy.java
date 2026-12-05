@@ -4,6 +4,7 @@ import com.connecta.backend.config.OutboundQueueProperties;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -15,7 +16,7 @@ public class OutboundRetryPolicy {
 
     @Autowired
     public OutboundRetryPolicy(OutboundQueueProperties properties) {
-        this(properties, RandomGenerator.getDefault());
+        this(properties, new Random());
     }
 
     OutboundRetryPolicy(OutboundQueueProperties properties, RandomGenerator random) {
