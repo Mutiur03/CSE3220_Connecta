@@ -6,7 +6,7 @@ Stack: Next.js + TypeScript + Tailwind + pnpm (`frontend/`), Spring Boot + Maven
 Put every file in its proper place from the first commit. A misplaced file is a review blocker.
 
 **Backend** (`backend/`, standard Maven layout, same as IntelliJ generates)
-- `src/main/java/com/connecta/backend/<feature>/`: package by feature (`config`, `auth`, `org`, `product`, `inbox`, `meta`, ...). Inside a feature use sub-packages by layer: `controller` (REST controllers + exception handlers), `service`, `repository`, `domain` (entities), `dto`. Only `BackendApplication` lives in the root package.
+- `src/main/java/com/connecta/backend/<feature>/`: package by feature (`config`, `auth`, `org`, `product`, `inbox`, `meta`, ...). Inside a feature use sub-packages by layer: `controller` (REST controllers + exception handlers), `service`, `repository`, `domain` (entities), `dto`. A large `service` is grouped by capability: `<feature>/service/<capability>/` (for example `inbox/service/outbound/`), and a group with 2 or more exceptions keeps them in `<feature>/service/<capability>/exception/`. Exception handlers stay in `controller`. Tests mirror these packages. Only `BackendApplication` lives in the root package.
 - `src/test/java/...`: **mirrors the production package exactly.** The test for `a.b.Foo` is `a.b.FooTests`, in package `a.b`. Context or database tests are `FooIntegrationTests`. No catch-all test classes in the root package; a cross-cutting behavior is tested in the package of the class that implements it. Group with `@Nested`, not with extra classes.
 - `src/main/resources/`: properties and `db/migration/`. Test-only resources go in `src/test/resources/`.
 

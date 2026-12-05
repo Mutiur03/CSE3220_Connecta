@@ -1,15 +1,15 @@
 package com.connecta.backend.auth.controller;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
-import com.connecta.backend.auth.service.EmailAlreadyUsedException;
-import com.connecta.backend.auth.service.InvalidCredentialsException;
-import com.connecta.backend.auth.service.InvalidPasswordResetTokenException;
-import com.connecta.backend.auth.service.InvalidTokenException;
-import com.connecta.backend.auth.service.PasswordUnchangedException;
-import com.connecta.backend.auth.service.RefreshTokenJustRotatedException;
-import com.connecta.backend.auth.service.SessionNotFoundException;
-import com.connecta.backend.auth.service.SetupRequiredException;
-import com.connecta.backend.auth.service.WrongPasswordException;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
+import com.connecta.backend.auth.service.exception.EmailAlreadyUsedException;
+import com.connecta.backend.auth.service.exception.InvalidCredentialsException;
+import com.connecta.backend.auth.service.password.exception.InvalidPasswordResetTokenException;
+import com.connecta.backend.auth.service.token.exception.InvalidTokenException;
+import com.connecta.backend.auth.service.password.exception.PasswordUnchangedException;
+import com.connecta.backend.auth.service.token.exception.RefreshTokenJustRotatedException;
+import com.connecta.backend.auth.service.session.SessionNotFoundException;
+import com.connecta.backend.auth.service.exception.SetupRequiredException;
+import com.connecta.backend.auth.service.password.exception.WrongPasswordException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;

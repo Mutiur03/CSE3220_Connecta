@@ -1,7 +1,7 @@
 package com.connecta.backend.auth.controller;
 
-import com.connecta.backend.auth.service.SessionService;
-import com.connecta.backend.auth.service.TokenService;
+import com.connecta.backend.auth.service.session.SessionService;
+import com.connecta.backend.auth.service.token.TokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

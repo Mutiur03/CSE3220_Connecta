@@ -2,7 +2,7 @@ package com.connecta.backend.setup.service;
 
 import com.connecta.backend.auth.dto.RegisterRequest;
 import com.connecta.backend.auth.dto.UserResponse;
-import com.connecta.backend.auth.service.EmailAlreadyUsedException;
+import com.connecta.backend.auth.service.exception.EmailAlreadyUsedException;
 import com.connecta.backend.setup.dto.SetupStatusResponse;
 import com.connecta.backend.setup.repository.SystemSetupRepository;
 import com.connecta.backend.user.domain.Roles;

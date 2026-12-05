@@ -19,7 +19,7 @@ import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.meta.repository.MetaAuthorizationRepository;
 import com.connecta.backend.meta.repository.MetaConnectedAccountRepository;
 import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
-import com.connecta.backend.meta.service.TokenCipher;
+import com.connecta.backend.meta.service.oauth.TokenCipher;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.OrganizationRepository;
 import com.connecta.backend.support.RandomJwtSecret;

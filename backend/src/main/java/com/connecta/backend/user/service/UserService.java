@@ -16,6 +16,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.connecta.backend.user.service.exception.RoleNotSeededException;
+import com.connecta.backend.user.service.exception.UserProtectedException;
+import com.connecta.backend.user.service.exception.UserNotFoundException;
 
 @Service
 @RequiredArgsConstructor

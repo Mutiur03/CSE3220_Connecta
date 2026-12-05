@@ -3,7 +3,7 @@ package com.connecta.backend.meta.controller;
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.meta.dto.MetaAuthorizationStartResponse;
 import com.connecta.backend.meta.dto.MetaConnectedAccountResponse;
-import com.connecta.backend.meta.service.InstagramConnectService;
+import com.connecta.backend.meta.service.oauth.InstagramConnectService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

@@ -34,6 +34,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.dao.DataIntegrityViolationException;
+import com.connecta.backend.user.service.exception.RoleNotSeededException;
+import com.connecta.backend.user.service.exception.UserProtectedException;
+import com.connecta.backend.user.service.exception.UserNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTests {

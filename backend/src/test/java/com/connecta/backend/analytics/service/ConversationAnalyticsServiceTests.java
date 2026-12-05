@@ -16,8 +16,8 @@ import com.connecta.backend.analytics.repository.ConversationAnalyticsRepository
 import com.connecta.backend.analytics.repository.ConversationAnalyticsRepository.MessageCounts;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.org.service.ActiveCaller;
-import com.connecta.backend.org.service.InsufficientOrganizationRoleException;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.org.service.TenantAccessService;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;

@@ -1,13 +1,13 @@
 package com.connecta.backend.meta.controller;
 
 import com.connecta.backend.config.FrontendProperties;
-import com.connecta.backend.meta.service.InvalidOAuthStateException;
-import com.connecta.backend.meta.service.MetaAuthorizationDeniedException;
-import com.connecta.backend.meta.service.MetaAuthorizationFailedException;
-import com.connecta.backend.meta.service.MetaNotConfiguredException;
-import com.connecta.backend.meta.service.OAuthStateSigner;
-import com.connecta.backend.org.service.InsufficientOrganizationRoleException;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.meta.service.oauth.exception.InvalidOAuthStateException;
+import com.connecta.backend.meta.service.oauth.exception.MetaAuthorizationDeniedException;
+import com.connecta.backend.meta.service.oauth.exception.MetaAuthorizationFailedException;
+import com.connecta.backend.meta.service.graph.exception.MetaNotConfiguredException;
+import com.connecta.backend.meta.service.oauth.OAuthStateSigner;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.Ordered;

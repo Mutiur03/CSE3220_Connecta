@@ -2,7 +2,7 @@ package com.connecta.backend.inbox.controller;
 
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.dto.SendMessageRequest;
-import com.connecta.backend.inbox.service.OutgoingMessageService;
+import com.connecta.backend.inbox.service.outbound.OutgoingMessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

@@ -13,7 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.connecta.backend.auth.dto.RegisterRequest;
 import com.connecta.backend.auth.dto.UserResponse;
-import com.connecta.backend.auth.service.EmailAlreadyUsedException;
+import com.connecta.backend.auth.service.exception.EmailAlreadyUsedException;
 import com.connecta.backend.setup.repository.SystemSetupRepository;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;

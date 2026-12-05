@@ -1,8 +1,8 @@
 package com.connecta.backend.inbox.controller;
 
 import com.connecta.backend.inbox.dto.MessageResponse;
-import com.connecta.backend.inbox.service.AttachmentUpload;
-import com.connecta.backend.inbox.service.OutgoingAttachmentService;
+import com.connecta.backend.inbox.service.outbound.AttachmentUpload;
+import com.connecta.backend.inbox.service.outbound.OutgoingAttachmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
