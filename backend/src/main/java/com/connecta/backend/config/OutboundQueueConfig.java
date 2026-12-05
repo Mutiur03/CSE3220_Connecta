@@ -1,6 +1,6 @@
 package com.connecta.backend.config;
 
-import com.connecta.backend.inbox.service.OutboundMessageConsumer;
+import com.connecta.backend.inbox.service.outbound.OutboundMessageConsumer;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.amqp.autoconfigure.RabbitProperties;

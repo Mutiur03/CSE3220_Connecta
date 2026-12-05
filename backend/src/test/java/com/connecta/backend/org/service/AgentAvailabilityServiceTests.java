@@ -13,7 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.common.dto.PageResponse;
-import com.connecta.backend.inbox.service.ConversationWorkloadService;
+import com.connecta.backend.inbox.service.assignment.ConversationWorkloadService;
 import com.connecta.backend.org.domain.AgentAvailability;
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.domain.Organization;

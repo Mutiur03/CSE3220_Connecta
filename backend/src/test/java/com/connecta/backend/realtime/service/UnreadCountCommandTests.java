@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.connecta.backend.inbox.service.ConversationQueryService;
+import com.connecta.backend.inbox.service.conversation.ConversationQueryService;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

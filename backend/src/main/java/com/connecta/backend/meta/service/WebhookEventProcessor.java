@@ -1,8 +1,8 @@
 package com.connecta.backend.meta.service;
 
-import com.connecta.backend.inbox.service.IncomingMessageService;
-import com.connecta.backend.inbox.service.MessageChangeService;
-import com.connecta.backend.inbox.service.MessageStatusService;
+import com.connecta.backend.inbox.service.inbound.IncomingMessageService;
+import com.connecta.backend.inbox.service.inbound.MessageChangeService;
+import com.connecta.backend.inbox.service.inbound.MessageStatusService;
 import com.connecta.backend.meta.domain.ConnectedChannelAccount;
 import com.connecta.backend.meta.domain.MetaConnectedAccount;
 import com.connecta.backend.meta.domain.MetaProcessedMessage;

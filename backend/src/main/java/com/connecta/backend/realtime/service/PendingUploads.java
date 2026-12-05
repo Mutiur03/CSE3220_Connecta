@@ -1,8 +1,8 @@
 package com.connecta.backend.realtime.service;
 
 import com.connecta.backend.inbox.dto.MessageResponse;
-import com.connecta.backend.inbox.service.AttachmentUpload;
-import com.connecta.backend.inbox.service.SendRateLimitedException;
+import com.connecta.backend.inbox.service.outbound.AttachmentUpload;
+import com.connecta.backend.inbox.service.outbound.exception.SendRateLimitedException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;

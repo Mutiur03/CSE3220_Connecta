@@ -2,10 +2,10 @@ package com.connecta.backend.meta.service;
 
 import com.connecta.backend.config.ProfileLookupConfig;
 import com.connecta.backend.config.ProfileLookupProperties;
-import com.connecta.backend.inbox.service.HistoryImportedEvent;
-import com.connecta.backend.inbox.service.MessageReceivedEvent;
-import com.connecta.backend.inbox.service.ParticipantProfileService;
-import com.connecta.backend.inbox.service.ProfileTarget;
+import com.connecta.backend.inbox.service.inbound.HistoryImportedEvent;
+import com.connecta.backend.inbox.service.inbound.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.conversation.ParticipantProfileService;
+import com.connecta.backend.inbox.service.conversation.ProfileTarget;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

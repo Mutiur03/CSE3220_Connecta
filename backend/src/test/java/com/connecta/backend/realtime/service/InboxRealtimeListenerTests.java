@@ -15,9 +15,9 @@ import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.MessageFailureReason;
 import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
-import com.connecta.backend.inbox.service.MessageLookupService;
-import com.connecta.backend.inbox.service.MessageReceivedEvent;
-import com.connecta.backend.inbox.service.MessageStatusChangedEvent;
+import com.connecta.backend.inbox.service.conversation.MessageLookupService;
+import com.connecta.backend.inbox.service.inbound.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.inbound.MessageStatusChangedEvent;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -97,7 +97,7 @@ class InboxRealtimeListenerTests {
     class OnHistoryImported {
         @Test
         void broadcastsOneRefreshToTheOrganization() {
-            listener().onHistoryImported(new com.connecta.backend.inbox.service.HistoryImportedEvent(orgId));
+            listener().onHistoryImported(new com.connecta.backend.inbox.service.inbound.HistoryImportedEvent(orgId));
 
             ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
             verify(registry).broadcast(eq(orgId), json.capture());
@@ -109,7 +109,7 @@ class InboxRealtimeListenerTests {
             doThrow(new IllegalStateException("boom")).when(registry).broadcast(any(), any());
 
             assertThatCode(() -> listener().onHistoryImported(
-                    new com.connecta.backend.inbox.service.HistoryImportedEvent(orgId))).doesNotThrowAnyException();
+                    new com.connecta.backend.inbox.service.inbound.HistoryImportedEvent(orgId))).doesNotThrowAnyException();
         }
     }
 
@@ -163,7 +163,7 @@ class InboxRealtimeListenerTests {
         @Test
         void tellsOpenThreadsOfTheConversationToReloadWithTheExistingRefreshType() {
             listener().onAttachmentMirrored(
-                    new com.connecta.backend.inbox.service.AttachmentMirroredEvent(orgId, conversationId));
+                    new com.connecta.backend.inbox.service.media.AttachmentMirroredEvent(orgId, conversationId));
 
             ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
             verify(registry).broadcast(eq(orgId), json.capture());
@@ -176,7 +176,7 @@ class InboxRealtimeListenerTests {
             doThrow(new IllegalStateException("boom")).when(registry).broadcast(any(), any());
 
             assertThatCode(() -> listener().onAttachmentMirrored(
-                    new com.connecta.backend.inbox.service.AttachmentMirroredEvent(orgId, conversationId)))
+                    new com.connecta.backend.inbox.service.media.AttachmentMirroredEvent(orgId, conversationId)))
                     .doesNotThrowAnyException();
         }
     }
@@ -186,7 +186,7 @@ class InboxRealtimeListenerTests {
         @Test
         void tellsTheOrganizationsInboxesWhichConversationChanged() {
             listener().onConversationUpdated(
-                    new com.connecta.backend.inbox.service.ConversationUpdatedEvent(orgId, conversationId));
+                    new com.connecta.backend.inbox.service.conversation.ConversationUpdatedEvent(orgId, conversationId));
 
             ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
             verify(registry).broadcast(eq(orgId), json.capture());
@@ -199,7 +199,7 @@ class InboxRealtimeListenerTests {
             doThrow(new IllegalStateException("boom")).when(registry).broadcast(any(), any());
 
             assertThatCode(() -> listener().onConversationUpdated(
-                    new com.connecta.backend.inbox.service.ConversationUpdatedEvent(orgId, conversationId)))
+                    new com.connecta.backend.inbox.service.conversation.ConversationUpdatedEvent(orgId, conversationId)))
                     .doesNotThrowAnyException();
         }
     }
@@ -211,7 +211,7 @@ class InboxRealtimeListenerTests {
         @Test
         void broadcastsTheNewAssigneeOnlyToTheEventsOrganization() {
             listener().onAssignmentChanged(
-                    new com.connecta.backend.inbox.service.AssignmentChangedEvent(orgId, conversationId, membershipId));
+                    new com.connecta.backend.inbox.service.assignment.AssignmentChangedEvent(orgId, conversationId, membershipId));
 
             ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
             verify(registry).broadcast(eq(orgId), json.capture());
@@ -224,7 +224,7 @@ class InboxRealtimeListenerTests {
         @Test
         void anUnassignmentCarriesANullAssignee() {
             listener().onAssignmentChanged(
-                    new com.connecta.backend.inbox.service.AssignmentChangedEvent(orgId, conversationId, null));
+                    new com.connecta.backend.inbox.service.assignment.AssignmentChangedEvent(orgId, conversationId, null));
 
             ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
             verify(registry).broadcast(eq(orgId), json.capture());
@@ -236,7 +236,7 @@ class InboxRealtimeListenerTests {
             doThrow(new IllegalStateException("boom")).when(registry).broadcast(any(), any());
 
             assertThatCode(() -> listener().onAssignmentChanged(
-                    new com.connecta.backend.inbox.service.AssignmentChangedEvent(orgId, conversationId, membershipId)))
+                    new com.connecta.backend.inbox.service.assignment.AssignmentChangedEvent(orgId, conversationId, membershipId)))
                     .doesNotThrowAnyException();
         }
     }

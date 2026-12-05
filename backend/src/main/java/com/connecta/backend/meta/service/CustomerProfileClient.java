@@ -1,7 +1,7 @@
 package com.connecta.backend.meta.service;
 
 import com.connecta.backend.inbox.domain.Channel;
-import com.connecta.backend.inbox.service.ProfileTarget;
+import com.connecta.backend.inbox.service.conversation.ProfileTarget;
 import java.util.Optional;
 
 public interface CustomerProfileClient {

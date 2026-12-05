@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
-import com.connecta.backend.inbox.service.ParticipantProfileUpdatedEvent;
+import com.connecta.backend.inbox.service.conversation.ParticipantProfileUpdatedEvent;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

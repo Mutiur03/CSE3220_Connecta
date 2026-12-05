@@ -2,7 +2,7 @@ package com.connecta.backend.meta.service;
 
 import com.connecta.backend.config.ViewOnceProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
-import com.connecta.backend.inbox.service.DisappearingPhotoService;
+import com.connecta.backend.inbox.service.media.DisappearingPhotoService;
 import com.connecta.backend.meta.repository.MetaViewOnceMarkRepository;
 import java.time.Clock;
 import java.util.UUID;

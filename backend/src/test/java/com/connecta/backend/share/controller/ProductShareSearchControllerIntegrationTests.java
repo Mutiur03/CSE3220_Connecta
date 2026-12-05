@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.config.JwtProperties;
-import com.connecta.backend.inbox.service.ConversationNotFoundException;
+import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.org.service.NotAMemberException;
 import com.connecta.backend.product.domain.StockStatus;
 import com.connecta.backend.share.dto.ProductShareCandidateResponse;

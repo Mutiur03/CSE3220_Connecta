@@ -1,6 +1,6 @@
 package com.connecta.backend.realtime.service;
 
-import com.connecta.backend.inbox.service.ParticipantProfileUpdatedEvent;
+import com.connecta.backend.inbox.service.conversation.ParticipantProfileUpdatedEvent;
 import com.connecta.backend.realtime.dto.RealtimeEnvelope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

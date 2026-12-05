@@ -6,7 +6,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.auth.service.SessionService;
-import com.connecta.backend.inbox.service.ConversationNotFoundException;
+import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.realtime.dto.CommandReply;
 import com.connecta.backend.realtime.dto.RealtimeErrorCode;
 import com.connecta.backend.user.service.UserService;

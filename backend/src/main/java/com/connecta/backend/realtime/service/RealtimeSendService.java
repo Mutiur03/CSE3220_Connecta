@@ -2,8 +2,8 @@ package com.connecta.backend.realtime.service;
 
 import com.connecta.backend.auth.service.SessionService;
 import com.connecta.backend.inbox.dto.SendMessageRequest;
-import com.connecta.backend.inbox.service.OutgoingAttachmentService;
-import com.connecta.backend.inbox.service.OutgoingMessageService;
+import com.connecta.backend.inbox.service.outbound.OutgoingAttachmentService;
+import com.connecta.backend.inbox.service.outbound.OutgoingMessageService;
 import com.connecta.backend.realtime.dto.RealtimeErrorCode;
 import com.connecta.backend.realtime.dto.SendReply;
 import java.util.UUID;

@@ -4,7 +4,7 @@ import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.inbox.dto.AssignConversationRequest;
 import com.connecta.backend.inbox.dto.ConversationAssigneeResponse;
 import com.connecta.backend.inbox.dto.ConversationAssignmentResponse;
-import com.connecta.backend.inbox.service.ConversationAssignmentService;
+import com.connecta.backend.inbox.service.assignment.ConversationAssignmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

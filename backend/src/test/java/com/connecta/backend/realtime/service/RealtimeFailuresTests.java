@@ -2,8 +2,8 @@ package com.connecta.backend.realtime.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.connecta.backend.inbox.service.AssignmentUnchangedException;
-import com.connecta.backend.inbox.service.SendRateLimitedException;
+import com.connecta.backend.inbox.service.assignment.exception.AssignmentUnchangedException;
+import com.connecta.backend.inbox.service.outbound.exception.SendRateLimitedException;
 import com.connecta.backend.org.service.MemberNotFoundException;
 import com.connecta.backend.realtime.dto.RealtimeErrorCode;
 import java.time.Duration;

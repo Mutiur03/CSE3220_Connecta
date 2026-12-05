@@ -9,10 +9,10 @@ import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
-import com.connecta.backend.inbox.service.HistoryImportedEvent;
-import com.connecta.backend.inbox.service.MessageLookupService;
-import com.connecta.backend.inbox.service.MessageReceivedEvent;
-import com.connecta.backend.inbox.service.ParticipantProfileUpdatedEvent;
+import com.connecta.backend.inbox.service.inbound.HistoryImportedEvent;
+import com.connecta.backend.inbox.service.conversation.MessageLookupService;
+import com.connecta.backend.inbox.service.inbound.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.conversation.ParticipantProfileUpdatedEvent;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -77,7 +77,7 @@ class InboxWebSocketIntegrationTests {
     MessageLookupService messages;
 
     @MockitoBean
-    com.connecta.backend.inbox.service.OutgoingMessageService outgoing;
+    com.connecta.backend.inbox.service.outbound.OutgoingMessageService outgoing;
 
     @Autowired
     com.connecta.backend.user.repository.UserRepository userRepository;

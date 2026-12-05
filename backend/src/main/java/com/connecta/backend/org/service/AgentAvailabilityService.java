@@ -1,7 +1,7 @@
 package com.connecta.backend.org.service;
 
 import com.connecta.backend.common.dto.PageResponse;
-import com.connecta.backend.inbox.service.ConversationWorkloadService;
+import com.connecta.backend.inbox.service.assignment.ConversationWorkloadService;
 import com.connecta.backend.org.domain.AgentAvailability;
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.dto.AssignableResponse;

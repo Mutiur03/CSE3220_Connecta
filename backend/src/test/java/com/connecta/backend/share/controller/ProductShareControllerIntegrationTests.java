@@ -11,7 +11,7 @@ import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.dto.SendMessageRequest;
-import com.connecta.backend.inbox.service.ConversationNotFoundException;
+import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.meta.service.ChannelTokenExpiredException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.TokenDecryptionException;

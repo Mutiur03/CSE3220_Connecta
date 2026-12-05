@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.connecta.backend.inbox.service.ConversationAssignmentService;
+import com.connecta.backend.inbox.service.assignment.ConversationAssignmentService;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

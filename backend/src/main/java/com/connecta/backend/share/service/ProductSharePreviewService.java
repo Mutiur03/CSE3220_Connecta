@@ -1,6 +1,6 @@
 package com.connecta.backend.share.service;
 
-import com.connecta.backend.inbox.service.ConversationDetailService;
+import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
 import com.connecta.backend.product.dto.ProductImageResponse;
 import com.connecta.backend.product.dto.ProductResponse;
 import com.connecta.backend.product.service.ProductImageService;

@@ -2,7 +2,7 @@ package com.connecta.backend.share.service;
 
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.inbox.domain.Conversation;
-import com.connecta.backend.inbox.service.ConversationDetailService;
+import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
 import com.connecta.backend.product.dto.ProductResponse;
 import com.connecta.backend.product.service.ProductFilter;
 import com.connecta.backend.product.service.ProductImageService;

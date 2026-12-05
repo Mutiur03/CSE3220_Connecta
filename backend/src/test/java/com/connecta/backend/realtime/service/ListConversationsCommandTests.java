@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.connecta.backend.inbox.service.ConversationQueryService;
+import com.connecta.backend.inbox.service.conversation.ConversationQueryService;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -33,7 +33,7 @@ class ListConversationsCommandTests {
     void callsTheServiceAsTheSocketsUserInTheSocketsOrganization() {
         command.run(grant, args("{\"channel\":\"INSTAGRAM\",\"q\":\"ann\",\"status\":\"OPEN\",\"assignee\":\"ME\",\"page\":1}"));
 
-        org.mockito.Mockito.verify(service).list(subject, grant.organizationId(), new com.connecta.backend.inbox.service.ConversationFilter(com.connecta.backend.inbox.domain.Channel.INSTAGRAM, "ann", com.connecta.backend.inbox.domain.ConversationStatus.OPEN, com.connecta.backend.inbox.service.AssigneeScope.ME), 1, 20);
+        org.mockito.Mockito.verify(service).list(subject, grant.organizationId(), new com.connecta.backend.inbox.service.conversation.ConversationFilter(com.connecta.backend.inbox.domain.Channel.INSTAGRAM, "ann", com.connecta.backend.inbox.domain.ConversationStatus.OPEN, com.connecta.backend.inbox.service.assignment.AssigneeScope.ME), 1, 20);
     }
 
     @Test

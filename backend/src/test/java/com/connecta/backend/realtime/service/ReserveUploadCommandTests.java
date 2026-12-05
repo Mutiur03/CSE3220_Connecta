@@ -6,8 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.inbox.domain.Conversation;
-import com.connecta.backend.inbox.service.ConversationDetailService;
-import com.connecta.backend.inbox.service.ConversationNotFoundException;
+import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
+import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.realtime.dto.UploadSlotResponse;
 import java.time.Clock;
 import java.time.Instant;
@@ -42,7 +42,7 @@ class ReserveUploadCommandTests {
         UploadSlotResponse slot = (UploadSlotResponse) command.run(grant, args());
 
         assertThat(slot.expiresInSeconds()).isEqualTo(PendingUploads.SLOT_TTL.toSeconds());
-        assertThat(uploads.fill(slot.uploadId(), new com.connecta.backend.inbox.service.AttachmentUpload(
+        assertThat(uploads.fill(slot.uploadId(), new com.connecta.backend.inbox.service.outbound.AttachmentUpload(
                 new byte[] {1}, "image/png", "a.png"))).isTrue();
     }
 

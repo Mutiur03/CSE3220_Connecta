@@ -2,9 +2,9 @@ package com.connecta.backend.realtime.service;
 
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.ConversationStatus;
-import com.connecta.backend.inbox.service.AssigneeScope;
-import com.connecta.backend.inbox.service.ConversationFilter;
-import com.connecta.backend.inbox.service.ConversationQueryService;
+import com.connecta.backend.inbox.service.assignment.AssigneeScope;
+import com.connecta.backend.inbox.service.conversation.ConversationFilter;
+import com.connecta.backend.inbox.service.conversation.ConversationQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

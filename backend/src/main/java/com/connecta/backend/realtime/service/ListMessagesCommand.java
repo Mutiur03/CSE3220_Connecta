@@ -1,6 +1,6 @@
 package com.connecta.backend.realtime.service;
 
-import com.connecta.backend.inbox.service.MessageHistoryService;
+import com.connecta.backend.inbox.service.inbound.MessageHistoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

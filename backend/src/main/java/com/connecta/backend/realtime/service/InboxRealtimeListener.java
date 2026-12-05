@@ -1,12 +1,12 @@
 package com.connecta.backend.realtime.service;
 
-import com.connecta.backend.inbox.service.AssignmentChangedEvent;
-import com.connecta.backend.inbox.service.AttachmentMirroredEvent;
-import com.connecta.backend.inbox.service.ConversationUpdatedEvent;
-import com.connecta.backend.inbox.service.HistoryImportedEvent;
-import com.connecta.backend.inbox.service.MessageLookupService;
-import com.connecta.backend.inbox.service.MessageReceivedEvent;
-import com.connecta.backend.inbox.service.MessageStatusChangedEvent;
+import com.connecta.backend.inbox.service.assignment.AssignmentChangedEvent;
+import com.connecta.backend.inbox.service.media.AttachmentMirroredEvent;
+import com.connecta.backend.inbox.service.conversation.ConversationUpdatedEvent;
+import com.connecta.backend.inbox.service.inbound.HistoryImportedEvent;
+import com.connecta.backend.inbox.service.conversation.MessageLookupService;
+import com.connecta.backend.inbox.service.inbound.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.inbound.MessageStatusChangedEvent;
 import com.connecta.backend.realtime.dto.RealtimeEnvelope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

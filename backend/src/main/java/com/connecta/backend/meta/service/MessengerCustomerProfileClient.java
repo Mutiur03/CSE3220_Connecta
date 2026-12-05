@@ -3,7 +3,7 @@ package com.connecta.backend.meta.service;
 import com.connecta.backend.config.MetaProperties;
 import com.connecta.backend.config.ProfileLookupProperties;
 import com.connecta.backend.inbox.domain.Channel;
-import com.connecta.backend.inbox.service.ProfileTarget;
+import com.connecta.backend.inbox.service.conversation.ProfileTarget;
 import com.connecta.backend.meta.domain.MetaConnectedPage;
 import com.connecta.backend.meta.repository.MetaConnectedPageRepository;
 import java.util.Optional;

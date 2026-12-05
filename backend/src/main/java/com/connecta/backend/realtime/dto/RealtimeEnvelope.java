@@ -5,8 +5,8 @@ import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.MessageFailureReason;
 import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
-import com.connecta.backend.inbox.service.MessageReceivedEvent;
-import com.connecta.backend.inbox.service.MessageStatusChangedEvent;
+import com.connecta.backend.inbox.service.inbound.MessageReceivedEvent;
+import com.connecta.backend.inbox.service.inbound.MessageStatusChangedEvent;
 import java.time.Instant;
 import java.util.UUID;
 

@@ -1,6 +1,6 @@
 package com.connecta.backend.realtime.service;
 
-import com.connecta.backend.inbox.service.ConversationQueryService;
+import com.connecta.backend.inbox.service.conversation.ConversationQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

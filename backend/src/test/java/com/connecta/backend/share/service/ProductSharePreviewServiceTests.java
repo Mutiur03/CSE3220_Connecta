@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.connecta.backend.inbox.service.ConversationDetailService;
-import com.connecta.backend.inbox.service.ConversationNotFoundException;
+import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
+import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.product.domain.StockStatus;
 import com.connecta.backend.product.dto.ProductImageResponse;
 import com.connecta.backend.product.dto.ProductResponse;

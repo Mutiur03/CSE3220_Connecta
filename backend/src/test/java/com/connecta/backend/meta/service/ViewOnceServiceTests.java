@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.connecta.backend.config.ViewOnceProperties;
 import com.connecta.backend.inbox.domain.AttachmentKind;
-import com.connecta.backend.inbox.service.DisappearingPhotoService;
+import com.connecta.backend.inbox.service.media.DisappearingPhotoService;
 import com.connecta.backend.meta.domain.WebhookObject;
 import com.connecta.backend.meta.repository.MetaViewOnceMarkRepository;
 import com.connecta.backend.meta.service.NormalizedMessage.Direction;
