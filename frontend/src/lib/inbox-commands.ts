@@ -16,7 +16,7 @@ import type {
   ShareProductPreview,
   ShareSearchResult,
 } from "./product-share-api";
-import { MESSAGE_MAX_LENGTH } from "./inbox-api";
+import { MESSAGE_MAX_LENGTH, withAttachments } from "./inbox-api";
 import { commandErrorMessage, runCommand } from "./realtime-command";
 
 /** What the picker's search and preview hand back: the data, or a message for the dialog's alert. */
@@ -139,7 +139,10 @@ export const listMessages = (
     conversationId,
     page,
     size,
-  });
+  }).then((result) => ({
+    ...result,
+    content: result.content.map(withAttachments(orgId)),
+  }));
 
 export const searchShareProducts = (
   orgId: string,

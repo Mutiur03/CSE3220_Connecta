@@ -28,6 +28,7 @@ import {
   searchShareProducts,
   sendProductShare,
 } from "@/lib/inbox-commands";
+import { useLiveConversation } from "./live-conversation";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
@@ -91,9 +92,13 @@ export default function ReplyComposer({
   attachAction,
   recipient,
   productShare,
-  eligibility = "STANDARD",
-  windowEndsAt,
+  eligibility: servedEligibility = "STANDARD",
+  windowEndsAt: servedWindowEndsAt,
 }: Props) {
+  // The reply window moves while the thread is open (a customer writes, time passes): follow the live conversation.
+  const live = useLiveConversation();
+  const eligibility = live?.replyEligibility ?? servedEligibility;
+  const windowEndsAt = live ? live.replyWindowEndsAt : servedWindowEndsAt;
   const blocked = BLOCKED[eligibility];
   // The Human Agent tag stretches the window to 7 days; say when it ends.
   const humanAgent = eligibility === "HUMAN_AGENT" ? windowEndsAt : null;

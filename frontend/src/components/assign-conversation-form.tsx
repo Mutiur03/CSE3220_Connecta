@@ -6,6 +6,7 @@ import { assignConversation } from "@/lib/inbox-commands";
 import { memberOptionLabel, UNASSIGNED } from "@/lib/assignment-view";
 import type { OrgActionState } from "@/lib/org-actions";
 import { alertText } from "@/lib/org-form-state";
+import { useLiveConversation } from "./live-conversation";
 import { Alert } from "./ui/alert";
 import { Select } from "./ui/select";
 
@@ -36,7 +37,9 @@ export default function AssignConversationForm({
       assignConversation(orgId, conversationId, previous, formData),
     {},
   );
-  const saved = currentId ?? UNASSIGNED;
+  // Another admin (or auto-assignment) may change it while the thread is open: follow the live conversation.
+  const live = useLiveConversation();
+  const saved = (live ? live.assignee?.membershipId : currentId) ?? UNASSIGNED;
   const alert = alertText(state);
   const error = state.errors?.membershipId;
   const status = pending ? "Saving…" : (state.notice ?? "");

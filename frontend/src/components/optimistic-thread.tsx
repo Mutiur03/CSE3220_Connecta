@@ -17,8 +17,14 @@ import {
   outboxKey,
   removeFromOutbox,
 } from "@/lib/outbox";
-import type { Message } from "@/lib/inbox-api";
-import type { RealtimeEvent } from "@/lib/realtime";
+import { withAttachments, type Message } from "@/lib/inbox-api";
+import { listMessages } from "@/lib/inbox-commands";
+import { MESSAGES_PAGE_SIZE } from "@/lib/inbox-view";
+import {
+  coalesce,
+  REFRESH_DEBOUNCE_MS,
+  type RealtimeEvent,
+} from "@/lib/realtime";
 import { subscribeRealtime } from "@/lib/realtime-hub";
 import { sendQueueFor } from "@/lib/send-queues";
 import { applyThreadEvents } from "@/lib/status-patch";
@@ -107,6 +113,13 @@ export default function OptimisticThread({
   children: ReactNode;
 }) {
   const [pending, setPending] = useState<PendingReply[]>([]);
+  // The page as the server rendered it, then as the socket last read it again; a navigation starts from the server.
+  const [base, setBase] = useState(messages);
+  const [served, setServed] = useState(messages);
+  if (served !== messages) {
+    setServed(messages);
+    setBase(messages);
+  }
   const outbox = outboxKey(orgId, conversationId);
   // The reply's id doubles as its client message id: the server answers a repeat of it with the stored reply.
   const refused = useRef(new Map<string, (reason: string) => void>());
@@ -172,23 +185,47 @@ export default function OptimisticThread({
     [orgId, conversationId, record],
   );
 
-  useEffect(
-    () =>
-      subscribeRealtime(orgId, {
-        onEvent: (event) => {
-          if (event.conversationId !== conversationId) return;
-          const ours =
-            event.type === "message.status" ||
-            (event.type === "message.created" &&
-              event.message?.direction === "OUTBOUND");
-          if (ours) record(event);
+  // A new message carries itself and a status move names its message: both are applied in place. Anything else
+  // about the thread (an attachment copy is ready, a history import, a reconnect) reads the newest page again over
+  // the socket. An older page of history never changes, so it reads nothing.
+  useEffect(() => {
+    let active = true;
+    const reload = coalesce(() => {
+      if (!live) return;
+      void listMessages(orgId, conversationId, 0, MESSAGES_PAGE_SIZE).then(
+        (page) => {
+          if (active) setBase(page.content);
         },
-      }),
-    [orgId, conversationId, record],
-  );
+        () => {},
+      );
+    }, REFRESH_DEBOUNCE_MS);
+    const stop = subscribeRealtime(orgId, {
+      onEvent: (event) => {
+        if (event.type === "inbox.refresh") return reload.call();
+        if (event.conversationId !== conversationId) return;
+        if (event.type === "message.status") return record(event);
+        if (event.type === "message.created" && event.message)
+          return record({
+            ...event,
+            message: withAttachments(orgId)(event.message),
+          });
+        if (
+          event.type === "message.created" ||
+          event.type === "participant.updated"
+        )
+          reload.call();
+      },
+      onReconnect: reload.call,
+    });
+    return () => {
+      active = false;
+      stop();
+      reload.cancel();
+    };
+  }, [live, orgId, conversationId, record]);
   const patched = useMemo(
-    () => applyThreadEvents(messages, events),
-    [messages, events],
+    () => applyThreadEvents(base, events),
+    [base, events],
   );
 
   // After a reload: what the outbox holds and the server list already has was sent (never resend it); the rest
@@ -235,7 +272,7 @@ export default function OptimisticThread({
   );
 
   // A reply the list never shows expires. No refetch here: the socket pushes the saved message and every status
-  // move (applied above), and a reconnect refreshes the page once (RealtimeInboxRefresher), so nothing needs polling.
+  // move (applied above), and a reconnect reads the page once, so nothing needs polling.
   useEffect(() => {
     if (unmatched.length === 0) return;
     const timer = setTimeout(() => {

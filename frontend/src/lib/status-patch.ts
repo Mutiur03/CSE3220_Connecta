@@ -52,10 +52,10 @@ function moveOne(messages: Message[], event: RealtimeEvent): Message[] {
   );
 }
 
-/** A reply we sent that the fetched list does not hold yet goes in as the newest message. */
+/** A message (a customer's or a reply) that the fetched list does not hold yet goes in as the newest one. */
 function addOne(messages: Message[], event: RealtimeEvent): Message[] {
   const added = event.message;
-  if (!added || added.direction !== "OUTBOUND") return messages;
+  if (!added) return messages;
   return messages.some((m) => m.id === added.id)
     ? messages
     : [added, ...messages];

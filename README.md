@@ -459,7 +459,7 @@ Limitation: tickets and sessions are in memory, so more than one backend instanc
 | `products.preview` | `conversationId, productId` | `GET .../product-shares/preview` | any member |
 | `products.share` | `conversationId, productId, text` | `POST .../product-shares` | any member |
 
-A status or read state change is pushed to the organization after commit as `{"type":"conversation.updated","conversationId":"..."}`, so open lists, threads and the tab title count update without a reload.
+A status or read state change is pushed to the organization after commit as `{"type":"conversation.updated","conversationId":"..."}`, so open lists, threads and the tab title count update without a reload. The web app renders the inbox on the server once, then keeps the list, the open conversation and its messages in the browser: a new message is added from the event itself, a status tick is patched in place, and anything else about a conversation (an assignment, a status or read state change, a customer name, an attachment copy, a history import, a reconnect) reads that piece again with the commands above. Nothing re-renders the page through Next.
 
 When a reply moves to a new status the server pushes `{"type":"message.status","conversationId":...,"messageId":...,"status":"SENT","failureReason":null,"upTo":null}`. A delivery or read receipt covers many messages, so it has `"messageId":null` and `upTo` (the latest send time covered): every outbound message sent up to then moves forward to `status`. The open thread patches those marks in place and refetches only after a reconnect.
 

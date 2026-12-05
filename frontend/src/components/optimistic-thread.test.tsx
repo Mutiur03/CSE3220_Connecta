@@ -10,6 +10,9 @@ import OptimisticThread, {
   usePendingReplies,
 } from "./optimistic-thread";
 
+const commands = vi.hoisted(() => ({ listMessages: vi.fn() }));
+vi.mock("@/lib/inbox-commands", () => commands);
+
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
@@ -231,6 +234,58 @@ describe("OptimisticThread sending", () => {
     });
     expect(JSON.parse(hub.frames[0]).text).toBe("from the past");
     expect(mounted!.container.textContent).not.toContain("from the past");
+  });
+});
+
+describe("OptimisticThread live updates", () => {
+  const inbound = (id: string, text: string): Message => ({
+    id,
+    direction: "INBOUND",
+    text,
+    sentAt: "2026-12-05T09:59:00Z",
+    senderId: null,
+    senderName: null,
+    status: "SENT",
+    attachments: [],
+  });
+
+  it("shows a customer's message from the socket at once, with no request", () => {
+    mount([]);
+    deliver({
+      type: "message.created",
+      conversationId: "c",
+      messageId: "in-1",
+      direction: "INBOUND",
+      message: inbound("in-1", "is it in stock?"),
+    });
+    expect(mounted!.container.textContent).toContain("is it in stock?");
+    expect(commands.listMessages).not.toHaveBeenCalled();
+  });
+
+  it("reads the newest page over the socket when the conversation changed in another way", async () => {
+    vi.useFakeTimers();
+    try {
+      commands.listMessages.mockResolvedValue({
+        content: [inbound("in-2", "photo copy ready")],
+        page: 0,
+        size: 30,
+        totalElements: 1,
+      });
+      mount([]);
+      deliver({ type: "participant.updated", conversationId: "c" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      expect(commands.listMessages).toHaveBeenCalledWith(
+        expect.any(String),
+        "c",
+        0,
+        30,
+      );
+      expect(mounted!.container.textContent).toContain("photo copy ready");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
