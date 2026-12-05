@@ -1,8 +1,8 @@
 package com.connecta.backend.config;
 
-import com.connecta.backend.auth.service.IpLocator;
-import com.connecta.backend.auth.service.MaxMindIpLocator;
-import com.connecta.backend.auth.service.NoopIpLocator;
+import com.connecta.backend.auth.service.session.IpLocator;
+import com.connecta.backend.auth.service.session.MaxMindIpLocator;
+import com.connecta.backend.auth.service.session.NoopIpLocator;
 import com.maxmind.geoip2.DatabaseReader;
 import java.io.File;
 import java.io.IOException;

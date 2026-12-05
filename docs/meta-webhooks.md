@@ -220,7 +220,7 @@ Instagram sends a view-once photo as two events with the identical millisecond `
 
 ## Metrics and alerts (MSG-13, #456)
 
-All meters are Micrometer meters on `/actuator/prometheus` (names below as Prometheus shows them). Tag values come from small enums only: never an id, token, message text or Graph error message, and no raw Graph code (`MessagingMetrics` maps a failure by its exception type). Meters are in `meta.service.MessagingMetrics` unless noted.
+All meters are Micrometer meters on `/actuator/prometheus` (names below as Prometheus shows them). Tag values come from small enums only: never an id, token, message text or Graph error message, and no raw Graph code (`MessagingMetrics` maps a failure by its exception type). Meters are in `meta.service.webhook.MessagingMetrics` unless noted.
 
 | Meter (Prometheus name) | Tags | Meaning |
 |---|---|---|

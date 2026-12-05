@@ -12,7 +12,7 @@ import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.repository.MessageRepository;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.channel.exception.MessagingWindowClosedException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;

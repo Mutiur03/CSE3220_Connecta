@@ -5,7 +5,7 @@ import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.ReplyEligibility;
 import com.connecta.backend.inbox.repository.MessageRepository;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.channel.exception.MessagingWindowClosedException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

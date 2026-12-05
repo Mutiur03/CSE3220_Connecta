@@ -1,6 +1,6 @@
 package com.connecta.backend.mail.service;
 
-import com.connecta.backend.auth.service.PasswordResetRequestedEvent;
+import com.connecta.backend.auth.service.password.PasswordResetRequestedEvent;
 import com.connecta.backend.config.MailProperties;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;

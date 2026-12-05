@@ -1,11 +1,11 @@
 package com.connecta.backend.org.controller;
 
-import com.connecta.backend.auth.service.EmailAlreadyUsedException;
+import com.connecta.backend.auth.service.exception.EmailAlreadyUsedException;
 import com.connecta.backend.org.domain.InvitationAlreadyAcceptedException;
 import com.connecta.backend.org.domain.InvitationNotAcceptableException;
-import com.connecta.backend.org.service.AlreadyMemberException;
-import com.connecta.backend.org.service.DuplicateInvitationException;
-import com.connecta.backend.org.service.InvitationNotFoundException;
+import com.connecta.backend.org.service.member.exception.AlreadyMemberException;
+import com.connecta.backend.org.service.invitation.exception.DuplicateInvitationException;
+import com.connecta.backend.org.service.invitation.exception.InvitationNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

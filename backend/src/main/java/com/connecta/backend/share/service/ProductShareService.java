@@ -1,6 +1,6 @@
 package com.connecta.backend.share.service;
 
-import com.connecta.backend.file.service.PublicBaseUrlMissingException;
+import com.connecta.backend.file.service.exception.PublicBaseUrlMissingException;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.dto.MessageResponse;
@@ -11,12 +11,12 @@ import com.connecta.backend.inbox.service.outbound.exception.EmptyAttachmentExce
 import com.connecta.backend.inbox.service.outbound.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.outbound.OutgoingMessageService;
 import com.connecta.backend.inbox.service.outbound.exception.UnsupportedAttachmentTypeException;
-import com.connecta.backend.meta.service.AttachmentChannelClientFactory;
-import com.connecta.backend.meta.service.UnsupportedAttachmentException;
+import com.connecta.backend.meta.service.channel.AttachmentChannelClientFactory;
+import com.connecta.backend.meta.service.channel.exception.UnsupportedAttachmentException;
 import com.connecta.backend.product.dto.ProductImageResponse;
-import com.connecta.backend.product.service.ProductImageContent;
-import com.connecta.backend.product.service.ProductImageNotFoundException;
-import com.connecta.backend.product.service.ProductImageService;
+import com.connecta.backend.product.service.image.ProductImageContent;
+import com.connecta.backend.product.service.image.exception.ProductImageNotFoundException;
+import com.connecta.backend.product.service.image.ProductImageService;
 import com.connecta.backend.product.service.ProductService;
 import com.connecta.backend.share.dto.ProductShareResponse;
 import java.util.ArrayList;

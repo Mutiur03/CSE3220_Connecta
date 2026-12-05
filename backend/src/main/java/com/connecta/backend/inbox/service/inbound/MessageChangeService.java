@@ -3,7 +3,7 @@ package com.connecta.backend.inbox.service.inbound;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.repository.MessageRepository;
-import com.connecta.backend.meta.service.MessageChange;
+import com.connecta.backend.meta.service.webhook.MessageChange;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

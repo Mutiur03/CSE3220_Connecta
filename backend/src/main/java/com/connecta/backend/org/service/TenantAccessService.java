@@ -2,6 +2,8 @@ package com.connecta.backend.org.service;
 
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.repository.MembershipRepository;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.user.domain.Roles;
 import java.util.List;
 import java.util.UUID;

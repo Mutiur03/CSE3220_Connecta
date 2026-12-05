@@ -1,12 +1,12 @@
 package com.connecta.backend.share.controller;
 
 import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
-import com.connecta.backend.meta.service.ChannelNotConnectedException;
-import com.connecta.backend.meta.service.ChannelTokenExpiredException;
-import com.connecta.backend.meta.service.ConversationNotLinkedException;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
-import com.connecta.backend.meta.service.TokenDecryptionException;
-import com.connecta.backend.product.service.ProductNotFoundException;
+import com.connecta.backend.meta.service.channel.exception.ChannelNotConnectedException;
+import com.connecta.backend.meta.service.channel.exception.ChannelTokenExpiredException;
+import com.connecta.backend.meta.service.history.exception.ConversationNotLinkedException;
+import com.connecta.backend.meta.service.channel.exception.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.oauth.exception.TokenDecryptionException;
+import com.connecta.backend.product.service.exception.ProductNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

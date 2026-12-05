@@ -24,7 +24,7 @@ import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
 import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.org.domain.Organization;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;

@@ -12,7 +12,7 @@ import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.support.RandomJwtSecret;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestTokens;

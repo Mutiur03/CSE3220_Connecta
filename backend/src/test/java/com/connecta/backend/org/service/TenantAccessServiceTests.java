@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.user.domain.Role;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;

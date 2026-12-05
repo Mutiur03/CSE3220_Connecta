@@ -17,8 +17,8 @@ import com.connecta.backend.inbox.service.assignment.exception.AssigneeNotAvaila
 import com.connecta.backend.inbox.service.assignment.exception.AssignmentUnchangedException;
 import com.connecta.backend.inbox.service.assignment.ConversationAssignmentService;
 import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
-import com.connecta.backend.org.service.InsufficientOrganizationRoleException;
-import com.connecta.backend.org.service.MemberNotFoundException;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.member.exception.MemberNotFoundException;
 import com.connecta.backend.support.MockRepositories;
 import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;

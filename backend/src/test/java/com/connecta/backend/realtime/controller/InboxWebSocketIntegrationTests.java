@@ -17,10 +17,10 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.connecta.backend.org.service.ActiveCaller;
-import com.connecta.backend.org.service.MemberRemovedEvent;
+import com.connecta.backend.org.service.member.MemberRemovedEvent;
 import com.connecta.backend.org.service.OrganizationDeletedEvent;
 import com.connecta.backend.org.service.TenantAccessService;
-import com.connecta.backend.realtime.service.RealtimeTicketService;
+import com.connecta.backend.realtime.service.session.RealtimeTicketService;
 import com.connecta.backend.support.MockRepositories;
 import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Roles;
@@ -236,7 +236,7 @@ class InboxWebSocketIntegrationTests {
         connect(tickets.issue(user.getId().toString(), signIn, orgA).ticket(), ORIGIN, new LinkedBlockingQueue<>(),
                 closed);
 
-        events.publishEvent(new com.connecta.backend.auth.service.SessionsRevokedEvent(user.getId(), signIn, null));
+        events.publishEvent(new com.connecta.backend.auth.service.session.SessionsRevokedEvent(user.getId(), signIn, null));
 
         assertThat(closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(4003);
     }

@@ -3,7 +3,7 @@ package com.connecta.backend.product.controller;
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.product.dto.RecordStockMovementRequest;
 import com.connecta.backend.product.dto.StockMovementResponse;
-import com.connecta.backend.product.service.StockMovementService;
+import com.connecta.backend.product.service.stock.StockMovementService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

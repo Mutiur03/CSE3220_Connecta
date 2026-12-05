@@ -1,6 +1,6 @@
 package com.connecta.backend.file.controller;
 
-import com.connecta.backend.file.service.StoredFileNotFoundException;
+import com.connecta.backend.file.service.exception.StoredFileNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

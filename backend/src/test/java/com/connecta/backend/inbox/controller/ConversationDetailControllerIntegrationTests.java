@@ -30,7 +30,7 @@ import com.connecta.backend.inbox.dto.ParticipantResponse;
 import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
 import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.inbound.MessageHistoryService;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.support.MockRepositories;
 import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;

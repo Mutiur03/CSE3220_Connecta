@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
-import com.connecta.backend.org.service.NotAMemberException;
-import com.connecta.backend.product.service.ProductNotFoundException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
+import com.connecta.backend.product.service.exception.ProductNotFoundException;
 import com.connecta.backend.share.dto.ProductSharePreviewResponse;
 import com.connecta.backend.share.service.ProductSharePreviewService;
 import com.connecta.backend.support.MockRepositories;

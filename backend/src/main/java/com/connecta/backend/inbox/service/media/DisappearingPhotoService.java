@@ -7,7 +7,7 @@ import com.connecta.backend.inbox.domain.MessageAttachment;
 import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
-import com.connecta.backend.meta.service.NormalizedMessage;
+import com.connecta.backend.meta.service.webhook.NormalizedMessage;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

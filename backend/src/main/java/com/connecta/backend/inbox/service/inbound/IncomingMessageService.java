@@ -15,7 +15,7 @@ import com.connecta.backend.inbox.repository.ParticipantRepository;
 import com.connecta.backend.inbox.service.outbound.OutgoingMessageRecorder;
 import com.connecta.backend.meta.domain.ConnectedChannelAccount;
 import com.connecta.backend.meta.domain.WebhookObject;
-import com.connecta.backend.meta.service.NormalizedMessage;
+import com.connecta.backend.meta.service.webhook.NormalizedMessage;
 import com.connecta.backend.org.domain.Organization;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

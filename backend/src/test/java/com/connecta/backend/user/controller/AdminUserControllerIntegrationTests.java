@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.connecta.backend.auth.domain.RefreshToken;
 import com.connecta.backend.auth.repository.RefreshTokenRepository;
-import com.connecta.backend.realtime.service.RealtimeSessionRegistry;
+import com.connecta.backend.realtime.service.session.RealtimeSessionRegistry;
 import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;

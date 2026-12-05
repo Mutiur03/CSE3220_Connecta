@@ -15,7 +15,7 @@ import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
 import com.connecta.backend.inbox.service.outbound.exception.ClientMessageIdReusedException;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.channel.exception.MessagingWindowClosedException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;

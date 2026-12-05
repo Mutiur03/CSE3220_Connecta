@@ -1,18 +1,18 @@
 package com.connecta.backend.inbox.controller;
 
-import com.connecta.backend.file.service.PublicBaseUrlMissingException;
+import com.connecta.backend.file.service.exception.PublicBaseUrlMissingException;
 import com.connecta.backend.inbox.service.outbound.exception.AttachmentTooLargeException;
 import com.connecta.backend.inbox.service.outbound.exception.ClientMessageIdReusedException;
 import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.outbound.exception.EmptyAttachmentException;
 import com.connecta.backend.inbox.service.outbound.exception.SendRateLimitedException;
 import com.connecta.backend.inbox.service.outbound.exception.UnsupportedAttachmentTypeException;
-import com.connecta.backend.meta.service.ChannelNotConnectedException;
-import com.connecta.backend.meta.service.ConversationNotLinkedException;
-import com.connecta.backend.meta.service.ChannelTokenExpiredException;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
-import com.connecta.backend.meta.service.TokenDecryptionException;
-import com.connecta.backend.meta.service.UnsupportedAttachmentException;
+import com.connecta.backend.meta.service.channel.exception.ChannelNotConnectedException;
+import com.connecta.backend.meta.service.history.exception.ConversationNotLinkedException;
+import com.connecta.backend.meta.service.channel.exception.ChannelTokenExpiredException;
+import com.connecta.backend.meta.service.channel.exception.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.oauth.exception.TokenDecryptionException;
+import com.connecta.backend.meta.service.channel.exception.UnsupportedAttachmentException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;

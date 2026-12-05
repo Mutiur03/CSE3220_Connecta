@@ -1,8 +1,8 @@
 package com.connecta.backend.auth.controller;
 
 import com.connecta.backend.auth.dto.SessionResponse;
-import com.connecta.backend.auth.service.SessionService;
-import com.connecta.backend.auth.service.TokenService;
+import com.connecta.backend.auth.service.session.SessionService;
+import com.connecta.backend.auth.service.token.TokenService;
 import com.connecta.backend.common.dto.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;

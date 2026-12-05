@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.connecta.backend.file.repository.StoredFileRepository;
 import com.connecta.backend.file.service.StoredFileContent;
-import com.connecta.backend.file.service.StoredFileNotFoundException;
+import com.connecta.backend.file.service.exception.StoredFileNotFoundException;
 import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageStatus;
@@ -25,7 +25,7 @@ import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageAttachmentRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.inbox.repository.ParticipantRepository;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.channel.exception.MessagingWindowClosedException;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;

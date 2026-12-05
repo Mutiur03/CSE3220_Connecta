@@ -3,6 +3,8 @@ package com.connecta.backend.file.service;
 import com.connecta.backend.config.PublicUrlProperties;
 import com.connecta.backend.file.domain.StoredFile;
 import com.connecta.backend.file.repository.StoredFileRepository;
+import com.connecta.backend.file.service.exception.PublicBaseUrlMissingException;
+import com.connecta.backend.file.service.exception.StoredFileNotFoundException;
 import com.connecta.backend.org.service.ActiveCaller;
 import com.connecta.backend.org.service.TenantAccessService;
 import java.util.Optional;

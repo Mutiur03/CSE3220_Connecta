@@ -4,7 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.connecta.backend.realtime.service.PendingUploads;
+import com.connecta.backend.realtime.service.command.PendingUploads;
 import com.connecta.backend.support.MockRepositories;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package com.connecta.backend.org.controller;
 
-import com.connecta.backend.org.service.InsufficientOrganizationRoleException;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

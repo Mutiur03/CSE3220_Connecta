@@ -12,7 +12,7 @@ import com.connecta.backend.inbox.service.assignment.exception.AssignmentUnchang
 import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.service.ActiveCaller;
-import com.connecta.backend.org.service.MemberService;
+import com.connecta.backend.org.service.member.MemberService;
 import com.connecta.backend.org.service.TenantAccessService;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;

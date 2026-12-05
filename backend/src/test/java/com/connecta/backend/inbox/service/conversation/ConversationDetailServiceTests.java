@@ -11,7 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
 import com.connecta.backend.inbox.domain.Channel;
 import com.connecta.backend.inbox.domain.ChannelHealth;
 import com.connecta.backend.inbox.domain.Conversation;
@@ -28,7 +28,7 @@ import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.service.ActiveCaller;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.org.service.TenantAccessService;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;

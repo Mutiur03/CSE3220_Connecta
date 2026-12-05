@@ -1,6 +1,6 @@
 package com.connecta.backend.meta.controller;
 
-import com.connecta.backend.meta.service.WebhookIntakeService;
+import com.connecta.backend.meta.service.webhook.WebhookIntakeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;

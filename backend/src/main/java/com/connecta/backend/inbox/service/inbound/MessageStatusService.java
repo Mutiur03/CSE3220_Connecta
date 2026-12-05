@@ -5,7 +5,7 @@ import com.connecta.backend.inbox.domain.Message;
 import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.repository.ConversationRepository;
 import com.connecta.backend.inbox.repository.MessageRepository;
-import com.connecta.backend.meta.service.StatusReceipt;
+import com.connecta.backend.meta.service.webhook.StatusReceipt;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;

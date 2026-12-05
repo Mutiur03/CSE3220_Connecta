@@ -3,7 +3,7 @@ package com.connecta.backend.share.service;
 import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
 import com.connecta.backend.product.dto.ProductImageResponse;
 import com.connecta.backend.product.dto.ProductResponse;
-import com.connecta.backend.product.service.ProductImageService;
+import com.connecta.backend.product.service.image.ProductImageService;
 import com.connecta.backend.product.service.ProductService;
 import com.connecta.backend.share.dto.ProductSharePreviewResponse;
 import java.util.UUID;

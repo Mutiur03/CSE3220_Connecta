@@ -19,7 +19,7 @@ import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.product.domain.StockStatus;
 import com.connecta.backend.product.dto.ProductResponse;
 import com.connecta.backend.product.service.ProductFilter;
-import com.connecta.backend.product.service.ProductImageService;
+import com.connecta.backend.product.service.image.ProductImageService;
 import com.connecta.backend.product.service.ProductService;
 import com.connecta.backend.share.dto.ProductShareCandidateResponse;
 import com.connecta.backend.support.TestUsers;

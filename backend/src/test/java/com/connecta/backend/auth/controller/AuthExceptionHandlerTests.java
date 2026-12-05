@@ -5,11 +5,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
-import com.connecta.backend.auth.service.EmailAlreadyUsedException;
-import com.connecta.backend.auth.service.InvalidCredentialsException;
-import com.connecta.backend.auth.service.InvalidTokenException;
-import com.connecta.backend.auth.service.SetupRequiredException;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
+import com.connecta.backend.auth.service.exception.EmailAlreadyUsedException;
+import com.connecta.backend.auth.service.exception.InvalidCredentialsException;
+import com.connecta.backend.auth.service.token.exception.InvalidTokenException;
+import com.connecta.backend.auth.service.exception.SetupRequiredException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;

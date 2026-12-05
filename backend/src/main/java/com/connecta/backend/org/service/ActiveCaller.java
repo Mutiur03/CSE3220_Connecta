@@ -1,6 +1,6 @@
 package com.connecta.backend.org.service;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
 import com.connecta.backend.user.domain.User;
 import com.connecta.backend.user.service.UserService;
 import java.util.UUID;

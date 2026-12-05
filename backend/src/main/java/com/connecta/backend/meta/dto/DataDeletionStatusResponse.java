@@ -1,6 +1,6 @@
 package com.connecta.backend.meta.dto;
 
-import com.connecta.backend.meta.service.MetaSignedRequests.ConfirmationCode;
+import com.connecta.backend.meta.service.oauth.MetaSignedRequests.ConfirmationCode;
 import java.time.Instant;
 
 public record DataDeletionStatusResponse(String confirmationCode, String status, Instant requestedAt) {

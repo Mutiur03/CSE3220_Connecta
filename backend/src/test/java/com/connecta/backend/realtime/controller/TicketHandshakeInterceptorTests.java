@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.connecta.backend.realtime.service.RealtimeGrant;
-import com.connecta.backend.realtime.service.RealtimeTicketService;
+import com.connecta.backend.realtime.service.session.RealtimeGrant;
+import com.connecta.backend.realtime.service.session.RealtimeTicketService;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;

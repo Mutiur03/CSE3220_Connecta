@@ -16,8 +16,8 @@ import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.service.ActiveCaller;
-import com.connecta.backend.org.service.InsufficientOrganizationRoleException;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.org.service.TenantAccessService;
 import com.connecta.backend.product.domain.Product;
 import com.connecta.backend.product.domain.ProductCategory;
@@ -51,6 +51,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import com.connecta.backend.product.service.exception.ProductCategoryNotFoundException;
+import com.connecta.backend.product.service.exception.ProductNameTakenException;
+import com.connecta.backend.product.service.exception.ProductNotFoundException;
+import com.connecta.backend.product.service.exception.ProductSkuTakenException;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTests {

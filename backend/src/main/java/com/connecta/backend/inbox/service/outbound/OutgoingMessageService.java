@@ -3,7 +3,7 @@ package com.connecta.backend.inbox.service.outbound;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.conversation.ConversationDetailService;
-import com.connecta.backend.meta.service.ChannelClientFactory;
+import com.connecta.backend.meta.service.channel.ChannelClientFactory;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;

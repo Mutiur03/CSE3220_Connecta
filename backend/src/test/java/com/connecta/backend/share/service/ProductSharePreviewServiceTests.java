@@ -11,8 +11,8 @@ import com.connecta.backend.inbox.service.conversation.ConversationNotFoundExcep
 import com.connecta.backend.product.domain.StockStatus;
 import com.connecta.backend.product.dto.ProductImageResponse;
 import com.connecta.backend.product.dto.ProductResponse;
-import com.connecta.backend.product.service.ProductImageService;
-import com.connecta.backend.product.service.ProductNotFoundException;
+import com.connecta.backend.product.service.image.ProductImageService;
+import com.connecta.backend.product.service.exception.ProductNotFoundException;
 import com.connecta.backend.product.service.ProductService;
 import com.connecta.backend.share.dto.ProductSharePreviewResponse;
 import java.math.BigDecimal;

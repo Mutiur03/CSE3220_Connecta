@@ -1,8 +1,8 @@
 package com.connecta.backend.realtime.controller;
 
 import com.connecta.backend.config.RealtimeProperties;
-import com.connecta.backend.realtime.service.TooManyTicketsException;
-import com.connecta.backend.realtime.service.UploadNotFoundException;
+import com.connecta.backend.realtime.service.session.TooManyTicketsException;
+import com.connecta.backend.realtime.service.command.exception.UploadNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;

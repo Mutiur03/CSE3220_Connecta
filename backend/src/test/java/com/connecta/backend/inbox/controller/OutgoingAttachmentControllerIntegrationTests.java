@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.connecta.backend.config.JwtProperties;
-import com.connecta.backend.file.service.PublicBaseUrlMissingException;
+import com.connecta.backend.file.service.exception.PublicBaseUrlMissingException;
 import com.connecta.backend.inbox.domain.AttachmentKind;
 import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.MessageStatus;
@@ -24,10 +24,10 @@ import com.connecta.backend.inbox.service.conversation.ConversationNotFoundExcep
 import com.connecta.backend.inbox.service.outbound.exception.EmptyAttachmentException;
 import com.connecta.backend.inbox.service.outbound.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.outbound.exception.UnsupportedAttachmentTypeException;
-import com.connecta.backend.meta.service.TokenDecryptionException;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
-import com.connecta.backend.meta.service.UnsupportedAttachmentException;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.meta.service.oauth.exception.TokenDecryptionException;
+import com.connecta.backend.meta.service.channel.exception.MessagingWindowClosedException;
+import com.connecta.backend.meta.service.channel.exception.UnsupportedAttachmentException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.support.MockRepositories;
 import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;

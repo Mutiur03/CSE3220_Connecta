@@ -14,7 +14,7 @@ import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.InvitationRepository;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
-import com.connecta.backend.org.service.InvitationTokenGenerator;
+import com.connecta.backend.org.service.invitation.InvitationTokenGenerator;
 import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;

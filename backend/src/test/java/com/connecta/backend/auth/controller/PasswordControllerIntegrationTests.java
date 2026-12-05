@@ -6,10 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
-import com.connecta.backend.auth.service.PasswordService;
-import com.connecta.backend.auth.service.PasswordUnchangedException;
-import com.connecta.backend.auth.service.WrongPasswordException;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
+import com.connecta.backend.auth.service.password.PasswordService;
+import com.connecta.backend.auth.service.password.exception.PasswordUnchangedException;
+import com.connecta.backend.auth.service.password.exception.WrongPasswordException;
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.support.MockRepositories;
 import com.connecta.backend.support.TestTokens;

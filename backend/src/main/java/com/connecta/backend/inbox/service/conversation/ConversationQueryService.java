@@ -13,7 +13,7 @@ import com.connecta.backend.inbox.repository.ConversationSpecifications;
 import com.connecta.backend.inbox.service.assignment.AssigneeScope;
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.service.ActiveCaller;
-import com.connecta.backend.org.service.PresenceService;
+import com.connecta.backend.org.service.availability.PresenceService;
 import com.connecta.backend.org.service.TenantAccessService;
 import java.util.HashMap;
 import java.util.List;

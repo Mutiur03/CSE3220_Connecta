@@ -20,7 +20,7 @@ import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
-import com.connecta.backend.org.service.PresenceService;
+import com.connecta.backend.org.service.availability.PresenceService;
 import com.connecta.backend.inbox.domain.AssignmentSource;
 import com.connecta.backend.support.RandomJwtSecret;
 import com.connecta.backend.support.TestClock;

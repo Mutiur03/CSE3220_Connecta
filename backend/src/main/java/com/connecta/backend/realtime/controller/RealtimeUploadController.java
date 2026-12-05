@@ -1,8 +1,8 @@
 package com.connecta.backend.realtime.controller;
 
 import com.connecta.backend.inbox.service.outbound.AttachmentUpload;
-import com.connecta.backend.realtime.service.PendingUploads;
-import com.connecta.backend.realtime.service.UploadNotFoundException;
+import com.connecta.backend.realtime.service.command.PendingUploads;
+import com.connecta.backend.realtime.service.command.exception.UploadNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;

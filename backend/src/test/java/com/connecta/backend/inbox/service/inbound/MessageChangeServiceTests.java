@@ -14,7 +14,7 @@ import com.connecta.backend.inbox.domain.MessageDirection;
 import com.connecta.backend.inbox.domain.Participant;
 import com.connecta.backend.inbox.repository.MessageRepository;
 import com.connecta.backend.meta.domain.WebhookObject;
-import com.connecta.backend.meta.service.MessageChange;
+import com.connecta.backend.meta.service.webhook.MessageChange;
 import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;

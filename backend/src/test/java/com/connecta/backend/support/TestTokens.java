@@ -1,7 +1,7 @@
 package com.connecta.backend.support;
 
 import com.connecta.backend.config.JwtProperties;
-import com.connecta.backend.auth.service.TokenService;
+import com.connecta.backend.auth.service.token.TokenService;
 import com.connecta.backend.config.JwtConfig;
 import com.connecta.backend.user.domain.User;
 import java.time.Clock;

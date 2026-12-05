@@ -3,7 +3,7 @@ package com.connecta.backend.org.controller;
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.org.dto.MemberResponse;
 import com.connecta.backend.org.dto.UpdateMemberRoleRequest;
-import com.connecta.backend.org.service.MemberService;
+import com.connecta.backend.org.service.member.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
