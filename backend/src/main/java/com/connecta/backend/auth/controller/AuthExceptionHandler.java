@@ -17,13 +17,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(basePackageClasses = AuthController.class)
 class AuthExceptionHandler {
-
     @ExceptionHandler({EmailAlreadyUsedException.class, SetupRequiredException.class})
     ProblemDetail conflict(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 
-    // 409, not 401: the session is fine, a concurrent request already rotated this token.
     @ExceptionHandler(RefreshTokenJustRotatedException.class)
     ProblemDetail justRotated(RefreshTokenJustRotatedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
@@ -44,7 +42,6 @@ class AuthExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
     }
 
-    // 422, not 401: the request is well-formed and the login is valid, but the password rule is broken.
     @ExceptionHandler({WrongPasswordException.class, PasswordUnchangedException.class,
             InvalidPasswordResetTokenException.class})
     ProblemDetail passwordRule(RuntimeException e) {

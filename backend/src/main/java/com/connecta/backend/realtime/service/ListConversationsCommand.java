@@ -8,11 +8,9 @@ import com.connecta.backend.inbox.service.ConversationQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** {@code {channel, q, status, assignee, page, size}}: one page of the inbox list, as {@code GET .../conversations}. Any member. */
 @Component
 @RequiredArgsConstructor
 public class ListConversationsCommand implements RealtimeCommand {
-
     static final String NAME = "conversations.list";
 
     private final ConversationQueryService conversations;

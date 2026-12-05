@@ -19,13 +19,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** One user's membership of one organization, with the role they hold there. */
 @Entity
 @Table(name = "memberships")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Membership {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -54,7 +52,6 @@ public class Membership {
         this.role = role;
     }
 
-    /** Sets the role this membership holds. Callers decide whether the change is allowed. */
     public void changeRole(Role role) {
         this.role = role;
     }

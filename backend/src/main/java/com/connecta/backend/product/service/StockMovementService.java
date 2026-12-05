@@ -19,16 +19,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Records stock movements and reads their history. Any member of the organization may read and record;
- * a non-member, or a product of another organization, is "not found". A movement locks its product row
- * (see {@link ProductRepository#findForUpdateByIdAndOrganizationId}) so concurrent issues cannot overdraw it.
- */
 @Service
 @RequiredArgsConstructor
 public class StockMovementService {
-
-    /** Newest first; ties broken by id so a page never shuffles. */
     private static final Sort NEWEST_FIRST = Sort.by("createdAt").descending().and(Sort.by("id"));
 
     private final ProductRepository products;
@@ -36,7 +29,6 @@ public class StockMovementService {
     private final TenantAccessService tenants;
     private final ActiveCaller activeCaller;
 
-    /** Applies the movement to the locked product and records it, in one transaction. */
     @Transactional
     public StockMovementResponse record(String subject, UUID organizationId, UUID productId,
             RecordStockMovementRequest request) {
@@ -58,7 +50,6 @@ public class StockMovementService {
         return toPage(movements.findByOrganizationIdAndProductId(organizationId, productId, newestFirst(page, size)));
     }
 
-    /** The organization's movements; a productId narrows them to one product of the organization. */
     @Transactional(readOnly = true)
     public PageResponse<StockMovementResponse> listForOrganization(String subject, UUID organizationId,
             UUID productId, int page, int size) {

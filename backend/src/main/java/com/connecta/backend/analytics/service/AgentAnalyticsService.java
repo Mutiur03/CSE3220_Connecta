@@ -14,17 +14,14 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Per-member metrics of one organization for a date range. ADMIN of the organization only (OWNER inherits). */
 @Service
 @RequiredArgsConstructor
 public class AgentAnalyticsService {
-
     private final AgentMetricsRepository metrics;
     private final TenantAccessService tenants;
     private final ActiveCaller activeCaller;
     private final Clock clock;
 
-    /** Null {@code from}, {@code to} or {@code zone} take the defaults of {@link ReportRange#of}. */
     @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
     @Transactional(readOnly = true)
     public AgentAnalyticsResponse agents(String subject, UUID organizationId, LocalDate from, LocalDate to,

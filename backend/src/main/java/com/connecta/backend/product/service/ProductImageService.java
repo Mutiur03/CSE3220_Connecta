@@ -19,15 +19,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Images of a product. Any member reads; only an ADMIN of the organization uploads or deletes. Products and images
- * are loaded by id AND organization, so another tenant's id reads as not found. Bytes go through
- * {@link ProductImageStorage}; this service never knows which store is behind it.
- */
 @Service
 @RequiredArgsConstructor
 public class ProductImageService {
-
     private final ProductImageRepository images;
     private final ProductRepository products;
     private final ProductImageStorage storage;
@@ -35,11 +29,6 @@ public class ProductImageService {
     private final TenantAccessService tenants;
     private final ActiveCaller activeCaller;
 
-    /**
-     * ADMIN of the organization. The product row is locked first, so concurrent uploads to one product run one after
-     * another and the count sees every committed image. Then size, real type (magic bytes must match the declared
-     * type), and the count.
-     */
     @Transactional
     public ProductImageResponse upload(String subject, UUID organizationId, UUID productId, String declaredType,
             byte[] content) {
@@ -67,7 +56,6 @@ public class ProductImageService {
                 .toList();
     }
 
-    /** Any member. The content path of each product's first image, in one query; products without one are absent. */
     @Transactional(readOnly = true)
     public Map<UUID, String> firstImagePaths(String subject, UUID organizationId, Collection<UUID> productIds) {
         tenants.requireMembership(organizationId, callerId(subject));
@@ -82,7 +70,6 @@ public class ProductImageService {
         return firstPaths;
     }
 
-    /** Any member. A row whose object is missing from the store is also not found. */
     @Transactional(readOnly = true)
     public ProductImageContent content(String subject, UUID organizationId, UUID productId, UUID imageId) {
         tenants.requireMembership(organizationId, callerId(subject));
@@ -92,7 +79,6 @@ public class ProductImageService {
         return new ProductImageContent(image.getContentType(), bytes);
     }
 
-    /** ADMIN of the organization. The object goes first: a storage failure rolls the row delete back. */
     @Transactional
     public void delete(String subject, UUID organizationId, UUID productId, UUID imageId) {
         tenants.requireRole(organizationId, callerId(subject), Roles.ADMIN);
@@ -108,7 +94,6 @@ public class ProductImageService {
                 .orElseThrow(UnsupportedProductImageTypeException::new);
     }
 
-    /** A row that cannot be saved must not leave an unreachable object behind. */
     private ProductImage saveOrRemoveObject(ProductImage image) {
         try {
             return images.save(image);

@@ -8,14 +8,8 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/**
- * Builds the customer-facing text for a product: name, price, SKU, availability, then the description. The result
- * never exceeds {@link SendMessageRequest#TEXT_MAX_LENGTH}; the description is the part that gets cut, with an
- * ellipsis. Pure: no state, no I/O.
- */
 @Component
 public class ProductMessageComposer {
-
     static final String ELLIPSIS = "…";
 
     private static final String PRICE_PREFIX = "Price: ";

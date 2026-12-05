@@ -19,15 +19,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Pages through a conversation's messages, newest first, for any member of the organization. The attachments of
- * the whole page are loaded in one extra query.
- */
 @Service
 @RequiredArgsConstructor
 public class MessageHistoryService {
-
-    /** Newest first, then by id so messages sent in the same instant never swap places between pages. */
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("sentAt"), Sort.Order.desc("id"));
 
     private final ConversationDetailService conversations;

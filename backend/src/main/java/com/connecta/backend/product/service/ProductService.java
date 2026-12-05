@@ -25,16 +25,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The product catalog of one organization. Any member reads; only an ADMIN of the organization writes.
- * Role checks go through {@link TenantAccessService}. Every product and category is loaded by id AND
- * organization, so another tenant's id reads as not found.
- */
 @Service
 @RequiredArgsConstructor
 public class ProductService {
-
-    /** Stable order for lists: by name, then by id so equal names never swap places. */
     private static final Sort BY_NAME = Sort.by("name").ascending().and(Sort.by("id"));
 
     private final ProductRepository products;
@@ -59,7 +52,6 @@ public class ProductService {
         return ProductResponse.from(findProduct(organizationId, productId));
     }
 
-    /** ADMIN of the organization. */
     @Transactional
     public ProductResponse create(String subject, UUID organizationId, CreateProductRequest request) {
         Membership caller = tenants.requireRole(organizationId, callerId(subject), Roles.ADMIN);
@@ -71,7 +63,6 @@ public class ProductService {
         return ProductResponse.from(products.save(product));
     }
 
-    /** ADMIN of the organization. The name and SKU are checked against other products only when they change. */
     @Transactional
     public ProductResponse update(String subject, UUID organizationId, UUID productId, UpdateProductRequest request) {
         tenants.requireRole(organizationId, callerId(subject), Roles.ADMIN);
@@ -88,7 +79,6 @@ public class ProductService {
         return ProductResponse.from(product);
     }
 
-    /** ADMIN of the organization. */
     @Transactional
     public void delete(String subject, UUID organizationId, UUID productId) {
         tenants.requireRole(organizationId, callerId(subject), Roles.ADMIN);
@@ -119,7 +109,6 @@ public class ProductService {
         }
     }
 
-    /** Filters combine with AND. A category of another organization is "not found", as for a missing one. */
     private Specification<Product> toSpecification(UUID organizationId, ProductFilter filter) {
         Specification<Product> spec = ProductSpecifications.inOrganization(organizationId);
         if (filter.categoryId() != null) {
@@ -135,7 +124,6 @@ public class ProductService {
         return spec;
     }
 
-    /** Null means no category. A category of another organization is "not found", as for a missing one. */
     private ProductCategory resolveCategory(UUID organizationId, UUID categoryId) {
         if (categoryId == null) {
             return null;

@@ -13,18 +13,9 @@ import org.springframework.amqp.rabbit.config.SimpleRabbitListenerEndpoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * The broker topology for outbound replies: one durable quorum queue per shard on the default exchange, and one
- * listener with exactly one consumer thread on each, so a shard handles one reply at a time. A message is only
- * the id of a stored reply, so losing a queue loses nothing (the sweeper publishes QUEUED replies again). Retries
- * wait in the database, not in the broker (see {@code OutboundMessageSweeper}). The listeners follow
- * {@code spring.rabbitmq.listener.simple.auto-startup}, like the other listeners (tests switch it off).
- */
 @Configuration
 @RequiredArgsConstructor
 public class OutboundQueueConfig implements RabbitListenerConfigurer {
-
-    /** Minimum and maximum consumers: the boot default max-concurrency must not let a shard grow a second one. */
     private static final String SINGLE_CONSUMER = "1-1";
 
     private final OutboundQueues queues;

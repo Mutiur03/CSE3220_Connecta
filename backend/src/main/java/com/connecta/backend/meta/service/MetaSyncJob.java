@@ -28,25 +28,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * Safety net behind the webhook: at startup (this closes a downtime gap) and then every app.meta.sync.interval,
- * reads what changed since the last successful sync on every connected Page and Instagram account and stores what
- * is missing (a quiet account costs one request, a long gap is read in full), reusing
- * {@link HistoryImportService}. Logs counts and error classes only, never tokens or message text.
- *
- * <p>Scheduling: a run puts the accounts in one queue, round-robin across organizations (the first account of
- * every organization, then the second of each, ...), so one organization with many accounts cannot push the others
- * to the end. Up to app.meta.sync.parallelism workers on the sync executor take the next account from that queue,
- * and each account's read stops at app.meta.sync.account-budget, so one large account holds one worker for a
- * bounded time. An account backed off by {@link GraphRateLimiter} is skipped; while the whole app is backed off
- * the workers stop and the rest of the queue waits for the next run. One failing account never stops the others,
- * an account being imported is skipped, and a run that finds the previous one still going is dropped.
- */
 @Slf4j
 @Component
 class MetaSyncJob {
-
-    /** Cluster-wide lock name: one instance runs a sync at a time. */
     static final String LOCK = "job:meta-sync";
 
     private final HistoryImportService imports;
@@ -95,10 +79,6 @@ class MetaSyncJob {
         }
     }
 
-    /**
-     * Lists the accounts, then works the run on this thread and on up to parallelism - 1 more workers, and returns
-     * when every worker is done, so a run is one unit: the next one starts only after it.
-     */
     void syncAll() {
         try {
             if (!locks.runExclusively(LOCK, this::syncLocked)) {
@@ -136,7 +116,6 @@ class MetaSyncJob {
         }
     }
 
-    /** Takes the next account until the queue is empty or the whole app is backed off. */
     private void work(Run run) {
         PendingHistoryImport account;
         while ((account = run.queue.poll()) != null) {
@@ -184,10 +163,6 @@ class MetaSyncJob {
                 run.failed.get(), run.backedOff.get());
     }
 
-    /**
-     * Round-robin across organizations: the first account of each organization in order of first appearance, then
-     * the second of each, and so on. Accounts of one organization keep their order.
-     */
     static List<PendingHistoryImport> interleaveByOrganization(List<PendingHistoryImport> accounts) {
         Map<UUID, Deque<PendingHistoryImport>> byOrganization = new LinkedHashMap<>();
         for (PendingHistoryImport account : accounts) {
@@ -207,13 +182,11 @@ class MetaSyncJob {
         return interleaved;
     }
 
-    /** Everything since this account's last good sync, so a long gap is read in full and a quiet one costs a request. */
     private HistoryBounds boundsFor(PendingHistoryImport account) {
         Instant lastSyncedAt = store.lastSyncedAt(account.channel(), account.accountId()).orElse(null);
         return properties.bounds(properties.since(lastSyncedAt, clock.instant()));
     }
 
-    /** One sync run: the accounts still to read and its counts. */
     private static final class Run {
         final Queue<PendingHistoryImport> queue;
         final int total;

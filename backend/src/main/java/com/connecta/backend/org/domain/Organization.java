@@ -19,10 +19,9 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Organization {
-
     public static final int NAME_MAX_LENGTH = 100;
     public static final int SLUG_MAX_LENGTH = 60;
-    /** Lower-case words joined by single hyphens. Mirrors the organizations_slug_format check. */
+
     public static final String SLUG_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$";
 
     @Id
@@ -46,7 +45,6 @@ public class Organization {
         this.slug = slug;
     }
 
-    /** The slug is fixed for the life of the organization; only the display name changes. */
     public void rename(String newName) {
         this.name = newName.trim();
     }

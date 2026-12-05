@@ -13,20 +13,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Decides whether an agent may reply to a conversation now (policy service), from the customer's latest message:
- * within {@link #STANDARD_WINDOW} a plain response, then up to {@link #HUMAN_AGENT_WINDOW} with the HUMAN_AGENT tag
- * only when the channel's app approval flag is on, otherwise closed. Both ends are inclusive. Every send asks here
- * first, so a refused reply never reaches Meta and never stores a file.
- */
 @Service
 @RequiredArgsConstructor
 public class MessagingEligibilityService {
-
-    /** Meta's standard messaging window after the customer's last message. */
     static final Duration STANDARD_WINDOW = Duration.ofHours(24);
 
-    /** Meta's Human Agent window after the customer's last message, for approved apps. */
     static final Duration HUMAN_AGENT_WINDOW = Duration.ofDays(7);
 
     private static final String CLOSED_DETAIL = "The customer last wrote too long ago, so Meta no longer allows a "
@@ -38,7 +29,6 @@ public class MessagingEligibilityService {
     private final HumanAgentProperties humanAgent;
     private final Clock clock;
 
-    /** The current decision and when its window ends. Scoped by the conversation's organization. */
     @Transactional(readOnly = true)
     public ReplyWindow evaluate(Conversation conversation) {
         return messages.findLatestSentAt(conversation.getOrganization().getId(), conversation.getId(),
@@ -47,11 +37,6 @@ public class MessagingEligibilityService {
                 .orElse(ReplyWindow.NO_CUSTOMER_MESSAGE);
     }
 
-    /**
-     * The decision a send must use.
-     *
-     * @throws MessagingWindowClosedException the window is closed or the customer never wrote
-     */
     @Transactional(readOnly = true)
     public ReplyEligibility requireReplyAllowed(Conversation conversation) {
         ReplyEligibility eligibility = evaluate(conversation).eligibility();

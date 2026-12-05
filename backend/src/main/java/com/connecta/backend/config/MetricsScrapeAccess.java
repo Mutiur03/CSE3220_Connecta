@@ -12,14 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
-/**
- * Who may read /actuator/prometheus: an ADMIN (or above), or Prometheus presenting the shared scrape token in the
- * X-Scrape-Token header. Prometheus cannot sign in, and access tokens live minutes, so it needs a static secret.
- * A blank token disables the second way. Caddy never proxies /actuator, so the token is only usable on the
- * internal Docker network.
- */
 class MetricsScrapeAccess implements AuthorizationManager<RequestAuthorizationContext> {
-
     static final String HEADER = "X-Scrape-Token";
     private static final String ADMIN_AUTHORITY = Roles.AUTHORITY_PREFIX + Roles.ADMIN;
 

@@ -13,11 +13,9 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Runs before GlobalExceptionHandler, whose catch-all would otherwise answer these with a 500. */
 @RestControllerAdvice(basePackageClasses = InvitationController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class InvitationExceptionHandler {
-
     @ExceptionHandler(InvitationNotFoundException.class)
     ProblemDetail notFound(InvitationNotFoundException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());

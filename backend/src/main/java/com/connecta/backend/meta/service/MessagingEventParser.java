@@ -12,51 +12,28 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
-/**
- * The per-product parsing step of webhook intake: turns one payload entry's messaging events into
- * {@link NormalizedMessage}s. Messenger and Instagram send the same messaging shape, so one parser serves both;
- * the product is carried on each message. Events without a message id, or with neither text nor an attachment,
- * carry nothing to show and are skipped. Each attachment of a known type with an http(s) {@code payload.url} is
- * kept: media by its kind, an Instagram shared post ({@code ig_post}, its image), a shared reel or post link
- * ({@code share}, {@code ig_reel}, {@code reel}) or {@code story_mention} as a LINK titled for what it is.
- * Any other attachment only contributes the label used as text when the message has none. An edit
- * ({@code message_edit}) or an unsent message ({@code message.is_deleted}) is not a new message: it is read by
- * {@link #parseChanges} instead. Delivery and read receipts are read by {@link #parseReceipts}.
- */
 @Component
 public class MessagingEventParser {
-
     private static final String MESSAGING = "messaging";
     private static final String ATTACHMENTS = "attachments";
     private static final String NAME = "name";
     private static final String MESSAGE = "message";
     private static final String MID = "mid";
 
-    /** Meta's attachment types (Messenger and Instagram) that carry a media URL, by what they hold. */
     private static final Map<String, AttachmentKind> KINDS = Map.of(
             "image", AttachmentKind.IMAGE,
             "video", AttachmentKind.VIDEO,
             "audio", AttachmentKind.AUDIO,
             "file", AttachmentKind.FILE);
 
-    /**
-     * Instagram's attachment types that point at a post, reel or story rather than media, by their title. A reel's
-     * {@code payload.url} is an instagram.com page, not a video file, so it is a link too; the caption is never used.
-     */
     private static final Map<String, String> LINK_TITLES = Map.of(
             "share", NormalizedAttachment.SHARED_POST,
             "ig_reel", NormalizedAttachment.SHARED_POST,
             "reel", NormalizedAttachment.SHARED_POST,
             "story_mention", "Story mention");
 
-    /**
-     * Instagram's attachment types that are a picture under another type name, by their title. A regular post's
-     * {@code payload.url} is a signed CDN image (Instagram sends no post permalink), so it is an IMAGE: the mirror
-     * copies it before the signature expires. The caption ({@code title}) is never used.
-     */
     private static final Map<String, String> IMAGE_TITLES = Map.of("ig_post", NormalizedAttachment.SHARED_POST);
 
-    /** Instagram's view-once photo: the type carries no media, so it becomes a label. */
     private static final Map<String, String> EPHEMERAL_LABELS = Map.of("ephemeral",
             NormalizedMessage.DISAPPEARING_PHOTO);
 
@@ -68,7 +45,6 @@ public class MessagingEventParser {
         return messages;
     }
 
-    /** The edits and unsends in one payload entry, in Meta's order. Events without a message id are skipped. */
     public List<MessageChange> parseChanges(WebhookObject object, JsonNode entry) {
         List<MessageChange> changes = new ArrayList<>();
         for (JsonNode event : entry.path(MESSAGING)) {
@@ -77,11 +53,6 @@ public class MessagingEventParser {
         return changes;
     }
 
-    /**
-     * The delivery and read receipts in one payload entry, in Meta's order. Messenger sends {@code delivery} and
-     * {@code read} with a {@code watermark} (epoch milliseconds); Instagram sends {@code read} with the {@code mid}
-     * of the message seen. The customer is the sender. Events without a customer or a usable point are skipped.
-     */
     public List<StatusReceipt> parseReceipts(WebhookObject object, JsonNode entry) {
         List<StatusReceipt> receipts = new ArrayList<>();
         for (JsonNode event : entry.path(MESSAGING)) {
@@ -136,7 +107,7 @@ public class MessagingEventParser {
             return Optional.empty();
         }
         boolean echo = message.path("is_echo").asBoolean(false);
-        // An echo is a message the business sent, so the customer is the recipient; otherwise the sender.
+
         String peerId = echo ? event.path("recipient").path("id").asText("") : event.path("sender").path("id").asText("");
         if (peerId.isBlank()) {
             return Optional.empty();
@@ -147,7 +118,6 @@ public class MessagingEventParser {
                 disappearing));
     }
 
-    /** The text, or the label of the first kept attachment, or of the first sent one, or null when there is none. */
     private static String textOf(JsonNode message, List<NormalizedAttachment> kept) {
         if (message.hasNonNull("text") && !message.path("text").asText().isBlank()) {
             return message.path("text").asText();

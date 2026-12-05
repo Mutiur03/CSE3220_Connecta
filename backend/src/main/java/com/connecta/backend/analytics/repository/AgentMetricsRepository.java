@@ -13,21 +13,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/**
- * Per-member metrics for the agent report, read straight from the inbox and availability tables in two
- * queries (one page of rows, one count). Every table is filtered by organization_id. The range is
- * {@code [start, end)}; {@code now} closes a still-open availability interval.
- */
 @Repository
 @RequiredArgsConstructor
 public class AgentMetricsRepository {
-
-    /*
-     * One row per member on the page, sorted by name then id so paging is stable. "Started" matches the
-     * conversation report: a message in range and none before it. first_replies holds, per started
-     * conversation, the first outbound message after its first inbound one; the median is taken over
-     * the rows sent by the member.
-     */
     private static final String PAGE_SQL = """
             WITH members AS (
                 SELECT m.id, m.user_id, u.full_name, r.name AS role
@@ -103,7 +91,6 @@ public class AgentMetricsRepository {
 
     private final JdbcClient jdbc;
 
-    /** One page of the organization's members with their metrics for the range. */
     public Page<AgentMetricsRow> findAgentMetrics(UUID organizationId, ReportRange range, Instant now,
             Pageable pageable) {
         List<AgentMetricsRow> rows = jdbc.sql(PAGE_SQL)
@@ -119,7 +106,6 @@ public class AgentMetricsRepository {
         return new PageImpl<>(rows, pageable, total);
     }
 
-    /** The PostgreSQL driver binds OffsetDateTime as timestamptz; it has no mapping for Instant. */
     private static OffsetDateTime utc(Instant instant) {
         return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }

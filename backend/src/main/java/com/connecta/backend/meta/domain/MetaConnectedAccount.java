@@ -20,13 +20,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** A Meta account an organization connected (Instagram professional account). The token is stored encrypted. */
 @Entity
 @Table(name = "meta_connected_accounts")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MetaConnectedAccount implements ConnectedChannelAccount {
-
     public static final String PLATFORM_INSTAGRAM = "INSTAGRAM";
 
     @Id
@@ -49,40 +47,32 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
     @Column(name = "access_token_encrypted", nullable = false, columnDefinition = "TEXT")
     private String accessTokenEncrypted;
 
-    /** When the long-lived token expires; null when Meta did not say (rows connected before this was stored). */
     @Column(name = "token_expires_at")
     private Instant tokenExpiresAt;
 
-    /** When Meta rejected the token (expired or revoked); null while it works. A reconnect clears it. */
     @Column(name = "token_invalid_at")
     private Instant tokenInvalidAt;
 
-    /** The admin who connected the account. Null once that user is deleted. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "granted_by_user_id")
     private User grantedBy;
 
-    /** When the past conversations were last imported to the end of a run; null until one succeeded. */
     @Column(name = "history_imported_at")
     private Instant historyImportedAt;
 
-    /** Why the last import failed; null when none did or a later one succeeded. */
     @Enumerated(EnumType.STRING)
     @Column(name = "history_import_error", length = 16)
     private HistoryImportFailure historyImportError;
 
-    /** When the scheduled recent-message sync last finished without error; null until one did. */
     @Column(name = "last_synced_at")
     private Instant lastSyncedAt;
 
     @Column(name = "history_import_failed_at")
     private Instant historyImportFailedAt;
 
-    /** When a webhook last arrived for this connection; null until one does. */
     @Column(name = "last_webhook_at")
     private Instant lastWebhookAt;
 
-    /** When subscribing the app to this connection's message webhooks last failed; null while it is subscribed. */
     @Column(name = "webhook_subscription_failed_at")
     private Instant webhookSubscriptionFailedAt;
 
@@ -98,10 +88,6 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
         this.externalAccountId = externalAccountId;
     }
 
-    /**
-     * Stores a (re)connection: the new username, the encrypted token, its expiry and the admin who connected it.
-     * A reconnect gives a working token, so an earlier invalid mark is cleared.
-     */
     public void refresh(String username, String accessTokenEncrypted, Instant tokenExpiresAt, User grantedBy,
             Instant now) {
         this.username = username;
@@ -115,7 +101,6 @@ public class MetaConnectedAccount implements ConnectedChannelAccount {
         }
     }
 
-    /** Records the outcome of a webhook subscription: null when it succeeded, else when it failed. */
     public void recordWebhookSubscription(Instant failedAt) {
         this.webhookSubscriptionFailedAt = failedAt;
     }

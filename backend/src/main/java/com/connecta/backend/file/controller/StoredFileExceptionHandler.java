@@ -8,11 +8,9 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Stored file failures as problem details. Runs before GlobalExceptionHandler, whose catch-all would give a 500. */
 @RestControllerAdvice(basePackageClasses = StoredFileController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class StoredFileExceptionHandler {
-
     @ExceptionHandler(StoredFileNotFoundException.class)
     ProblemDetail notFound(StoredFileNotFoundException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());

@@ -21,16 +21,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * One hand-over of a conversation, kept as history and never changed. A null {@code fromMember} is the
- * first assignment, a null {@code toMember} an unassignment, and a null {@code assignedBy} an automatic one.
- */
 @Entity
 @Table(name = "conversation_assignments")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ConversationAssignment {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

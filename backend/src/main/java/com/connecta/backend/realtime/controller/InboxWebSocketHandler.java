@@ -21,20 +21,10 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Three client frames: {@code ping}, answered with {@code {"type":"pong"}}; a reply send
- * {@code {"type":"send","clientMessageId":"...","conversationId":"...","text":"..."}}, answered to this session
- * only with {@code send.ack} or {@code send.error} (see {@link SendReply}); and a command
- * {@code {"type":"command","id":"...","name":"...","args":{...}}}, answered to this session only with
- * {@code command.result} or {@code command.error} (see {@link CommandReply}). All count as activity. A frame above
- * the size cap closes the session with 1009, and any other frame is ignored. Everything else the server pushes goes
- * through {@link RealtimeSessionRegistry}.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class InboxWebSocketHandler extends TextWebSocketHandler {
-
     static final String PING = "ping";
     static final String PONG = "{\"type\":\"pong\"}";
     static final String SEND = "send";
@@ -49,7 +39,7 @@ public class InboxWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         RealtimeGrant grant = (RealtimeGrant) session.getAttributes().get(TicketHandshakeInterceptor.ATTR_GRANT);
-        // The decorator makes concurrent sends (a broadcast and a pong) safe and bounds a slow client.
+
         WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(session,
                 (int) properties.sendTimeLimit().toMillis(), properties.sendBufferSizeLimit());
         registry.register(safe, grant.organizationId(), grant.userId(), grant.sessionId());
@@ -77,7 +67,6 @@ public class InboxWebSocketHandler extends TextWebSocketHandler {
         });
     }
 
-    /** The frame as a JSON object, or empty for anything else (an unknown or malformed frame is ignored). */
     private Optional<JsonNode> parse(String payload) {
         try {
             return Optional.of(json.readTree(payload)).filter(JsonNode::isObject);

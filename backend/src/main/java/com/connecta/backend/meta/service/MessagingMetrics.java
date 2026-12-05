@@ -8,17 +8,9 @@ import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * The messaging meters in one place, so every tag value is a member of a small enum and none is ever free text,
- * an id, a token or a Graph error message. Meters: {@code messaging.send}, {@code meta.sync.runs},
- * {@code meta.sync.accounts}, {@code meta.sync.duration}, {@code meta.history.import},
- * {@code meta.history.import.duration}, {@code meta.token.refresh}, {@code meta.subscription.check} and
- * {@code meta.graph.backoff}. Webhook meters stay in the webhook classes.
- */
 @Component
 @RequiredArgsConstructor
 public class MessagingMetrics {
-
     static final String SEND = "messaging.send";
     static final String SYNC_RUNS = "meta.sync.runs";
     static final String SYNC_ACCOUNTS = "meta.sync.accounts";
@@ -29,11 +21,9 @@ public class MessagingMetrics {
     static final String SUBSCRIPTION_CHECK = "meta.subscription.check";
     static final String BACKOFF = "meta.graph.backoff";
 
-    /** How a send ended. */
     public enum SendOutcome {
         SENT, WINDOW_CLOSED, THROTTLED, TOKEN_REJECTED, FAILED, UNKNOWN;
 
-        /** Maps a send failure by its type only; the message is never read. */
         static SendOutcome of(RuntimeException failure) {
             if (failure instanceof MessagingWindowClosedException) {
                 return WINDOW_CLOSED;

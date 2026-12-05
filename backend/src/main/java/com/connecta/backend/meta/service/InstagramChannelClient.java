@@ -13,13 +13,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/**
- * Adapter: sends Instagram messages and attachments with the account token through the Instagram API. Instagram
- * delivers images, video and audio, not generic files.
- */
 @Component
 class InstagramChannelClient extends GraphMessagingClient {
-
     private static final String GRAPH_HOST = "https://graph.instagram.com/";
 
     private final MetaConnectedAccountRepository accounts;
@@ -31,7 +26,6 @@ class InstagramChannelClient extends GraphMessagingClient {
         this(accounts, cipher, tokens, properties, MetaRestClients.timed(http), metrics);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it. */
     InstagramChannelClient(MetaConnectedAccountRepository accounts, TokenCipher cipher, MetaTokenStore tokens,
             MetaProperties properties, RestClient.Builder restClients, MessagingMetrics metrics) {
         super(cipher, tokens, metrics);

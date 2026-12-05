@@ -27,16 +27,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Invitations to join an organization and their acceptance. Membership and role checks go through
- * {@link TenantAccessService}. An invitation is bound to one email: only the account with that email can
- * accept it, and anyone else gets the same 404 as for an unknown token.
- */
 @Service
 @RequiredArgsConstructor
 public class InvitationService {
-
-    /** Newest first, then by id so equal timestamps never swap places between pages. */
     private static final Sort NEWEST_FIRST = Sort.by("createdAt").descending().and(Sort.by("id"));
 
     private final InvitationRepository invitations;
@@ -49,9 +42,6 @@ public class InvitationService {
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
-    /**
-     * ADMIN of the organization. The invited role is ADMIN or AGENT, never above the caller's own. The raw token is returned here and nowhere else.
-     */
     @Transactional
     public InvitationCreatedResponse create(String subject, UUID organizationId, CreateInvitationRequest request) {
         Membership inviter = tenants.requireRole(organizationId, activeCaller.load(subject).getId(), Roles.ADMIN);
@@ -71,7 +61,6 @@ public class InvitationService {
         try {
             invitation = invitations.saveAndFlush(invitation);
         } catch (DataIntegrityViolationException e) {
-            // A concurrent invite for the same email hits the one-pending-per-email index.
             throw new DuplicateInvitationException();
         }
         events.publishEvent(new InvitationCreatedEvent(invitation.getId(), organizationId,
@@ -80,7 +69,6 @@ public class InvitationService {
         return new InvitationCreatedResponse(InvitationResponse.from(invitation), token.raw());
     }
 
-    /** ADMIN or above. Pending, accepted and revoked invitations, newest first. */
     @Transactional(readOnly = true)
     public PageResponse<InvitationResponse> list(String subject, UUID organizationId, int page, int size) {
         tenants.requireRole(organizationId, activeCaller.load(subject).getId(), Roles.ADMIN);
@@ -89,7 +77,6 @@ public class InvitationService {
         return PageResponse.from(found, InvitationResponse::from);
     }
 
-    /** ADMIN or above. Revoking an already revoked invitation does nothing; an accepted one is refused. */
     @Transactional
     public void revoke(String subject, UUID organizationId, UUID invitationId) {
         tenants.requireRole(organizationId, activeCaller.load(subject).getId(), Roles.ADMIN);
@@ -98,10 +85,6 @@ public class InvitationService {
         invitation.revoke();
     }
 
-    /**
-     * Any signed-in account whose email matches the invitation. Creates the membership with the invited
-     * role in the same transaction, so a failure leaves the invitation pending.
-     */
     @Transactional
     public OrganizationResponse accept(String subject, AcceptInvitationRequest request) {
         User invitee = activeCaller.load(subject);
@@ -118,7 +101,6 @@ public class InvitationService {
                     new Membership(invitation.getOrganization(), invitee, invitation.getRole()));
             return OrganizationResponse.from(membership);
         } catch (DataIntegrityViolationException e) {
-            // A concurrent accept of the same invitation creates the membership first.
             throw new AlreadyMemberException();
         }
     }

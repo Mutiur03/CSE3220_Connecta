@@ -11,14 +11,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Previews what sharing a product into a conversation would send. Any member of the organization may; the
- * conversation and the product are both loaded scoped to the organization, so another tenant's id reads as not found.
- */
 @Service
 @RequiredArgsConstructor
 public class ProductSharePreviewService {
-
     private final ConversationDetailService conversations;
     private final ProductService products;
     private final ProductImageService images;

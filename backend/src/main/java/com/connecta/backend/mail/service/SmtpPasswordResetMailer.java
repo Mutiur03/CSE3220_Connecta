@@ -3,9 +3,7 @@ package com.connecta.backend.mail.service;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
-/** Sends the password reset link as a plain-text email through an SMTP server. */
 public class SmtpPasswordResetMailer implements PasswordResetMailer {
-
     private final JavaMailSender sender;
     private final String from;
     private final String validFor;

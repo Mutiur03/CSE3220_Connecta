@@ -4,11 +4,9 @@ import com.connecta.backend.inbox.service.ConversationDetailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** {@code {conversationId}}: the thread header, as {@code GET .../conversations/{id}}. Any member. */
 @Component
 @RequiredArgsConstructor
 public class GetConversationCommand implements RealtimeCommand {
-
     static final String NAME = "conversation.get";
 
     private final ConversationDetailService conversations;

@@ -12,13 +12,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/**
- * Adapter: reads an Instagram user's name and picture with the account token (Graph {@code GET /{igsid}?fields=name,username,profile_pic}).
- * Instagram often has no name for a person, so the username is the fallback.
- */
 @Component
 class InstagramCustomerProfileClient extends GraphCustomerProfileClient {
-
     private static final String GRAPH_HOST = "https://graph.instagram.com/";
 
     private final MetaConnectedAccountRepository accounts;
@@ -32,7 +27,6 @@ class InstagramCustomerProfileClient extends GraphCustomerProfileClient {
                 RestClient.builder().requestFactory(MessengerCustomerProfileClient.timeouts(lookup)));
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it. */
     InstagramCustomerProfileClient(MetaConnectedAccountRepository accounts, TokenCipher cipher,
             MetaProperties properties, RestClient.Builder restClients) {
         this.accounts = accounts;

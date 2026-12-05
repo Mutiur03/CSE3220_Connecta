@@ -4,11 +4,9 @@ import com.connecta.backend.share.service.ProductShareSearchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** {@code {conversationId, q, page, size}}: products to share in the thread, as {@code GET .../product-search}. Any member. */
 @Component
 @RequiredArgsConstructor
 public class SearchShareProductsCommand implements RealtimeCommand {
-
     static final String NAME = "products.search";
 
     private final ProductShareSearchService search;

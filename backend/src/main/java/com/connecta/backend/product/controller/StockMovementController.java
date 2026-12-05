@@ -24,15 +24,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- * Role rules (checked by StockMovementService through TenantAccessService): any member of the organization
- * may record and read stock movements. A non-member or another tenant's id is 404.
- */
 @RestController
 @Tag(name = "Stock movements", description = "Receive, issue and adjust product stock, with its history")
 @RequiredArgsConstructor
 public class StockMovementController {
-
     private final StockMovementService stockMovements;
 
     @Operation(summary = "Record a stock movement: RECEIVE or ISSUE a quantity, or ADJUST to a level (any member)",

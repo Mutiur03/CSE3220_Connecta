@@ -25,14 +25,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The signed-in user's devices. Any authenticated user, own sessions only (default-deny URL rule). */
 @RestController
 @Tag(name = "Sessions", description = "List and revoke the caller's signed-in devices")
 @RequestMapping("/api/auth/sessions")
 @RequiredArgsConstructor
 @SecurityRequirement(name = "bearerAuth")
 public class SessionController {
-
     private final SessionService sessions;
 
     @Operation(summary = "List my active sessions, most recently used first")
@@ -68,7 +66,6 @@ public class SessionController {
         sessions.revokeOthers(UUID.fromString(jwt.getSubject()), currentSession(jwt));
     }
 
-    // A token minted before sessions existed has no sid: current is then unknown and revokeOthers revokes nothing.
     private static UUID currentSession(Jwt jwt) {
         return TokenService.sessionId(jwt);
     }

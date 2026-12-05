@@ -30,17 +30,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- * Role rules: reads need any membership of the organization; create, update and delete need ADMIN of it.
- * The URL rules sit in SecurityConfig (writes need ADMIN) and the service checks the organization role.
- * A non-member gets 404, an AGENT writing gets 403.
- */
 @RestController
 @Tag(name = "Product categories", description = "Groups of products inside one organization")
 @RequestMapping("/api/organizations/{organizationId}/product-categories")
 @RequiredArgsConstructor
 public class ProductCategoryController {
-
     private final ProductCategoryService categories;
 
     @Operation(summary = "List the organization's product categories, by name (any member)",

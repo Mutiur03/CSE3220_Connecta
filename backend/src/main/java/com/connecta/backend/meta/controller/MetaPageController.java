@@ -28,17 +28,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rules: listing, connecting and disconnecting Pages need ADMIN of the organization. The URL rule in SecurityConfig requires
- * the ADMIN role and the service checks the organization role. A non-member gets 404, an AGENT gets 403, a Page
- * outside the Meta grant gets 422.
- */
 @RestController
 @Tag(name = "Meta connection", description = "Facebook Pages connected to an organization for Messenger")
 @RequestMapping("/api/organizations/{organizationId}/meta/pages")
 @RequiredArgsConstructor
 class MetaPageController {
-
     private final MetaPageService pages;
 
     @Operation(summary = "List the organization's connected Facebook Pages, by name (ADMIN of the organization)",

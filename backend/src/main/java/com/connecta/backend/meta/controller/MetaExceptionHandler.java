@@ -17,17 +17,11 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/**
- * Maps the Meta connection failures to problem details. The bodies are generic: Meta's error text and any token
- * never reach the client; the adapter logs what it needs. Ordered first so it wins over the catch-all in
- * GlobalExceptionHandler for these types.
- */
 @RestControllerAdvice(assignableTypes = {
     MetaAuthorizationController.class, MetaPageController.class, InstagramConnectionController.class,
     MetaWebhookController.class, MetaUserCallbackController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class MetaExceptionHandler {
-
     @ExceptionHandler(MetaNotConfiguredException.class)
     ProblemDetail notConfigured(MetaNotConfiguredException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());

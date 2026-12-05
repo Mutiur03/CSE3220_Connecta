@@ -18,13 +18,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** A Meta message an organization has already received; the record that makes redelivery harmless. */
 @Entity
 @Table(name = "meta_processed_messages")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MetaProcessedMessage {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

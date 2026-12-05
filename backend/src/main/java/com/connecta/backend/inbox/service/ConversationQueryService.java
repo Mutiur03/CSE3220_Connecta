@@ -26,16 +26,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The inbox list of one organization. Any member (ADMIN or AGENT) reads; a non-member or an unknown
- * organization reads as not found. The page is one query; customers and last messages are then loaded for the
- * whole page in one query each, so the list never costs one query per row.
- */
 @Service
 @RequiredArgsConstructor
 public class ConversationQueryService {
-
-    /** Most recent message first, conversations without messages last, ties broken by id. */
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("lastMessageAt").nullsLast(),
             Sort.Order.asc("id"));
 
@@ -67,7 +60,6 @@ public class ConversationQueryService {
         return new UnreadCountResponse(conversations.countByOrganizationIdAndUnreadTrue(organizationId));
     }
 
-    /** Presence is an in-memory lookup, so this costs no query per row. */
     private boolean isAssigneeOnline(UUID organizationId, Conversation conversation) {
         Membership assignee = conversation.getAssignee();
         return assignee != null && presence.isOnline(organizationId, assignee.getUser().getId());

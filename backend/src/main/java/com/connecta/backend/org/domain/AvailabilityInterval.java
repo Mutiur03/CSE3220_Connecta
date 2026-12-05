@@ -15,13 +15,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** One stretch of time a member was AVAILABLE. Open (no end) while they still are. */
 @Entity
 @Table(name = "availability_intervals")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AvailabilityInterval {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -40,7 +38,6 @@ public class AvailabilityInterval {
     @Column(name = "ended_at")
     private Instant endedAt;
 
-    /** Last moment the member was known to be connected; where a restart closes a still-open interval. */
     @Column(name = "last_seen_at")
     private Instant lastSeenAt;
 
@@ -51,7 +48,6 @@ public class AvailabilityInterval {
         this.lastSeenAt = startedAt;
     }
 
-    /** Records a sighting; an earlier time than the one already known is ignored. */
     public void touch(Instant seenAt) {
         if (lastSeenAt == null || seenAt.isAfter(lastSeenAt)) {
             lastSeenAt = seenAt;

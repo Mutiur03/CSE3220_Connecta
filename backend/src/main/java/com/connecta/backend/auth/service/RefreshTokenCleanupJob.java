@@ -9,15 +9,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Deletes refresh tokens that expired long ago. Revoked rows are kept until they expire (plus the grace
- * period) because reuse detection needs them; once expired they can no longer be replayed.
- */
 @Component
 @Slf4j
 @RequiredArgsConstructor
 public class RefreshTokenCleanupJob {
-
     static final Duration GRACE_PERIOD = Duration.ofDays(30);
 
     private final RefreshTokenRepository tokens;

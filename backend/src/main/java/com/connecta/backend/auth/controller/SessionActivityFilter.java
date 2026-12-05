@@ -16,15 +16,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Marks the caller's session as active on every authenticated request, so "last active" is not only the time of
- * the last token refresh. Runs after the bearer token is checked. Never fails the request: a lost timestamp
- * is logged and the request goes on.
- */
 @Slf4j
 @RequiredArgsConstructor
 public class SessionActivityFilter extends OncePerRequestFilter {
-
     private final SessionService sessions;
 
     @Override

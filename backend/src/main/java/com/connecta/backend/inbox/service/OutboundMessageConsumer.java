@@ -14,27 +14,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-/**
- * Sends the replies the broker delivers, one shard at a time (consumer of the producer-consumer queue; the
- * listeners are registered by {@code OutboundQueueConfig}, one consumer thread per shard). A message is only a
- * reply id: {@link #handle} claims it from {@link OutboundMessageQueue} (a reply that is not QUEUED, not due or
- * behind an earlier unsent one is skipped) and calls Meta through the channel adapter. Then, forward only:
- * <ul>
- * <li>accepted: SENT with Meta's id;</li>
- * <li>certainly not delivered and worth another try (throttled, or Meta unreachable): QUEUED again, due after a
- * wait chosen by {@link OutboundRetryPolicy}, until its attempt limit, then FAILED;</li>
- * <li>refused for good (window closed, token rejected, bad recipient): FAILED with the reason, and a stored
- * attachment file is deleted;</li>
- * <li>unknown (the request may have reached Meta): UNCERTAIN, and never sent again.</li>
- * </ul>
- * A reply is acknowledged whatever happens, so the broker never redelivers in a loop: a result that could not be
- * stored leaves the reply SENDING, which the sweeper turns into UNCERTAIN. Logs ids and exception classes only.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class OutboundMessageConsumer {
-
     private final OutboundMessageQueue queue;
     private final ChannelClientFactory channels;
     private final AttachmentChannelClientFactory attachmentChannels;
@@ -44,7 +27,6 @@ public class OutboundMessageConsumer {
     private final OutboundDeliveryMetrics metrics;
     private final Clock clock;
 
-    /** The broker's entry point: a malformed or failing message is logged and acknowledged, never redelivered. */
     public void onMessage(String messageId) {
         try {
             handle(UUID.fromString(messageId));
@@ -56,7 +38,6 @@ public class OutboundMessageConsumer {
         }
     }
 
-    /** Claims and sends one reply. Returns false when it was not taken. */
     public boolean handle(UUID messageId) {
         Optional<OutboundJob> claimed = queue.claim(messageId, clock.instant());
         claimed.ifPresent(job -> {
@@ -66,7 +47,6 @@ public class OutboundMessageConsumer {
         return claimed.isPresent();
     }
 
-    /** First claim only: after a retry the extra wait is part of the delivery time, recorded at the end. */
     private void recordQueueWait(OutboundJob job) {
         if (job.attempt() == 1 && job.queuedAt() != null) {
             metrics.queueWaited(Duration.between(job.queuedAt(), clock.instant()));
@@ -96,11 +76,6 @@ public class OutboundMessageConsumer {
         storeSent(job, externalId);
     }
 
-    /**
-     * Meta accepted the reply. If that cannot be stored (for example Meta's id is already on another row), the reply
-     * becomes UNCERTAIN at once instead of staying SENDING until the sweeper's timeout, which would hold every reply
-     * behind it. It is not sent again either way. If even that update fails, the sweeper is still the net.
-     */
     private void storeSent(OutboundJob job, String externalId) {
         try {
             if (queue.markSent(job, externalId)) {
@@ -154,7 +129,6 @@ public class OutboundMessageConsumer {
         }
     }
 
-    /** The file is not needed any more; a failed delete only leaves an orphan, which is logged. */
     private void deleteFile(OutboundJob job) {
         try {
             files.delete(job.organizationId(), job.attachmentFileId());

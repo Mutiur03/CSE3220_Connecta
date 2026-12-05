@@ -35,18 +35,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- * Role rules (checked by InvitationService through TenantAccessService): create, list and revoke need
- * ADMIN of that organization, and an invitation can only grant ADMIN or AGENT.
- * Accept needs only a signed-in account whose email matches the invitation. Preview and accept-new are public
- * by design: the invitation token is the credential. Anyone else gets 403 (role too low) or 404 (not a
- * member, or no matching invitation).
- */
 @RestController
 @Tag(name = "Invitations", description = "Invite people to an organization and accept invitations")
 @RequiredArgsConstructor
 public class InvitationController {
-
     private final InvitationService invitations;
     private final InvitationSignupService signups;
 

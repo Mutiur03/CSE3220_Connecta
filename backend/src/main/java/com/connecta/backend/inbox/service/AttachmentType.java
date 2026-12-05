@@ -7,11 +7,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-/**
- * The file types an agent may send. A file is accepted only when its declared content type is on this list AND
- * its leading bytes match that type, so a renamed executable or HTML page is never stored or served. The first
- * content type of each entry is the canonical one that is stored; the others are aliases browsers send.
- */
 public enum AttachmentType {
     JPEG(AttachmentKind.IMAGE, bytes -> startsWith(bytes, 0, 0xFF, 0xD8, 0xFF), "image/jpeg", "image/jpg"),
     PNG(AttachmentKind.IMAGE, bytes -> startsWith(bytes, 0, 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A),
@@ -41,12 +36,10 @@ public enum AttachmentType {
         return kind;
     }
 
-    /** The content type the file is stored and served with. */
     public String contentType() {
         return contentTypes.get(0);
     }
 
-    /** The type the declared content type names, when the bytes really are that type. Empty otherwise. */
     public static Optional<AttachmentType> detect(String declaredContentType, byte[] bytes) {
         String declared = normalize(declaredContentType);
         return Arrays.stream(values())
@@ -54,11 +47,6 @@ public enum AttachmentType {
                 .findFirst();
     }
 
-    /**
-     * The type of a downloaded file that must be of {@code kind}: the declared type when the bytes match it and it
-     * is of that kind, else the first allowed type of that kind whose signature the bytes match (a CDN often sends
-     * application/octet-stream, or video/mp4 for a voice note). Empty when no allowed type fits.
-     */
     public static Optional<AttachmentType> resolve(String declaredContentType, AttachmentKind kind, byte[] bytes) {
         return detect(declaredContentType, bytes).filter(type -> type.kind == kind)
                 .or(() -> Arrays.stream(values())
@@ -75,18 +63,15 @@ public enum AttachmentType {
         return type.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** An ISO base media file (MP4, M4A): the first box is "ftyp". */
     private static boolean isIsoMedia(byte[] bytes) {
         return startsWith(bytes, 4, 'f', 't', 'y', 'p');
     }
 
-    /** An MPEG audio frame header: 11 sync bits, then a layer that is not the reserved 00. */
     private static boolean isMpegFrame(byte[] bytes) {
         return bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xE0) == 0xE0
                 && (bytes[1] & 0x06) != 0;
     }
 
-    /** An AAC ADTS frame header: 12 sync bits, then layer 00. */
     private static boolean isAdtsFrame(byte[] bytes) {
         return bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xF6) == 0xF0;
     }

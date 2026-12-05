@@ -31,15 +31,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- * Role rules (checked by ProductService through TenantAccessService). Reads need any membership of the
- * organization. Create, update and delete need ADMIN of it. A non-member or another tenant's id is 404.
- */
 @RestController
 @Tag(name = "Products", description = "The product catalog of an organization")
 @RequiredArgsConstructor
 public class ProductController {
-
     private final ProductService products;
 
     @Operation(summary = "List the organization's products by name; filter with q (name or SKU), categoryId, stockStatus (any member)",

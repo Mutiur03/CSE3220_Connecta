@@ -21,13 +21,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** A customer account on one channel, as seen by one organization. */
 @Entity
 @Table(name = "participants")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Participant {
-
     public static final int DISPLAY_NAME_MAX_LENGTH = 150;
     public static final int PROFILE_PICTURE_URL_MAX_LENGTH = 2048;
     private static final String HTTPS_PREFIX = "https://";
@@ -73,7 +71,6 @@ public class Participant {
         return displayName == null || displayName.isBlank();
     }
 
-    /** Sets the name only when none is stored yet (never overwrites); true when it was set. */
     public boolean nameIfAbsent(String name) {
         if (!isNameless() || name == null || name.isBlank()) {
             return false;
@@ -84,26 +81,17 @@ public class Participant {
         return true;
     }
 
-    /** True for an https URL of a sane length: the only kind of picture link we store and hand to browsers. */
     public static boolean isStorablePictureUrl(String url) {
         return url != null && url.length() <= PROFILE_PICTURE_URL_MAX_LENGTH
                 && url.length() > HTTPS_PREFIX.length()
                 && url.regionMatches(true, 0, HTTPS_PREFIX, 0, HTTPS_PREFIX.length());
     }
 
-    /**
-     * True when a profile lookup is due: no name, never looked up, or the last lookup is {@code ttl} old or older
-     * (Meta picture URLs are signed and expire, and people change pictures).
-     */
     public boolean needsProfileRefresh(Instant now, Duration ttl) {
         return isNameless() || profilePictureFetchedAt == null
                 || !profilePictureFetchedAt.plus(ttl).isAfter(now);
     }
 
-    /**
-     * Records a successful lookup: the name only if none is stored, the picture replaced when a valid new one came
-     * (an old one is kept when Meta sent none), and the lookup time. True when the name or picture changed.
-     */
     public boolean applyProfile(String name, String pictureUrl, Instant now) {
         boolean changed = nameIfAbsent(name);
         if (isStorablePictureUrl(pictureUrl) && !pictureUrl.equals(profilePictureUrl)) {

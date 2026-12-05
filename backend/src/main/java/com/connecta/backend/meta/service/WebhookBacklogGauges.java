@@ -9,17 +9,9 @@ import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-/**
- * Gauges of the webhook queue: {@code meta.webhook.backlog.size} (pending events) and
- * {@code meta.webhook.backlog.age.seconds} (age of the oldest pending one, 0 when none). Pending means neither
- * processed nor failed, so a given-up event does not keep the age growing (it shows in
- * {@code meta.webhook.processing{result=failed}}). Both read one snapshot that is refreshed at most every
- * {@link #TTL}, so a scrape costs at most two indexed queries per interval, however many scrapers there are.
- */
 @Slf4j
 @Component
 public class WebhookBacklogGauges {
-
     static final String SIZE = "meta.webhook.backlog.size";
     static final String AGE = "meta.webhook.backlog.age.seconds";
     static final Duration TTL = Duration.ofSeconds(15);

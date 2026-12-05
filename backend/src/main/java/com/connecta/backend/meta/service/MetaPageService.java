@@ -35,21 +35,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Connects an organization's Facebook Pages for Messenger, using the Meta grant stored by
- * {@link MetaAuthorizationService}. An ADMIN picks Pages from the ones the grant includes; each is subscribed to
- * messages and message echoes, then stored with its Page token encrypted.
- *
- * <p>Tenant rule: every call runs {@link TenantAccessService#requireRole} for ADMIN. Nothing is saved until every
- * Page is subscribed, so a Meta failure leaves no half-connected Pages in the database; the Pages this call already
- * subscribed are unsubscribed again unless some organization has them connected, so none stays subscribed at Meta
- * without a row here.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MetaPageService {
-
     private static final Sort BY_NAME = Sort.by("pageName").ascending().and(Sort.by("id"));
 
     private final MetaProperties properties;
@@ -62,7 +51,6 @@ public class MetaPageService {
     private final Clock clock;
     private final ApplicationEventPublisher publisher;
 
-    /** The organization's connected Pages, by name. Never includes a token. */
     @Transactional(readOnly = true)
     public Page<MetaConnectedPage> connectedPages(String subject, UUID organizationId, int page, int size) {
         User caller = callers.load(subject);
@@ -70,10 +58,6 @@ public class MetaPageService {
         return pages.findByOrganizationId(organizationId, PageRequest.of(page, size, BY_NAME));
     }
 
-    /**
-     * The Pages the stored grant includes, by name, each marked connected or not. Without a grant there are none,
-     * so the connect screen can ask the admin to connect Facebook first. Never includes a token.
-     */
     @Transactional(readOnly = true)
     public List<MetaAvailablePage> availablePages(String subject, UUID organizationId) {
         User caller = callers.load(subject);
@@ -91,10 +75,6 @@ public class MetaPageService {
                 .toList();
     }
 
-    /**
-     * Connects the chosen Pages. Every id must be in the stored grant, or the whole request is refused with
-     * {@link MetaPageNotAllowedException}. Reconnecting a Page replaces its stored token.
-     */
     public List<MetaConnectedPage> connect(String subject, UUID organizationId, Collection<String> pageIds) {
         User caller = callers.load(subject);
         Membership membership = tenants.requireRole(organizationId, caller.getId(), Roles.ADMIN);
@@ -112,11 +92,6 @@ public class MetaPageService {
                 .toList();
     }
 
-    /**
-     * Subscribes every Page. When one fails, the Pages subscribed before it are unsubscribed again (unless an
-     * organization has them connected, so a working connection is never cut), then the failure is rethrown. A
-     * failed clean-up is logged and attached to it as suppressed.
-     */
     private void subscribeAll(Set<String> pageIds, Map<String, MetaPage> granted) {
         List<String> subscribed = new ArrayList<>();
         try {
@@ -142,12 +117,6 @@ public class MetaPageService {
         }
     }
 
-    /**
-     * Disconnects a Page: unsubscribes the app from its webhooks at Meta, then deletes the row and its token. The
-     * subscription is per Page, not per organization, so it is kept while another organization has the Page
-     * connected. The unsubscribe is best effort (a revoked token cannot do it): a Meta failure is logged and the
-     * Page is still removed. Conversations stay; the foreign key clears their link to the Page.
-     */
     public void disconnect(String subject, UUID organizationId, UUID connectionId) {
         User caller = callers.load(subject);
         tenants.requireRole(organizationId, caller.getId(), Roles.ADMIN);
@@ -164,7 +133,6 @@ public class MetaPageService {
         pages.delete(page);
     }
 
-    /** The Pages the stored grant includes, keyed by Page id. A missing grant includes none. */
     private Map<String, MetaPage> grantedPages(UUID organizationId) {
         MetaAuthorization grant = authorizations.findByOrganizationId(organizationId)
                 .orElseThrow(MetaPageNotAllowedException::new);

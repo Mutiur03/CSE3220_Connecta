@@ -6,14 +6,9 @@ import com.connecta.backend.realtime.dto.UploadSlotResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * {@code {conversationId}}: a slot to put one file into before sending it as a reply (see {@link PendingUploads}).
- * Any member of the organization; another organization's conversation is NOT_FOUND.
- */
 @Component
 @RequiredArgsConstructor
 public class ReserveUploadCommand implements RealtimeCommand {
-
     static final String NAME = "attachments.upload-slot";
 
     private final ConversationDetailService conversations;

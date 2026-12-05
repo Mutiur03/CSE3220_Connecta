@@ -13,16 +13,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The browser is sent here by Meta, so it carries no access token. It is public in SecurityConfig and protected
- * by the signed, expiring state. On success or failure the browser is sent back to the Integrations page.
- */
 @RestController
 @Tag(name = "Meta connection", description = "Meta's redirect after the admin approves the connection")
 @RequestMapping(MetaAuthorizationService.CALLBACK_PATH)
 @RequiredArgsConstructor
 class MetaOAuthCallbackController {
-
     private final MetaAuthorizationService authorizations;
     private final FrontendProperties frontend;
 

@@ -9,14 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** How many open conversations each member holds. Other features ask here instead of the repository. */
 @Service
 @RequiredArgsConstructor
 public class ConversationWorkloadService {
-
     private final ConversationRepository conversations;
 
-    /** Open conversations per member of the organization, one grouped query. Members with none map to 0. */
     @Transactional(readOnly = true)
     public Map<UUID, Long> openCounts(UUID organizationId, Collection<UUID> membershipIds) {
         Map<UUID, Long> counts = new HashMap<>();

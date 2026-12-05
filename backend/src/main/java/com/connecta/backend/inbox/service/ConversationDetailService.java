@@ -19,14 +19,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Reads and updates one conversation. Any member of the organization (ADMIN or AGENT) may do both. Every
- * lookup is scoped by organization, so another tenant's conversation id reads as not found.
- */
 @Service
 @RequiredArgsConstructor
 public class ConversationDetailService {
-
     private final ConversationRepository conversations;
     private final ConversationParticipantRepository participants;
     private final TenantAccessService tenants;
@@ -40,10 +35,6 @@ public class ConversationDetailService {
         return detail(find(subject, organizationId, conversationId));
     }
 
-    /**
-     * Any status may move to any other, so a closed conversation can be reopened. Closing records the caller
-     * and the time for the agent reports.
-     */
     @Transactional
     public ConversationDetailResponse updateStatus(String subject, UUID organizationId, UUID conversationId,
             ConversationStatus status) {
@@ -55,7 +46,6 @@ public class ConversationDetailService {
         return result;
     }
 
-    /** Marks the conversation read or unread for the whole team. Any member may. */
     @Transactional
     public void updateReadState(String subject, UUID organizationId, UUID conversationId, boolean unread) {
         Conversation conversation = find(subject, organizationId, conversationId);
@@ -64,10 +54,6 @@ public class ConversationDetailService {
         events.publishEvent(new ConversationUpdatedEvent(organizationId, conversationId));
     }
 
-    /**
-     * The conversation, when the caller is a member of the organization and the conversation belongs to it.
-     * Other features (for example sending a reply) load a conversation through this method.
-     */
     @Transactional(readOnly = true)
     public Conversation find(String subject, UUID organizationId, UUID conversationId) {
         return find(activeCaller.load(subject), organizationId, conversationId);

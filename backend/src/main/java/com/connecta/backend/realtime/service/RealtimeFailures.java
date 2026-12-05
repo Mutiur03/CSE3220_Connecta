@@ -25,12 +25,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.security.access.AccessDeniedException;
 
-/**
- * Turns what a service threw into the socket's error code, the way the exception handlers turn it into an HTTP
- * status for REST. Shared by replies and commands, so one exception means the same code everywhere.
- */
 final class RealtimeFailures {
-
     static final String NOT_FOUND_DETAIL = "Not found";
     static final String UNAVAILABLE_DETAIL = "That did not work, try again";
 
@@ -53,7 +48,6 @@ final class RealtimeFailures {
     private RealtimeFailures() {
     }
 
-    /** The code for a known failure; anything else is UNAVAILABLE (and worth a log line by the caller). */
     static RealtimeErrorCode codeOf(RuntimeException e) {
         return CODES.entrySet().stream()
                 .filter(entry -> entry.getValue().stream().anyMatch(type -> type.isInstance(e)))
@@ -62,7 +56,6 @@ final class RealtimeFailures {
                 .orElse(RealtimeErrorCode.UNAVAILABLE);
     }
 
-    /** What the client may show: the service's own wording, except where it could leak or is not written for it. */
     static String detailOf(RealtimeErrorCode code, RuntimeException e) {
         return switch (code) {
             case NOT_FOUND -> NOT_FOUND_DETAIL;
@@ -72,7 +65,6 @@ final class RealtimeFailures {
         };
     }
 
-    /** Seconds until a RATE_LIMITED caller may try again, else null. */
     static Long retryAfterSeconds(RuntimeException e) {
         return e instanceof SendRateLimitedException limited ? Math.max(1, limited.retryAfter().toSeconds()) : null;
     }

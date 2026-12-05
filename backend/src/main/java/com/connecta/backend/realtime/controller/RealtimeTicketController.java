@@ -18,16 +18,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: any member of the organization (ADMIN or AGENT). The URL rule is "authenticated"; the service
- * checks the membership. A non-member and an unknown organization both get 404.
- */
 @RestController
 @Tag(name = "Realtime", description = "Tickets for the live inbox WebSocket")
 @RequestMapping("/api/organizations/{organizationId}/realtime/tickets")
 @RequiredArgsConstructor
 public class RealtimeTicketController {
-
     private final RealtimeTicketService tickets;
 
     @Operation(summary = "Get a single-use ticket to open /ws/inbox (any member)",

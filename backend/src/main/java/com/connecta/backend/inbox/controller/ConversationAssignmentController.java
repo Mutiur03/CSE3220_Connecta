@@ -24,16 +24,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: ADMIN of the organization (OWNER inherits), stated in SecurityConfig and on the service. An AGENT
- * gets 403. An unknown conversation, another tenant's conversation or member and a non-member get 404.
- */
 @RestController
 @Tag(name = "Conversation assignment", description = "Hand a conversation to a member and read the history")
 @RequestMapping("/api/organizations/{organizationId}/conversations/{conversationId}")
 @RequiredArgsConstructor
 public class ConversationAssignmentController {
-
     private final ConversationAssignmentService assignments;
 
     @Operation(summary = "Assign, reassign or unassign (membershipId null) a conversation (ADMIN)",

@@ -5,11 +5,9 @@ import com.connecta.backend.inbox.domain.ConversationStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** {@code {conversationId, status}}: closes or reopens, as {@code PATCH .../conversations/{id}}. Any member. */
 @Component
 @RequiredArgsConstructor
 public class UpdateConversationStatusCommand implements RealtimeCommand {
-
     static final String NAME = "conversation.status";
 
     private final ConversationDetailService conversations;

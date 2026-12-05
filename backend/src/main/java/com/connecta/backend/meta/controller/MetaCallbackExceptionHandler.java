@@ -16,16 +16,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/**
- * The callbacks are opened by the browser, so a failure must not show a JSON body. Each failure sends the admin
- * back to the Integrations page with an error code the page shows as a message. The organization comes from the
- * state, read without checking its signature: it only chooses which page to return to, and the page enforces access.
- */
 @RestControllerAdvice(assignableTypes = {MetaOAuthCallbackController.class, InstagramOAuthCallbackController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RequiredArgsConstructor
 class MetaCallbackExceptionHandler {
-
     private static final String STATE = "state";
 
     private final FrontendProperties frontend;

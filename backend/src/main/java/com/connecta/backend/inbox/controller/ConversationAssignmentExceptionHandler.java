@@ -11,11 +11,9 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Assignment failures as problem details: 404 for unknown or foreign ids, 422 for a rule that blocks it. */
 @RestControllerAdvice(basePackageClasses = ConversationAssignmentController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class ConversationAssignmentExceptionHandler {
-
     @ExceptionHandler({ConversationNotFoundException.class, MemberNotFoundException.class})
     ProblemDetail notFound(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());

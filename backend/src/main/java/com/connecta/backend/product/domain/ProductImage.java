@@ -17,13 +17,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Metadata of one product image. The bytes live in the object store under {@code objectKey}. */
 @Entity
 @Table(name = "product_images")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProductImage {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

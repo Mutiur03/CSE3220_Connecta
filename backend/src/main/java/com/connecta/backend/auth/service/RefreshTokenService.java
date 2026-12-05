@@ -21,22 +21,16 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Opaque, random, single-use refresh tokens. Only a SHA-256 hash is stored. Each use rotates the
- * token; presenting an already-used token means it leaked, so every session of that user is revoked.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class RefreshTokenService {
-
-    /** A freshly issued raw token, the user it belongs to and the session (device) it continues. */
     public record Issued(User user, String rawToken, UUID sessionId) {
     }
 
     private static final int TOKEN_BYTES = 32;
     private static final String HASH_ALGORITHM = "SHA-256";
-    /** A replay this soon after rotation is a race between concurrent requests, not a stolen token. */
+
     private static final Duration ROTATION_GRACE = Duration.ofSeconds(10);
 
     private final RefreshTokenRepository tokens;
@@ -46,7 +40,6 @@ public class RefreshTokenService {
     private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
-    /** Starts a new session (a login). */
     @Transactional
     public Issued issue(User user, ClientInfo client) {
         return issue(user, UUID.randomUUID(), client);
@@ -63,16 +56,12 @@ public class RefreshTokenService {
         return new Issued(user, raw, sessionId);
     }
 
-    // noRollbackFor: the revocations below must be committed even though we then reject the request.
     @Transactional(noRollbackFor = InvalidTokenException.class)
     public Issued rotate(String rawToken, ClientInfo client) {
         Instant now = clock.instant();
         RefreshToken stored = tokens.findByTokenHash(hash(rawToken)).orElseThrow(InvalidTokenException::new);
         User user = stored.getUser();
         if (stored.isRevoked()) {
-            // Only a rotated token was ever handed on, so only its replay means a leak. A token revoked by
-            // logout, "sign out this device" or a password change has no successor: a plain rejection,
-            // so a signed-out device cannot take the user's other sessions down with it.
             if (wasRotated(stored)) {
                 if (stored.getRevokedAt().plus(ROTATION_GRACE).isAfter(now)) {
                     throw new RefreshTokenJustRotatedException();
@@ -86,13 +75,12 @@ public class RefreshTokenService {
             stored.revoke(now);
             throw new InvalidTokenException();
         }
-        // Atomic: of several requests carrying this token at once, exactly one gets past here. The others
-        // would each have issued a successor, leaving extra live tokens that show up as duplicate devices.
+
         if (tokens.claim(stored.getId(), now) == 0) {
             throw new RefreshTokenJustRotatedException();
         }
         stored.revoke(now);
-        // Heals sessions that already hold orphan tokens from an earlier race.
+
         tokens.revokeLiveOfSession(stored.getSessionId(), now);
         return issue(user, stored.getSessionId(), client);
     }
@@ -102,7 +90,6 @@ public class RefreshTokenService {
                 token.getSessionId(), token.getCreatedAt(), token.getId());
     }
 
-    /** Logout. Unknown or already revoked tokens are ignored, so it is safe to call twice. */
     @Transactional
     public void revoke(String rawToken) {
         tokens.findByTokenHash(hash(rawToken)).ifPresent(t -> {

@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OpenApiConfig {
-
     public static final String BEARER_SCHEME = "bearerAuth";
 
     @Bean

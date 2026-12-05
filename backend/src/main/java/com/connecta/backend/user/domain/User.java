@@ -27,7 +27,6 @@ import java.util.stream.Collectors;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -80,7 +79,6 @@ public class User {
         return roles.stream().anyMatch(r -> r.getName().equals(roleName));
     }
 
-    /** Emails are stored trimmed and lower-case so lookups are case-insensitive. */
     public static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }

@@ -24,14 +24,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Time each member was AVAILABLE per UTC day. ADMIN or above only. Reads members and intervals only inside
- * the organization, so another tenant reads as not found.
- */
 @Service
 @RequiredArgsConstructor
 public class AvailabilityReportService {
-
     public static final int MAX_DAYS = 31;
 
     private static final Sort BY_NAME = Sort.by("user.fullName").ascending().and(Sort.by("id"));

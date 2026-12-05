@@ -19,16 +19,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: any member of the organization (ADMIN or AGENT) may send. The URL rule in SecurityConfig is
- * "authenticated"; the service checks the membership. A non-member and another tenant's conversation get 404.
- */
 @RestController
 @Tag(name = "Conversations", description = "Send a reply in a conversation")
 @RequestMapping("/api/organizations/{organizationId}/conversations/{conversationId}/messages")
 @RequiredArgsConstructor
 public class OutgoingMessageController {
-
     private final OutgoingMessageService outgoing;
 
     @Operation(summary = "Queue a reply for the conversation's channel (any member)",

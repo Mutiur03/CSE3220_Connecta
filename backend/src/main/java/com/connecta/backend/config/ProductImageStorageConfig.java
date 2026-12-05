@@ -14,13 +14,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
 
-/**
- * Chooses the product image store once, at startup (factory method): S3 when configured, otherwise the in-memory
- * store. In prod (app.storage.s3.required) missing S3 settings fail startup instead.
- */
 @Configuration
 class ProductImageStorageConfig {
-
     @Bean
     ProductImageStorage productImageStorage(S3StorageProperties s3) {
         if (s3.configured()) {
@@ -39,10 +34,6 @@ class ProductImageStorageConfig {
                 .build();
     }
 
-    /**
-     * Applies the connection settings. The endpoint is overridden only when S3_ENDPOINT is set, so AWS keeps its
-     * default; path-style addressing is set from S3_PATH_STYLE_ACCESS (MinIO needs it).
-     */
     static S3ClientBuilder configure(S3ClientBuilder builder, S3StorageProperties s3) {
         builder.region(Region.of(s3.region()))
                 .credentialsProvider(StaticCredentialsProvider.create(
@@ -50,7 +41,7 @@ class ProductImageStorageConfig {
                 .serviceConfiguration(S3Configuration.builder()
                         .pathStyleAccessEnabled(s3.pathStyleAccess())
                         .build())
-                // Some providers reject the checksum trailers the SDK adds by default; send them only when required.
+
                 .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED);
         if (hasEndpoint(s3)) {
             builder.endpointOverride(URI.create(s3.endpoint().strip()));

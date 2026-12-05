@@ -27,19 +27,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-/**
- * Shares a product into a conversation: the first image when the channel can deliver one, then the text. A facade
- * over the existing outgoing pipeline, so validation, storage and queuing stay in
- * {@link OutgoingAttachmentService} and {@link OutgoingMessageService}. Not transactional, like those two. Both
- * messages are only queued; the outbound queue sends them in this order (one shard per conversation), so the image
- * leaves before the text. The image is best effort: a refusal to queue it is logged and the text still goes. A
- * refusal to queue the text propagates.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProductShareService {
-
     private final ConversationDetailService conversations;
     private final ProductService products;
     private final ProductImageService images;

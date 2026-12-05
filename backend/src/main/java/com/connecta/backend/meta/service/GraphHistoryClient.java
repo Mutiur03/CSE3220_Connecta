@@ -31,35 +31,13 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 
-/**
- * Shared read step of the history adapters (Template Method): asks the Graph conversations edge for one page,
- * follows {@code paging.next} lazily and turns each conversation into a {@link HistoryConversation}. Subclasses
- * supply the host, the product and the Graph product name. Messages are oldest first in the result.
- *
- * <p>Each message's {@code attachments} edge is read as image, video or file data; an attachment of another
- * shape, or without an http(s) URL, is skipped and the message keeps only its label. When Graph rejects the
- * attachment fields on the first request (a 400 with code 100, not a permission or token error), that request is
- * sent once more without them and the import goes on with labels only.
- *
- * <p>A message with neither text nor attachments may still point at something: {@link #linksOf} is the hook a
- * subclass overrides to look it up with one more request (default: none). That request counts toward
- * {@code max-graph-pages} like every other, is skipped once the cap is reached, and a failure on one message is
- * logged by reason and leaves that message label-only; it never fails the import.
- *
- * <p>Never logs the token or a paging URL (it can carry a token). A paging URL on another host is refused.
- *
- * <p>Every answer is checked for a rate limit ({@link GraphRateLimiter#throttleOf}): a throttle code, or usage
- * headers at the threshold even on a successful answer, ends the read with {@link GraphThrottledException}, so no
- * further request is sent; the caller records the back-off.
- */
 @Slf4j
 abstract class GraphHistoryClient implements ConversationHistoryClient {
-
     private static final String FIELDS_WITH_ATTACHMENTS = "participants,messages.limit(%d){id,message,from,"
             + "created_time,attachments{mime_type,name,file_url,image_data{url},video_data{url}}}";
     private static final String FIELDS_WITHOUT_ATTACHMENTS =
             "participants,messages.limit(%d){id,message,from,created_time}";
-    /** Messages asked for inside each conversation of the list; the rest follow by paging (a bigger page makes Graph fail). */
+
     private static final int EMBEDDED_MESSAGES = 50;
     private static final int INVALID_FIELD_CODE = 100;
     private static final String URL = "url";
@@ -80,7 +58,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
         this.graph = restClients.baseUrl(host + graphVersion).build();
     }
 
-    /** A builder with the configured connect and read timeout, for production wiring. */
     protected static RestClient.Builder timedBuilder(HistoryImportProperties limits) {
         HttpClient http = HttpClient.newBuilder().connectTimeout(limits.requestTimeout()).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
@@ -90,18 +67,12 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
 
     protected abstract WebhookObject object();
 
-    /** The value of the Graph {@code platform} query parameter. */
     protected abstract String platform();
 
-    /**
-     * Hook: the links a message without text or attachments points at, read with {@code graph}. Default: none,
-     * without a request. A Graph failure may be thrown; the caller logs it and keeps the message label-only.
-     */
     protected List<NormalizedAttachment> linksOf(String messageId, GraphReader graph) {
         return List.of();
     }
 
-    /** One Graph GET (a URI template relative to the version path), counted and mapped like every request. */
     @FunctionalInterface
     protected interface GraphReader {
         JsonNode get(String uriTemplate, Object... variables);
@@ -119,20 +90,19 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
     }
 
     private final class Pages implements Iterator<HistoryConversation> {
-
         private final String accountId;
         private final String token;
         private final Deque<HistoryConversation> buffer = new ArrayDeque<>();
         private boolean started;
-        /** Set when a conversation older than {@code bounds.since()} is met: the list is newest first, so no more. */
+
         private boolean caughtUp;
         private URI nextUrl;
         private int conversationPages;
         private int conversationsSeen;
         private int fetchedMessages;
-        /** Conversation and message pages fetched; bounded by {@code max-graph-pages}. */
+
         private int graphRequests;
-        /** Single-message lookups (shared posts); a budget of their own so they cannot starve paging. */
+
         private int lookupRequests;
         private final Set<URI> followed = new HashSet<>();
         private final HistoryBounds bounds;
@@ -185,11 +155,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
             nextUrl = next;
         }
 
-        /**
-         * Guards against a paging link that repeats or never ends: more page requests than
-         * {@code max-graph-pages}, or a link already followed in this import, ends the paging instead of looping.
-         * Records the link.
-         */
         private boolean mayFollow(URI next, String list) {
             if (graphRequests >= limits.maxGraphPages()) {
                 log.warn("Meta history paging stopped in {}: page cap of {} reached", list, limits.maxGraphPages());
@@ -209,7 +174,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
             }
         }
 
-        /** The first page with attachments, or without them when Graph rejects those fields. */
         private JsonNode fetchFirstPage() {
             try {
                 return send(firstRequest(FIELDS_WITH_ATTACHMENTS));
@@ -232,7 +196,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
             return fetch(graph.get().uri(uriTemplate, variables), true);
         }
 
-        /** The links of a label-only message, or none when the lookup budget is spent or the lookup fails. */
         private List<NormalizedAttachment> lookUpLinks(String messageId) {
             if (lookupRequests >= limits.maxGraphPages()) {
                 return List.of();
@@ -263,7 +226,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
             }
         }
 
-        /** One Graph request. A refusal by Meta is left to the caller; any other failure is a fetch failure. */
         private JsonNode send(RestClient.RequestHeadersSpec<?> request) {
             return send(request, false);
         }
@@ -294,10 +256,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
             }
         }
 
-        /**
-         * The conversation's messages, newest first: the embedded page, then its {@code paging.next} pages while
-         * the per-conversation and total limits allow. {@code more} is set when messages were left behind.
-         */
         private List<JsonNode> messagesOf(JsonNode edge, Truncation truncation) {
             List<JsonNode> messages = new ArrayList<>();
             JsonNode page = edge;
@@ -326,10 +284,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
             return data.isEmpty() ? data : data.get(data.size() - 1);
         }
 
-        /**
-         * True when {@code bounds.since()} is set and this conversation's newest message (the first of its
-         * embedded page), or this message itself, is older than it. Unknown times never count as older.
-         */
         private boolean olderThanSince(JsonNode node) {
             Instant since = bounds.since();
             if (since == null) {
@@ -354,7 +308,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
         return next.isBlank() ? null : requireSameHost(next);
     }
 
-    /** Accepts only an https link on the configured Graph host (no userinfo, default port), minus its token. */
     private URI requireSameHost(String next) {
         URI link;
         try {
@@ -383,7 +336,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
         return new HistoryFetchException("Meta rejected the history request", e);
     }
 
-    /** A 400 with Graph code 100: a field Graph does not know or support on this host. */
     private static boolean rejectsFields(RestClientResponseException e) {
         Integer code = GraphErrors.code(e);
         return e.getStatusCode().value() == HttpStatus.BAD_REQUEST.value() && code != null
@@ -461,7 +413,6 @@ abstract class GraphHistoryClient implements ConversationHistoryClient {
         return found;
     }
 
-    /** Image data, then video data, then a file URL whose kind follows its MIME type. */
     private static Optional<NormalizedAttachment> toAttachment(JsonNode attachment) {
         String name = attachment.path("name").asText("");
         String mimeType = attachment.path("mime_type").asText("");

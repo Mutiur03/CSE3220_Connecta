@@ -17,16 +17,9 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/**
- * Read-only aggregates over the inbox tables, computed in PostgreSQL. Every query is filtered by organization.
- * A conversation "started" in the range when its first message (by {@code sent_at}) falls inside it, not when
- * the row was created, since a history import creates months of conversations at once.
- */
 @Repository
 @RequiredArgsConstructor
 public class ConversationAnalyticsRepository {
-
-    /** Conversations with a message in the range and none before it, with the time of that first message. */
     private static final String STARTED = """
             WITH started AS (
                 SELECT m.conversation_id, MIN(m.sent_at) AS started_at
@@ -68,7 +61,6 @@ public class ConversationAnalyticsRepository {
             WHERE organization_id = :organizationId AND sent_at >= :start AND sent_at < :end
             """;
 
-    /** Per started conversation: its first inbound message and the first outbound one after it. */
     private static final String FIRST_RESPONSE = STARTED + """
             , first_inbound AS (
                 SELECT s.conversation_id,
@@ -93,13 +85,11 @@ public class ConversationAnalyticsRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    /** One row per day of the range, oldest first, days without a started conversation included with 0. */
     public List<DayCount> startedPerDay(UUID organizationId, ReportRange range) {
         return jdbc.query(STARTED_PER_DAY, rangeParams(organizationId, range),
                 (rs, row) -> new DayCount(rs.getObject("day", LocalDate.class), rs.getLong("started")));
     }
 
-    /** Started conversations by channel name; channels without any are absent. */
     public Map<String, Long> startedPerChannel(UUID organizationId, ReportRange range) {
         Map<String, Long> counts = new LinkedHashMap<>();
         jdbc.query(STARTED_PER_CHANNEL, rangeParams(organizationId, range),
@@ -107,7 +97,6 @@ public class ConversationAnalyticsRepository {
         return counts;
     }
 
-    /** Every conversation of the organization by current status, whatever the range. */
     public StatusNow statusNow(UUID organizationId) {
         MapSqlParameterSource params = new MapSqlParameterSource("organizationId", organizationId)
                 .addValue("open", ConversationStatus.OPEN.name())
@@ -116,13 +105,11 @@ public class ConversationAnalyticsRepository {
                 (rs, row) -> new StatusNow(rs.getLong("open"), rs.getLong("closed")));
     }
 
-    /** Inbound and outbound messages sent in the range. */
     public MessageCounts messageCounts(UUID organizationId, ReportRange range) {
         return jdbc.queryForObject(MESSAGE_COUNTS, rangeParams(organizationId, range),
                 (rs, row) -> new MessageCounts(rs.getLong("received"), rs.getLong("sent")));
     }
 
-    /** Median first response over answered conversations started in the range, and how many got no reply. */
     public FirstResponse firstResponse(UUID organizationId, ReportRange range) {
         return jdbc.queryForObject(FIRST_RESPONSE, rangeParams(organizationId, range),
                 (rs, row) -> new FirstResponse(rs.getObject("median_seconds", Long.class), rs.getLong("unanswered")));
@@ -142,7 +129,6 @@ public class ConversationAnalyticsRepository {
     public record MessageCounts(long received, long sent) {
     }
 
-    /** {@code medianSeconds} is null when no conversation started in the range got a reply. */
     public record FirstResponse(Long medianSeconds, long unanswered) {
     }
 }

@@ -19,17 +19,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * Role rule: public URL, because the slot id is the credential. It is a 24-byte random value that the socket command
- * {@code attachments.upload-slot} gave one member for one conversation; it expires in minutes and takes one file.
- * The file is checked and sent only by the socket send that names the slot, as that member.
- */
 @RestController
 @Tag(name = "Realtime", description = "Files for replies sent over the live inbox WebSocket")
 @RequestMapping("/api/realtime/uploads")
 @RequiredArgsConstructor
 public class RealtimeUploadController {
-
     private final PendingUploads uploads;
 
     @Operation(summary = "Put the file, multipart field 'file', into an upload slot from the socket")
@@ -46,7 +40,6 @@ public class RealtimeUploadController {
         }
     }
 
-    /** A read failure of the buffered upload is a server fault, answered as a generic 500 by the global handler. */
     private static byte[] bytesOf(MultipartFile file) {
         try {
             return file.getBytes();

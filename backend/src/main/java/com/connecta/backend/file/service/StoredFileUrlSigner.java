@@ -13,15 +13,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
-/**
- * Signs the short-lived link an outside system (Meta) uses to fetch a stored file, the same idea as
- * {@code OAuthStateSigner}: the query is {@code expires=<epochSeconds>&signature=<base64url HMAC-SHA256 of
- * "id|expires">}. The key is derived from JWT_SECRET with a fixed label, so no extra secret has to be deployed and
- * a file signature can never stand in for a token signature. Rotating JWT_SECRET only ends links still open.
- */
 @Component
 public class StoredFileUrlSigner {
-
     static final String EXPIRES_PARAM = "expires";
     static final String SIGNATURE_PARAM = "signature";
 
@@ -39,13 +32,11 @@ public class StoredFileUrlSigner {
         this.clock = clock;
     }
 
-    /** The query string (without "?") that lets anyone read the file until the TTL has passed. */
     public String signedQuery(UUID id) {
         long expires = clock.instant().plus(ttl).getEpochSecond();
         return EXPIRES_PARAM + "=" + expires + "&" + SIGNATURE_PARAM + "=" + signature(id, expires);
     }
 
-    /** True only for an unexpired link this server signed for this id. Missing or malformed parts are false. */
     public boolean isValid(UUID id, String expires, String signature) {
         if (expires == null || signature == null) {
             return false;

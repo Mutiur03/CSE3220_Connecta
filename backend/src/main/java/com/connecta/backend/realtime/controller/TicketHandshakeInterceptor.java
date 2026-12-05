@@ -13,15 +13,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
-/**
- * The authorization of /ws/inbox: the {@code ticket} query parameter is redeemed (single use, expiring) and
- * the organization and user it was issued for are bound to the session. No valid ticket means 401 and no
- * upgrade. The Origin is checked before this runs (see WebSocketConfig).
- */
 @Component
 @RequiredArgsConstructor
 public class TicketHandshakeInterceptor implements HandshakeInterceptor {
-
     public static final String TICKET_PARAM = "ticket";
     public static final String ATTR_GRANT = "realtimeGrant";
 
@@ -44,6 +38,5 @@ public class TicketHandshakeInterceptor implements HandshakeInterceptor {
     @Override
     public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler handler,
             Exception exception) {
-        // nothing to clean up
     }
 }

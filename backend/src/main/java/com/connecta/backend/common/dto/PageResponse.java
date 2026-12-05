@@ -4,9 +4,7 @@ import java.util.List;
 import java.util.function.Function;
 import org.springframework.data.domain.Page;
 
-/** One page of a list: the items plus the paging facts a client needs to ask for the next page. */
 public record PageResponse<T>(List<T> content, int page, int size, long totalElements) {
-
     public static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 100;
 

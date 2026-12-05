@@ -29,17 +29,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: any member of the organization (ADMIN or AGENT) may read and update. The URL rule in
- * SecurityConfig is "authenticated"; the service checks the membership. A non-member, an unknown
- * conversation and another tenant's conversation all get 404.
- */
 @RestController
 @Tag(name = "Conversations", description = "One conversation and its message history")
 @RequestMapping("/api/organizations/{organizationId}/conversations/{conversationId}")
 @RequiredArgsConstructor
 public class ConversationDetailController {
-
     private final ConversationDetailService conversations;
     private final MessageHistoryService history;
 

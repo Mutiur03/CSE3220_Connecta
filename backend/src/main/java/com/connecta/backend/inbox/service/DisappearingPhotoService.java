@@ -15,19 +15,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Turns a photo already stored into the {@code [Disappearing photo]} note: the body is replaced, its attachment
- * rows and their stored files are deleted. Scoped to one organization and to received messages with an image.
- */
 @Service
 @RequiredArgsConstructor
 public class DisappearingPhotoService {
-
     private final MessageRepository messages;
     private final MessageAttachmentRepository attachments;
     private final StoredFileService files;
 
-    /** Returns how many messages were converted. */
     @Transactional
     public int convert(UUID organizationId, Instant sentAt) {
         int converted = 0;

@@ -14,11 +14,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
-/** Issues short-lived signed access tokens. Refresh tokens are handled by RefreshTokenService. */
 @Service
 @RequiredArgsConstructor
 public class TokenService {
-
     public static final String CLAIM_EMAIL = "email";
     public static final String CLAIM_ROLES = "roles";
     public static final String CLAIM_SESSION = "sid";
@@ -43,7 +41,6 @@ public class TokenService {
                 .getTokenValue();
     }
 
-    /** The session an access token belongs to, or null for a token issued before sessions existed. */
     public static UUID sessionId(Jwt jwt) {
         String sid = jwt.getClaimAsString(CLAIM_SESSION);
         return sid == null ? null : UUID.fromString(sid);
