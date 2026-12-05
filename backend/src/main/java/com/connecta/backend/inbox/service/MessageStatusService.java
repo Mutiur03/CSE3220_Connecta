@@ -16,25 +16,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Applies a delivery or read receipt to one organization's conversation with that customer: every outbound
- * message sent up to the receipt's point moves to DELIVERED or READ in one bulk update. The update only moves
- * statuses forward ({@link MessageStatus#advanceableByReceiptTo}), so receipts in any order give the same result
- * and a repeated one changes nothing. Messages that are not SENT or DELIVERED (QUEUED, SENDING, UNCERTAIN, FAILED) are never touched. The conversation is looked up
- * by organization, channel and customer id, so another tenant's rows are never changed; an unknown one is ignored.
- * A real change publishes one {@link MessageStatusChangedEvent}.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MessageStatusService {
-
-    /**
-     * Our sent_at is taken after Meta answered the send, so it is slightly later than Meta's own timestamp that a
-     * watermark is compared with.
-     */
-    // ponytail: fixed tolerance for send latency; a message sent within it after the watermark may be marked early.
-    // Store Meta's timestamp from the echo if that matters.
     static final Duration WATERMARK_TOLERANCE = Duration.ofSeconds(5);
 
     private final ConversationRepository conversations;
@@ -60,7 +45,6 @@ public class MessageStatusService {
         });
     }
 
-    /** The latest sent_at the receipt covers: the watermark, or when the named message of this thread was sent. */
     private Optional<Instant> upTo(UUID organizationId, Conversation conversation, StatusReceipt receipt) {
         if (receipt.watermark() != null) {
             return Optional.of(receipt.watermark().plus(WATERMARK_TOLERANCE));

@@ -25,17 +25,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rules (checked by MemberService through TenantAccessService). List needs any membership of that
- * organization. Changing a role needs ADMIN or above. Removing another member needs ADMIN or above; any
- * member may remove their own membership. A role or member above the caller's own is 403, and the last
- * ADMIN can neither be demoted nor removed (422).
- */
 @RestController
 @Tag(name = "Members", description = "Who belongs to an organization and which role each member holds")
 @RequiredArgsConstructor
 public class MemberController {
-
     private final MemberService members;
 
     @Operation(summary = "List the organization's members, by name (any member)",

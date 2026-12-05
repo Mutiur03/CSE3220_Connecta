@@ -20,7 +20,6 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 class OutboundMessagePublisherTests {
-
     private final UUID messageId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final OutboundQueues queues = new OutboundQueues(OutboundQueueProperties.defaults());
@@ -45,7 +44,6 @@ class OutboundMessagePublisherTests {
 
     @Nested
     class Publish {
-
         @Test
         void sendsOnlyTheReplyIdToTheShardQueueOfItsConversationAndWaitsForTheConfirm() {
             invokeRunsTheCallback();
@@ -68,7 +66,6 @@ class OutboundMessagePublisherTests {
 
     @Nested
     class AfterCommit {
-
         @Test
         void theQueuedEventIsPublishedOnlyAfterTheTransactionCommits() throws NoSuchMethodException {
             var listener = OutboundMessagePublisher.class.getDeclaredMethod("onQueued", OutboundMessageQueued.class)

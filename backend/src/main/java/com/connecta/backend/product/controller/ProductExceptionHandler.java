@@ -20,11 +20,9 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Product and category failures as problem details. Runs before GlobalExceptionHandler, whose catch-all would give a 500. */
 @RestControllerAdvice(basePackageClasses = ProductController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class ProductExceptionHandler {
-
     @ExceptionHandler({ProductNotFoundException.class, ProductCategoryNotFoundException.class,
             StockMovementNotFoundException.class,
             ProductImageNotFoundException.class})

@@ -38,10 +38,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** The real TenantAccessService runs, so the role rule is the one under test. Clock is 2026-11-15T12:00Z. */
 @ExtendWith(MockitoExtension.class)
 class AvailabilityReportServiceTests {
-
     private static final long HOUR = 3600;
     private static final LocalDate FROM = LocalDate.parse("2026-11-13");
     private static final LocalDate TO = LocalDate.parse("2026-11-16");
@@ -111,7 +109,6 @@ class AvailabilityReportServiceTests {
 
     @Nested
     class Report {
-
         @Test
         void everyDayOfTheRangeIsPresentInOrderEvenWithNoIntervals() {
             callerIs(Roles.ADMIN);
@@ -202,7 +199,6 @@ class AvailabilityReportServiceTests {
 
     @Nested
     class Rules {
-
         @Test
         void anAgentIsDenied() {
             callerIs(Roles.AGENT);

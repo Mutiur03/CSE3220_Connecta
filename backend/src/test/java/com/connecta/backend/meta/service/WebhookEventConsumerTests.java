@@ -31,7 +31,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import tools.jackson.databind.ObjectMapper;
 
 class WebhookEventConsumerTests {
-
     private static final String TWO_ENTRIES = "{\"object\":\"page\",\"entry\":[{\"id\":\"p1\"},{\"id\":\"p2\"}]}";
     private static final String NO_ENTRY = "{\"object\":\"page\",\"entry\":[]}";
     private static final MetaWebhookWorkerProperties PROPERTIES = MetaWebhookWorkerProperties.defaults();
@@ -49,7 +48,6 @@ class WebhookEventConsumerTests {
         consumer = new WebhookEventConsumer(queue, processor, PROPERTIES, new ObjectMapper(), TestClock.FIXED, meters);
     }
 
-    /** A claimed event: received at {@code receivedAt}, already tried {@code attempts} times (this claim included). */
     private MetaWebhookEvent claimed(String payload, Instant receivedAt, int attempts) {
         MetaWebhookEvent event = new MetaWebhookEvent(WebhookObject.PAGE, payload, receivedAt);
         TestUsers.set(event, "id", UUID.randomUUID());
@@ -75,7 +73,6 @@ class WebhookEventConsumerTests {
 
     @Nested
     class Claiming {
-
         @Test
         void claimsTheEventUnlessItWasTriedWithinTheBackoff() {
             UUID id = UUID.randomUUID();
@@ -122,7 +119,6 @@ class WebhookEventConsumerTests {
 
     @Nested
     class Processing {
-
         @Test
         void everyEntryIsProcessedThenTheEventIsMarkedProcessed() {
             MetaWebhookEvent event = claimed(TWO_ENTRIES);
@@ -158,7 +154,6 @@ class WebhookEventConsumerTests {
 
     @Nested
     class Failing {
-
         @Test
         void aFailingEntryKeepsTheEarlierOneAndLeavesTheEventForRetry() {
             claimed(TWO_ENTRIES);

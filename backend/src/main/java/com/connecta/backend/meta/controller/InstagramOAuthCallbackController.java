@@ -13,16 +13,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Instagram redirects the browser here without an access token. It is public in SecurityConfig and protected by
- * the signed, expiring state. On success or failure the browser is sent back to the Integrations page.
- */
 @RestController
 @Tag(name = "Instagram connection", description = "Instagram's redirect after the admin approves the connection")
 @RequestMapping(InstagramConnectService.CALLBACK_PATH)
 @RequiredArgsConstructor
 class InstagramOAuthCallbackController {
-
     private final InstagramConnectService connections;
     private final FrontendProperties frontend;
 

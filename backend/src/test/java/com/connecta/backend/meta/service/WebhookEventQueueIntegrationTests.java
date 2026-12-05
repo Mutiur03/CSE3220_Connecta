@@ -27,12 +27,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * The event state on real PostgreSQL: a consumer holding a claim open never shares its event with another one
- * ({@code FOR UPDATE SKIP LOCKED}), a committed claim keeps the event away until the back-off has passed, the
- * sweeper finds only untouched pending events, and the purge keeps what is still needed. The events here are
- * dated long before any other test's, so a test only sees its own. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -40,7 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class WebhookEventQueueIntegrationTests extends SharedPostgres {
-
     private static final long WAIT_SECONDS = 20;
     private static final int LIMIT = 1000;
     private static final Duration BACKOFF = Duration.ofMinutes(1);
@@ -62,7 +55,6 @@ class WebhookEventQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class TwoConsumers {
-
         @Test
         void aSecondConsumerSkipsTheEventTheFirstHoldsAndNeverWaitsForIt() throws Exception {
             UUID id = eventReceivedAt("2000-01-01T00:00:00Z");
@@ -119,7 +111,6 @@ class WebhookEventQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class Sweep {
-
         @Test
         void findsOnlyPendingEventsNobodyTouchedSinceTheCutoff() {
             Instant cutoff = Instant.parse("2003-06-01T00:00:00Z");
@@ -165,7 +156,6 @@ class WebhookEventQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class Purge {
-
         @Test
         void removesExpiredProcessedAndFailedEventsAndKeepsPendingAndRecentOnes() {
             Instant processedBefore = Instant.parse("2004-06-01T00:00:00Z");

@@ -2,16 +2,13 @@ import Link from "next/link";
 import { buttonClasses } from "@/components/ui/classes";
 
 type OrgPaginationProps = {
-  /** Names the nav for screen readers, for example "Members pages". */
   label: string;
-  /** Zero-based page shown now. */
   page: number;
   pageCount: number;
   previousHref?: string;
   nextHref?: string;
 };
 
-/** Previous and next links with the page position. Renders nothing when there is nowhere to go. */
 export default function OrgPagination({
   label,
   page,

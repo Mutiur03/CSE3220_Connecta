@@ -32,31 +32,26 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/**
- * Stateless API security: every request is authenticated by its bearer access token (JWT),
- * checked by Spring's BearerTokenAuthenticationFilter using the JwtDecoder from JwtConfig.
- */
 @Configuration
 @EnableMethodSecurity
 class SecurityConfig {
-
-    /** Reachable without a token. The API docs are disabled in the prod profile, so nothing is served there. */
     private static final String[] PUBLIC_PATHS = {
         "/actuator/health",
         "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
         "/api/auth/password-reset-requests", "/api/auth/password-resets",
         "/api/setup/**",
         "/api/invitations/preview", "/api/invitations/accept-new",
-        // Meta redirects the browser here without a token; the signed, expiring state is the check.
+
+        "/api/realtime/uploads/*",
+
         "/api/meta/oauth/callback", "/api/meta/instagram/callback",
-        // Meta's webhook: the verify token (GET) and the event signature (POST) are the checks.
+
         "/api/meta/webhooks",
-        // Meta's user callbacks: the signed_request is the check; the status shows only a code's state.
+
         "/api/meta/deauthorize", "/api/meta/data-deletion", "/api/meta/data-deletion/*",
-        // Browsers cannot send a header on a WebSocket: the single-use ticket handshake is the check.
+
         "/ws/inbox",
-        // Signed stored-file links (attachments Meta must fetch): the unexpired HMAC signature is the check.
-        // Members read files at /api/organizations/{id}/files/{fileId}, which stays authenticated.
+
         "/api/files/*",
         "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
     };
@@ -65,15 +60,12 @@ class SecurityConfig {
         "/api/organizations/*/product-categories", "/api/organizations/*/product-categories/*"
     };
 
-    /** Connecting Meta (start, status) is an organization admin's job: ADMIN, the service checks the membership. */
     private static final String[] META_CONNECTION_PATHS = {"/api/organizations/*/meta/**"};
 
-    /** Manual assignment and its history: ADMIN of the organization (OWNER inherits). */
     private static final String[] ASSIGNMENT_PATHS = {
         "/api/organizations/*/conversations/*/assignment", "/api/organizations/*/conversations/*/assignments"
     };
 
-    /** Reports on an organization: ADMIN of it (OWNER inherits), the service checks the membership. */
     private static final String[] ANALYTICS_PATHS = {"/api/organizations/*/analytics/**"};
 
     private static final List<String> ALLOWED_METHODS = List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
@@ -84,22 +76,22 @@ class SecurityConfig {
         ProblemDetailAccessHandlers errors = new ProblemDetailAccessHandlers();
         return http
                 .cors(Customizer.withDefaults())
-                .csrf(csrf -> csrf.disable()) // no cookies or sessions here, tokens are sent in a header
+                .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(PUBLIC_PATHS).permitAll()
-                        // The system owner's view across every organization: OWNER only.
+
                         .requestMatchers("/api/admin/organizations", "/api/admin/users/**").hasRole(Roles.OWNER)
-                        // Everything under /api/admin needs ADMIN (OWNER inherits it, see roleHierarchy).
+
                         .requestMatchers("/api/admin/**").hasRole(Roles.ADMIN)
-                        // Product categories: any signed-in member reads; writes need ADMIN (OWNER inherits).
+
                         .requestMatchers(HttpMethod.POST, PRODUCT_CATEGORY_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(HttpMethod.PUT, PRODUCT_CATEGORY_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(HttpMethod.DELETE, PRODUCT_CATEGORY_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(ASSIGNMENT_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(META_CONNECTION_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(ANALYTICS_PATHS).hasRole(Roles.ADMIN)
-                        // Health is public; metrics and info need ADMIN. The Prometheus scrape also accepts its shared token.
+
                         .requestMatchers("/actuator/prometheus").access(new MetricsScrapeAccess(scrapeToken, roleHierarchy))
                         .requestMatchers("/actuator/**").hasRole(Roles.ADMIN)
                         .anyRequest().authenticated())
@@ -113,10 +105,6 @@ class SecurityConfig {
                 .build();
     }
 
-    /**
-     * Spring rejects a request with a bad Authorization header even on a public path. A browser that still
-     * holds an expired access token must be able to call login and refresh, so public paths ignore the header.
-     */
     private static BearerTokenResolver ignoreTokenOnPublicPaths() {
         RequestMatcher publicPaths = new OrRequestMatcher(Arrays.stream(PUBLIC_PATHS)
                 .map(path -> (RequestMatcher) PathPatternRequestMatcher.withDefaults().matcher(path))
@@ -125,10 +113,6 @@ class SecurityConfig {
         return request -> publicPaths.matches(request) ? null : defaults.resolve(request);
     }
 
-    /**
-     * OWNER inherits everything ADMIN can do, and ADMIN everything AGENT can do. Spring applies this to
-     * URL rules and to @PreAuthorize / @PostAuthorize alike.
-     */
     @Bean
     RoleHierarchy roleHierarchy() {
         return RoleHierarchyImpl.fromHierarchy(
@@ -136,7 +120,6 @@ class SecurityConfig {
                 + Roles.AUTHORITY_PREFIX + Roles.ADMIN + " > " + Roles.AUTHORITY_PREFIX + Roles.AGENT);
     }
 
-    /** Maps the token's "roles" claim to ROLE_* authorities (ROLE_ADMIN, ROLE_AGENT, ...). */
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
@@ -152,7 +135,6 @@ class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // Browsers may call the API only from the listed origins (comma separated).
     @Bean
     CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.allowed-origins}") String origins) {
         CorsConfiguration config = new CorsConfiguration();

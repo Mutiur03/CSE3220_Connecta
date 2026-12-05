@@ -11,12 +11,10 @@ export type Product = {
   id: string;
   name: string;
   description: string | null;
-  /** Null when the product has no category. */
   categoryId: string | null;
   categoryName: string | null;
   sku: string | null;
   unitPrice: number;
-  /** Read only here; stock moves through recorded stock movements. */
   stockQuantity: number;
   reorderLevel: number;
   stockStatus: StockStatus;
@@ -33,7 +31,6 @@ export type ProductInput = {
   reorderLevel: number;
 };
 
-/** A category as the product pickers show it. */
 export type CategoryOption = { id: string; name: string };
 
 const productsPath = (orgId: string) =>
@@ -51,7 +48,6 @@ export const listProducts = (
     { accessToken },
   );
 
-/** Every category of the organization for a picker or filter, in the backend's order. */
 export const listCategoryOptions = (accessToken: string, orgId: string) =>
   listAllCategories(accessToken, orgId).then((categories) =>
     categories.map(({ id, name }): CategoryOption => ({ id, name })),
@@ -70,7 +66,8 @@ export const createProduct = (
   accessToken: string,
   orgId: string,
   body: ProductInput,
-) => request<Product>(productsPath(orgId), { method: "POST", body, accessToken });
+) =>
+  request<Product>(productsPath(orgId), { method: "POST", body, accessToken });
 
 export const updateProduct = (
   accessToken: string,

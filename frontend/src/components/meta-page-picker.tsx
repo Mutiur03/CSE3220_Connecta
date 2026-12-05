@@ -8,15 +8,10 @@ import { Badge } from "./ui/badge";
 import { Button, PendingLabel } from "./ui/button";
 
 type Props = {
-  /** The Pages the grant includes. The server action reads the ticked ids from the form. */
   pages: MetaAvailablePage[];
-  /** A formatted "connected on" date per Page id, for the Pages already connected. */
   connectedOn?: Record<string, string>;
-  /** A warning per Page id, shown under the Page (a failed import of past conversations). */
   notices?: Record<string, string>;
-  /** The "last webhook / last synced" line per connected Page id. */
   webhookLines?: Record<string, string>;
-  /** An action per connected Page id (its disconnect button), shown beside the Page. */
   rowActions?: Record<string, ReactNode>;
   action: (
     previous: OrgActionState,
@@ -24,10 +19,6 @@ type Props = {
   ) => Promise<OrgActionState>;
 };
 
-/**
- * Pick the Facebook Pages to connect. A connected Page is ticked by default; submitting again re-subscribes it, so
- * a Page connected before a new webhook field was added starts receiving that field.
- */
 export default function MetaPagePicker({
   pages,
   connectedOn = {},
@@ -37,7 +28,6 @@ export default function MetaPagePicker({
   action,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
-  // The rows hold their own disconnect forms, and forms cannot nest: the inputs join this form by its id.
   const formId = useId();
 
   return (

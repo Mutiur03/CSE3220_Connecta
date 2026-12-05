@@ -1,13 +1,4 @@
-// Cloudflare Worker: Meta allows one webhook URL per app, so Meta calls this Worker and it relays the request to
-// production and to the developer's tunnel. The raw body and the signature header are passed through untouched, so
-// both backends can verify X-Hub-Signature-256 with the same app secret.
-//
-// - GET (Meta's verify handshake): whichever backend knows the verify token answers 200 with the challenge.
-// - POST (events): Meta gets a success answer when at least one backend accepted the event, so a stopped laptop or a
-//   backend that is not deployed yet never makes Meta retry.
-// - DEV_URL empty = relay to production only.
-
-const RELAY_TIMEOUT_MS = 8000; // Meta waits about 20 s for an answer
+const RELAY_TIMEOUT_MS = 8000;
 const FORWARDED_HEADERS = ["content-type", "x-hub-signature-256", "x-hub-signature"];
 
 async function relay(base, request, body) {
@@ -26,7 +17,7 @@ async function relay(base, request, body) {
       signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
     });
   } catch {
-    return null; // backend down or too slow
+    return null;
   }
 }
 

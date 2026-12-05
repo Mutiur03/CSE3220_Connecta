@@ -34,7 +34,6 @@ async function LoginFormWithNext({
 }: {
   searchParams: Promise<LoginSearchParams>;
 }) {
-  // A system with no owner yet must be set up first.
   if (await isSetupRequired()) redirect("/setup");
   const { next, reason, reset } = await searchParams;
   const target = typeof next === "string" ? next : "";

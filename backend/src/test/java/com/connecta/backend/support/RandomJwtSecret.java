@@ -6,9 +6,7 @@ import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** Gives each test run its own signing secret, so no secret is committed to the repository. */
 public class RandomJwtSecret implements ApplicationContextInitializer<ConfigurableApplicationContext> {
-
     private static final String SECRET = randomHex();
 
     private static String randomHex() {

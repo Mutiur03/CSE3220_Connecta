@@ -31,17 +31,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-/**
- * Role rules (the caller's role inside each organization is checked by OrganizationService):
- * list, create and get need a signed-in user, and get is limited to members; rename and delete need
- * ADMIN of that organization. An AGENT gets 403, and a non-member gets 404.
- */
 @RestController
 @Tag(name = "Organizations", description = "Organizations the caller belongs to and their settings")
 @RequestMapping("/api/organizations")
 @RequiredArgsConstructor
 public class OrganizationController {
-
     private final OrganizationService organizations;
 
     @Operation(summary = "Create an organization; the caller becomes its ADMIN",

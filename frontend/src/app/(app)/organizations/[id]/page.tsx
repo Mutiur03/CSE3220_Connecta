@@ -45,7 +45,6 @@ export async function generateMetadata({
   return { title: organization?.name ?? "Organization" };
 }
 
-// Each section streams behind its own boundary, so a slow list does not hold up the header.
 export default function OrganizationPage({
   params,
   searchParams,
@@ -107,7 +106,6 @@ async function OrganizationHeader({ params }: { params: RouteParams }) {
   );
 }
 
-/** A section title with an optional count beside it and one line of context under it. */
 function SectionHeading({
   id,
   title,
@@ -144,7 +142,6 @@ async function MembersSection({
   const { id } = await params;
   const page = parsePageParam((await searchParams)[MEMBERS_KEY]);
   const { user, accessToken } = await loadSession(id);
-  // The members and the organization are fetched together; a 404 on either shows the not-found page.
   const [organization, members] = await Promise.all([
     loadOrganization(id),
     notFoundOnMissing(listMembers(accessToken, id, page, ORG_PAGE_SIZE)),

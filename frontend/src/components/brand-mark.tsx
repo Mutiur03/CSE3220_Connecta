@@ -1,6 +1,3 @@
-// Connecta brand art, drawn as masks so it takes the text colour and stays readable in both
-// themes. BrandMark is the icon alone (public/brand/mark.png); BrandLogo is the full lockup with
-// the name and tagline (public/brand/logo.png, ratio 1958:548).
 function Mask({
   src,
   className,
@@ -22,7 +19,6 @@ function Mask({
   );
 }
 
-/** The icon alone. Decorative: the product name sits beside it. */
 export default function BrandMark({
   className = "size-7",
 }: {
@@ -31,7 +27,6 @@ export default function BrandMark({
   return <Mask src="/brand/mark.png" className={className} />;
 }
 
-/** The full logo. Give it a height; the width follows the artwork. */
 export function BrandLogo({ className = "h-14" }: { className?: string }) {
   return (
     <Mask

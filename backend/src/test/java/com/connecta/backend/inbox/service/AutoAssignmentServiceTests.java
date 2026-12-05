@@ -28,7 +28,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
 class AutoAssignmentServiceTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final Organization org = new Organization("Org", "org");
@@ -51,7 +50,6 @@ class AutoAssignmentServiceTests {
 
     @Nested
     class Unassigned {
-
         @Test
         void givesTheConversationToTheChosenAgentAndSavesTheHistoryRow() {
             when(strategy.choose(conversation)).thenReturn(Optional.of(agent));

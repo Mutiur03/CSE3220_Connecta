@@ -41,7 +41,7 @@ const renderFailed = () =>
 describe("DeliveryMark", () => {
   it("hides the check icons from assistive tech and keeps the word", () => {
     act(() => root.render(<DeliveryMark status="READ" />));
-    expect(container.textContent).toBe("Read");
+    expect(container.textContent).toBe("Seen");
     expect(container.querySelector("[aria-hidden=true]")).not.toBeNull();
   });
 });
@@ -74,7 +74,7 @@ describe("DeliveryMark states", () => {
     ["SENDING", "Sending"],
     ["SENT", "Sent"],
     ["DELIVERED", "Delivered"],
-    ["READ", "Read"],
+    ["READ", "Seen"],
   ] as const)("%s reads %s with a decorative icon", (status, word) => {
     act(() => root.render(<DeliveryMark status={status} />));
     expect(container.textContent).toBe(word);

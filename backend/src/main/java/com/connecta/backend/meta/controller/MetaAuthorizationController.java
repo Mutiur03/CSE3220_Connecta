@@ -17,17 +17,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rules: starting and reading the Meta connection need ADMIN of the organization. The URL rule in
- * SecurityConfig requires the ADMIN role and the service checks the organization role. A non-member gets 404,
- * an AGENT gets 403.
- */
 @RestController
 @Tag(name = "Meta connection", description = "Connects an organization's Facebook Page and Instagram account")
 @RequestMapping("/api/organizations/{organizationId}/meta/authorization")
 @RequiredArgsConstructor
 class MetaAuthorizationController {
-
     private final MetaAuthorizationService authorizations;
 
     @Operation(summary = "Start connecting Meta: returns the Meta login URL (ADMIN of the organization)",

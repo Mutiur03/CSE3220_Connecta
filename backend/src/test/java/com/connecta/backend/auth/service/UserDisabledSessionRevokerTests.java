@@ -8,7 +8,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class UserDisabledSessionRevokerTests {
-
     private final SessionService sessions = mock(SessionService.class);
 
     @Test

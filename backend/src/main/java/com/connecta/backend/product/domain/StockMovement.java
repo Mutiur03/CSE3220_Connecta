@@ -20,13 +20,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** One recorded change to a product's stock: who, when, why, and the level before-and-after. */
 @Entity
 @Table(name = "stock_movements")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StockMovement {
-
     public static final int REASON_MAX_LENGTH = 255;
 
     @Id
@@ -54,7 +52,6 @@ public class StockMovement {
     @Column(length = REASON_MAX_LENGTH, updatable = false)
     private String reason;
 
-    /** Null once the user who made the movement has been deleted. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", updatable = false)
     private User createdBy;
@@ -73,7 +70,6 @@ public class StockMovement {
         this.createdBy = createdBy;
     }
 
-    /** Trims a reason; blank or null means no reason. */
     public static String normalizeReason(String reason) {
         return reason == null || reason.isBlank() ? null : reason.trim();
     }

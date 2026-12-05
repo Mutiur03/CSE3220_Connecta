@@ -17,13 +17,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Join row of the many-to-many link between a conversation and a participant. */
 @Entity
 @Table(name = "conversation_participants")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ConversationParticipant {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

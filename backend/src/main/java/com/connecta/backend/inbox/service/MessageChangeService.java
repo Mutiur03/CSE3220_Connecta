@@ -11,19 +11,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Applies a Meta edit or unsend to the message one organization stored: an edit replaces the body with the new
- * text, an unsend with {@link MessageChange#UNSENT}. Attachment rows are kept (an unsent message shows the label,
- * its media stays stored for the record). An unsent message is never edited back. The message is looked up by
- * organization and Meta message id, so another tenant's row is never touched; a message the organization does not
- * have is ignored. Only a real change publishes a {@link MessageReceivedEvent}, so open inboxes refresh and a
- * repeated delivery does nothing.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MessageChangeService {
-
     private final MessageRepository messages;
     private final ApplicationEventPublisher publisher;
 

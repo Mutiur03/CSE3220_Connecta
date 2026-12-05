@@ -44,11 +44,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The invitation endpoints against real PostgreSQL (Flyway runs the migrations). Each endpoint has an
- * allowed role and a denied role, plus the 401, cross-tenant 404 and accept-by-wrong-email cases.
- * Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -57,7 +52,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class InvitationControllerIntegrationTests extends SharedPostgres {
-
     private static final String ORGANIZATIONS = "/api/organizations";
     private static final String ACCEPT = "/api/invitations/accept";
     private static final String AUTH = "Authorization";
@@ -125,7 +119,6 @@ class InvitationControllerIntegrationTests extends SharedPostgres {
         return TestTokens.bearer(jwtProperties, user);
     }
 
-    /** Creates an invitation through the API as the caller and returns the raw token it answered with. */
     private String inviteToken(User caller, Organization organization, String email, String roleName)
             throws Exception {
         String body = mvc.perform(json(post(invitesPath(organization)).header(AUTH, bearer(caller)),
@@ -135,7 +128,6 @@ class InvitationControllerIntegrationTests extends SharedPostgres {
         return JsonPath.read(body, "$.token");
     }
 
-    /** An invitation written straight to the database, so tests can make it expired or revoked. */
     private Invitation storedInvitation(Organization organization, User invitedBy, String email, String token,
             Instant createdAt, Instant expiresAt) {
         Invitation invitation = new Invitation(organization, email, role(Roles.AGENT), invitedBy,
@@ -154,7 +146,6 @@ class InvitationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Create {
-
         @Test
         void anAdminInvitesAnAdminAndGetsTheTokenOnceWithALocation() throws Exception {
             User owner = newUser();
@@ -190,7 +181,6 @@ class InvitationControllerIntegrationTests extends SharedPostgres {
 
         @Test
         void inviteeRoleOwnerIsABadRequest() throws Exception {
-            // OWNER is the system owner, never an organization role.
             User admin = newUser();
             Organization acme = organization("Acme");
             join(acme, admin, Roles.ADMIN);
@@ -285,7 +275,6 @@ class InvitationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListForAdmins {
-
         @Test
         void anAdminSeesOnlyThisOrganizationsInvitationsWithoutTokens() throws Exception {
             User admin = newUser();
@@ -327,7 +316,6 @@ class InvitationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Revoke {
-
         @Test
         void anAdminRevokesAPendingInvitationAndItCannotBeAccepted() throws Exception {
             User admin = newUser();
@@ -405,7 +393,6 @@ class InvitationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Accept {
-
         @Test
         void theMatchingAccountJoinsWithTheInvitedRole() throws Exception {
             User admin = newUser();

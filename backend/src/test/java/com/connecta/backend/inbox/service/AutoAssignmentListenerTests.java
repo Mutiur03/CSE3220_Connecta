@@ -12,7 +12,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class AutoAssignmentListenerTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final AutoAssignmentService service = mock(AutoAssignmentService.class);

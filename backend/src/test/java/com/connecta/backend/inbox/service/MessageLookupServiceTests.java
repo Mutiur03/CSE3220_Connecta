@@ -32,7 +32,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class MessageLookupServiceTests {
-
     @Mock
     MessageRepository messages;
 

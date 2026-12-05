@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  useActionState,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  startTransition,
   type ClipboardEvent,
-  type ComponentProps,
   type DragEvent,
   type KeyboardEvent,
 } from "react";
@@ -15,48 +13,36 @@ import { flushSync } from "react-dom";
 import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/attachment-rules";
 import { insertAtCaret } from "@/lib/caret";
 import { MESSAGE_MAX_LENGTH, type ReplyEligibility } from "@/lib/inbox-api";
-import type { OrgActionState } from "@/lib/org-actions";
-import { alertText } from "@/lib/org-form-state";
 import AttachmentChip from "./attachment-chip";
 import EmojiPicker from "./emoji-picker";
 import { Alert } from "./ui/alert";
 import { MicrophoneIcon, PaperclipIcon, SendIcon } from "./icons";
 import { LocalTime } from "./local-time";
 import { Button } from "./ui/button";
-import { usePendingReplies, useResumedReplies } from "./optimistic-thread";
+import { usePendingReplies, useThreadTarget } from "./optimistic-thread";
+import {
+  previewProductShare,
+  searchShareProducts,
+  sendProductShare,
+  uploadAttachment,
+} from "@/lib/inbox-commands";
+import type { OrgActionState } from "@/lib/org-actions";
+import { useLiveConversation } from "./live-conversation";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
-type Action = (
-  previous: OrgActionState,
-  formData: FormData,
-) => Promise<OrgActionState>;
-
 type Props = {
-  /** Sends the text (`text` field). */
-  action: Action;
-  /** Sends one file (`file` field) as its own message. */
-  attachAction: Action;
-  /** Who the reply goes to and where, e.g. "Nadia Rahman on Messenger"; shown as the placeholder. */
   recipient?: string;
-  /** The product picker's three server actions. Without it the composer has no share button. */
-  productShare?: Pick<
-    ComponentProps<typeof ProductShareDialog>,
-    "search" | "preview" | "send"
-  >;
-  /** Whether Meta allows a reply now. CLOSED and NO_CUSTOMER_MESSAGE switch the composer off. */
+  productShare?: boolean;
   eligibility?: ReplyEligibility;
-  /** When a HUMAN_AGENT window ends (ISO instant). */
   windowEndsAt?: string | null;
 };
 
-/** Show the remaining characters only when the limit is near. */
 const COUNTER_FROM = 100;
 const BOX_ID = "reply-text";
 const STOP_ID = "reply-recording-stop";
 const NOTICE_ID = "reply-window";
 
-/** Why no reply can be sent. The backend refuses these sends too; this only says so before trying. */
 const BLOCKED: Partial<Record<ReplyEligibility, string>> = {
   CLOSED:
     "Replies are closed because the customer last wrote outside Meta's reply window. You can reply again once they write.",
@@ -64,15 +50,9 @@ const BLOCKED: Partial<Record<ReplyEligibility, string>> = {
 };
 const SECONDS_PER_MINUTE = 60;
 
-/** 75 -> "1:15". */
 const clock = (seconds: number) =>
   `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
 
-const failed = (state: OrgActionState) =>
-  Boolean(state.message || state.errors);
-
-// One frame holds the file, the text and the footer. It takes the field's focus ring and invalid border,
-// so the whole composer reads as a single input; a file dragged over it shows the same ring.
 const FRAME =
   "flex min-w-0 flex-col rounded-panel border border-line-field bg-surface shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow,background-color] duration-150 ease-out hover:not-focus-within:border-line-strong focus-within:border-accent focus-within:shadow-none focus-within:ring-3 focus-within:ring-accent/20 has-[textarea[aria-invalid=true]]:border-danger has-[textarea[aria-invalid=true]]:focus-within:ring-danger/20 data-dragging:border-accent data-dragging:bg-selected data-dragging:ring-3 data-dragging:ring-accent/20 motion-reduce:transition-none";
 const TOOL =
@@ -80,24 +60,16 @@ const TOOL =
 const KEY =
   "inline-grid min-w-5 place-items-center rounded-[4px] border border-line bg-app px-1 font-sans text-[11px] leading-4 font-medium text-secondary";
 
-/**
- * The reply box pinned under a thread: one frame with an optional file chip, the text, and a footer of
- * tools, key hints and Send. It grows with its text (CSS field-sizing, capped), Enter sends and
- * Shift+Enter adds a line. A file comes from the paperclip, a drop on the frame, a pasted image or the
- * microphone, whose recording takes the text row's place until it is stopped or cancelled. Meta
- * cannot carry a file and text in one message, so the file goes first and the text second. What went
- * out is cleared; what did not is kept.
- */
 export default function ReplyComposer({
-  action,
-  attachAction,
   recipient,
   productShare,
-  eligibility = "STANDARD",
-  windowEndsAt,
+  eligibility: servedEligibility = "STANDARD",
+  windowEndsAt: servedWindowEndsAt,
 }: Props) {
+  const live = useLiveConversation();
+  const eligibility = live?.replyEligibility ?? servedEligibility;
+  const windowEndsAt = live ? live.replyWindowEndsAt : servedWindowEndsAt;
   const blocked = BLOCKED[eligibility];
-  // The Human Agent tag stretches the window to 7 days; say when it ends.
   const humanAgent = eligibility === "HUMAN_AGENT" ? windowEndsAt : null;
   const formRef = useRef<HTMLFormElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -108,66 +80,79 @@ export default function ReplyComposer({
   const [announcement, setAnnouncement] = useState("");
   const [dragging, setDragging] = useState(false);
   const replies = usePendingReplies();
-  // Sends run one after another, so the ids of the replies shown on submit are taken in the same order.
-  const shownIds = useRef<string[]>([]);
-  const [state, formAction, pending] = useActionState(
-    async (previous: OrgActionState, formData: FormData) => {
-      setFileError(undefined);
-      const hasText = String(formData.get("text") ?? "").trim().length > 0;
-      if (file) {
-        const upload = new FormData();
-        upload.append("file", file);
-        const sent = await attachAction(previous, upload);
-        if (failed(sent)) return sent;
-        setFile(null);
-        if (!hasText) return sent;
-        const next = await action(previous, formData);
-        if (!failed(next)) {
-          setText("");
-          return next;
-        }
-        const reason = next.message ?? next.errors?.text ?? "";
-        return {
-          message: `The file was sent, but the text was not. ${reason}`.trim(),
-        };
-      }
-      // The box was emptied on submit so the next reply starts clean; a refusal puts the text back unless new typing is there.
-      const sentText = String(formData.get("text") ?? "");
-      const pendingId = hasText ? shownIds.current.shift() : undefined;
-      const next = await action(previous, formData);
-      if (failed(next)) {
-        if (pendingId) replies?.drop(pendingId);
-        setText((current) => current || sentText);
-      } else if (pendingId) replies?.settle(pendingId);
-      return next;
-    },
-    {},
+  const target = useThreadTarget();
+  const share = useMemo(
+    () =>
+      productShare && target
+        ? {
+            search: (query: string) =>
+              searchShareProducts(target.orgId, target.conversationId, query),
+            preview: (productId: string) =>
+              previewProductShare(
+                target.orgId,
+                target.conversationId,
+                productId,
+              ),
+            send: (previous: OrgActionState, formData: FormData) =>
+              sendProductShare(
+                target.orgId,
+                target.conversationId,
+                previous,
+                formData,
+              ),
+          }
+        : null,
+    [productShare, target],
   );
+  const [sendError, setSendError] = useState<string>();
 
-  // Replies left in the outbox by a reload go through the same queue as a submit, in their saved order. The ref
-  // keeps strict mode (and a re-render of the list) from sending one twice.
-  const resumed = useResumedReplies();
-  const resumeSent = useRef(false);
-  useEffect(() => {
-    if (resumeSent.current || resumed.length === 0) return;
-    resumeSent.current = true;
-    for (const { id, text: saved } of resumed) {
-      shownIds.current.push(id);
-      const data = new FormData();
-      data.set("text", saved);
-      startTransition(() => formAction(data));
+  const queueText = (sent: string) => {
+    setSendError(undefined);
+    replies?.add(sent, (reason) => {
+      setText((current) => current || sent);
+      setSendError(reason);
+    });
+  };
+
+  const [uploading, setUploading] = useState(false);
+  const sendFile = async (picked: File) => {
+    if (!target || !replies) return;
+    setFileError(undefined);
+    setSendError(undefined);
+    setUploading(true);
+    const upload = await uploadAttachment(
+      target.orgId,
+      target.conversationId,
+      picked,
+    );
+    setUploading(false);
+    if (!upload.uploadId) {
+      setSendError(upload.message);
+      return;
     }
-  }, [resumed, formAction]);
+    setFile(null);
+    replies.add(
+      picked.name,
+      (reason) => {
+        setFile((current) => current ?? picked);
+        setSendError(reason);
+      },
+      upload.uploadId,
+    );
+    const sent = text.trim();
+    if (sent) {
+      queueText(sent);
+      setText("");
+    }
+  };
 
-  // Only an upload locks the box: a text reply is queued at once, so the box stays usable while it goes.
-  const locked = pending && file !== null;
+  const locked = uploading;
   const wasLocked = useRef(false);
   useEffect(() => {
     if (wasLocked.current && !locked) boxRef.current?.focus();
     wasLocked.current = locked;
   }, [locked]);
 
-  // One file at a time: a new one replaces the old. A file that breaks a rule is not kept.
   const attach = (picked: File) => {
     const problem = attachmentProblem(picked);
     setFileError(problem);
@@ -176,7 +161,6 @@ export default function ReplyComposer({
     return !problem;
   };
 
-  // A recording is attached like a picked file, so the same checks, chip and send order apply.
   const voice = useVoiceRecorder({
     onStarted: () => setAnnouncement("Recording started"),
     onRecorded: (recorded, capped) => {
@@ -195,7 +179,6 @@ export default function ReplyComposer({
   const recording = voice.status === "recording" || voice.status === "saving";
   const micBusy = voice.status !== "idle";
 
-  // Stop takes focus when recording begins; the box gets it back when the recording bar goes away.
   const wasRecording = useRef(false);
   useEffect(() => {
     if (recording && !wasRecording.current)
@@ -221,10 +204,8 @@ export default function ReplyComposer({
     !micBusy &&
     !over &&
     (text.trim().length > 0 || file !== null);
-  const alert = alertText(state);
-  const error = over
-    ? `Remove ${-remaining} characters to send.`
-    : (state.errors?.text ?? fileError);
+  const alert = sendError;
+  const error = over ? `Remove ${-remaining} characters to send.` : fileError;
   const nearLimit = !over && remaining <= COUNTER_FROM;
 
   const removeFile = () => {
@@ -234,7 +215,6 @@ export default function ReplyComposer({
     boxRef.current?.focus();
   };
 
-  // Only a pasted file is taken over; pasted text goes into the box as usual.
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = event.clipboardData.files[0];
     if (!pasted) return;
@@ -245,7 +225,7 @@ export default function ReplyComposer({
   const onDragOver = (event: DragEvent<HTMLElement>) => {
     if (
       blocked ||
-      pending ||
+      locked ||
       micBusy ||
       !Array.from(event.dataTransfer.types).includes("Files")
     )
@@ -261,7 +241,7 @@ export default function ReplyComposer({
   const onDrop = (event: DragEvent<HTMLElement>) => {
     setDragging(false);
     const dropped = event.dataTransfer.files[0];
-    if (blocked || pending || micBusy || !dropped) return;
+    if (blocked || locked || micBusy || !dropped) return;
     event.preventDefault();
     attach(dropped);
   };
@@ -277,7 +257,6 @@ export default function ReplyComposer({
     if (canSend) formRef.current?.requestSubmit();
   };
 
-  // Puts the emoji where the caret (or selection) was and leaves the caret right after it.
   const insertEmoji = (emoji: string) => {
     const box = boxRef.current;
     if (!box) return;
@@ -295,12 +274,16 @@ export default function ReplyComposer({
   return (
     <form
       ref={formRef}
-      action={formAction}
-      onSubmit={() => {
-        if (file) return;
-        // Not inside the action: an update made there waits for the whole send, and the reply should show now.
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSend) return;
+        if (file) {
+          void sendFile(file);
+          return;
+        }
         const sent = text.trim();
-        if (sent && replies) shownIds.current.push(replies.add(sent));
+        if (!sent) return;
+        queueText(sent);
         setText("");
       }}
       noValidate
@@ -391,7 +374,6 @@ export default function ReplyComposer({
         />
         <div className="flex items-center gap-3 py-2 pr-2 pl-2">
           <div className="flex items-center gap-1">
-            {/* display: contents, so this fieldset only switches its tools off while the microphone is on. */}
             <fieldset disabled={micBusy} className="contents">
               <button
                 type="button"
@@ -411,7 +393,6 @@ export default function ReplyComposer({
                 className="sr-only"
                 onChange={(event) => {
                   const picked = event.target.files?.[0];
-                  // Cleared so picking the same file again still fires a change.
                   event.target.value = "";
                   if (picked) attach(picked);
                 }}
@@ -420,7 +401,7 @@ export default function ReplyComposer({
                 onPick={insertEmoji}
                 onDismiss={() => boxRef.current?.focus()}
               />
-              {productShare && <ProductShareDialog {...productShare} />}
+              {share && <ProductShareDialog {...share} />}
             </fieldset>
             {voice.supported && (
               <button

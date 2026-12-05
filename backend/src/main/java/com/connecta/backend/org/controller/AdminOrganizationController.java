@@ -15,16 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: OWNER only, stated twice (a URL rule in SecurityConfig and @PreAuthorize on the service).
- * The system owner sees every organization; ADMIN and AGENT get 403.
- */
 @RestController
 @Tag(name = "Admin", description = "System owner views across all organizations")
 @RequestMapping("/api/admin/organizations")
 @RequiredArgsConstructor
 public class AdminOrganizationController {
-
     private final OrganizationService organizations;
 
     @Operation(summary = "List every organization with its member count (OWNER only)",

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +23,7 @@ import com.connecta.backend.org.domain.Organization;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,7 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class OutboundMessageQueueTests {
-
     @Mock
     MessageRepository messages;
 
@@ -72,7 +73,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Claim {
-
         @Test
         void aLostClaimReadsNothingAndAnnouncesNothing() {
             when(messages.claimQueued(messageId, TestClock.NOW)).thenReturn(0);
@@ -118,7 +118,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Transitions {
-
         @Test
         void markSentReportsWhetherThisCallerChangedTheRow() {
             when(messages.markSent(messageId, "mid.1")).thenReturn(1).thenReturn(0);
@@ -196,7 +195,6 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Backlog {
-
         @Test
         void combinesTheQueuedAndSendingCountsWithTheOldestQueuedWriteTime() {
             when(messages.countByStatus(MessageStatus.QUEUED)).thenReturn(3L);
@@ -209,10 +207,9 @@ class OutboundMessageQueueTests {
 
     @Nested
     class Sweeping {
-
         @Test
         void staleQueuedRepliesCarryTheirConversationForRouting() {
-            when(messages.findStaleQueued(TestClock.NOW, Limit.of(10))).thenReturn(List.of(message));
+            when(messages.findStaleQueued(TestClock.NOW, 10)).thenReturn(List.of(message));
 
             List<OutboundMessageQueue.QueuedReply> stale = queue.staleQueued(TestClock.NOW, 10);
 
@@ -238,9 +235,121 @@ class OutboundMessageQueueTests {
             assertEquals(1, queue.expireStuck(TestClock.NOW, 10));
 
             ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
-            verify(publisher).publishEvent(events.capture());
-            assertEquals(MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId,
-                    MessageStatus.UNCERTAIN, null), events.getValue());
+            verify(publisher, times(2)).publishEvent(events.capture());
+            assertEquals(List.of(MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId,
+                    MessageStatus.UNCERTAIN, null), new OutboundHeadSettled(conversationId)), events.getAllValues());
+        }
+    }
+
+    @Nested
+    class Waking {
+        private void expectEvents(Object... expected) {
+            ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
+            verify(publisher, times(expected.length)).publishEvent(events.capture());
+            assertEquals(List.of(expected), events.getAllValues());
+        }
+
+        @Test
+        void aReplyThatWasSentReleasesTheOnesBehindIt() {
+            when(messages.markSent(messageId, "mid.1")).thenReturn(1);
+
+            queue.markSent(job, "mid.1");
+
+            expectEvents(MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId,
+                    MessageStatus.SENT, null), new OutboundHeadSettled(conversationId));
+        }
+
+        @Test
+        void aReplyThatFailedReleasesTheOnesBehindIt() {
+            when(messages.markFailed(messageId, MessageFailureReason.TOKEN_INVALID)).thenReturn(1);
+
+            queue.fail(job, MessageFailureReason.TOKEN_INVALID);
+
+            expectEvents(MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId,
+                    MessageStatus.FAILED, MessageFailureReason.TOKEN_INVALID),
+                    new OutboundHeadSettled(conversationId));
+        }
+
+        @Test
+        void aReplyThatBecameUncertainReleasesTheOnesBehindIt() {
+            when(messages.markUncertain(messageId)).thenReturn(1);
+
+            queue.markUncertain(job);
+
+            expectEvents(MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId,
+                    MessageStatus.UNCERTAIN, null), new OutboundHeadSettled(conversationId));
+        }
+
+        @Test
+        void aLostTransitionReleasesNothing() {
+            when(messages.markSent(messageId, "mid.1")).thenReturn(0);
+
+            queue.markSent(job, "mid.1");
+
+            verify(publisher, never()).publishEvent(any(Object.class));
+        }
+
+        @Test
+        void aRetryKeepsHoldingTheRepliesBehindItAndIsScheduledForItsDueTime() {
+            Instant due = TestClock.NOW.plusSeconds(4);
+            when(messages.requeue(messageId, due)).thenReturn(1);
+
+            queue.requeue(job, due);
+
+            expectEvents(MessageStatusChangedEvent.ofMessage(organizationId, conversationId, messageId,
+                    MessageStatus.QUEUED, null), new OutboundRetryScheduled(messageId, conversationId, due));
+        }
+
+        @Test
+        void aRetryThatLostTheRowIsNotScheduled() {
+            when(messages.requeue(messageId, TestClock.NOW)).thenReturn(0);
+
+            queue.requeue(job, TestClock.NOW);
+
+            verify(publisher, never()).publishEvent(any(Object.class));
+        }
+    }
+
+    @Nested
+    class NextDue {
+        private Message first(MessageStatus status, Instant due) {
+            Message first = Message.queuedOutbound(thread, null, "first", TestClock.NOW);
+            TestUsers.set(first, "id", messageId);
+            TestUsers.set(first, "status", status);
+            TestUsers.set(first, "nextAttemptAt", due);
+            when(messages.findFirstByConversationIdAndStatusInOrderBySentAtAscIdAsc(conversationId,
+                    List.of(MessageStatus.QUEUED, MessageStatus.SENDING))).thenReturn(Optional.of(first));
+            return first;
+        }
+
+        @Test
+        void aQueuedReplyThatIsDueIsTheNextToPublish() {
+            first(MessageStatus.QUEUED, TestClock.NOW);
+
+            assertEquals(Optional.of(new OutboundMessageQueue.QueuedReply(messageId, conversationId)),
+                    queue.nextDue(conversationId, TestClock.NOW));
+        }
+
+        @Test
+        void aReplyBeingSentIsNotPublishedAgain() {
+            first(MessageStatus.SENDING, null);
+
+            assertEquals(Optional.empty(), queue.nextDue(conversationId, TestClock.NOW));
+        }
+
+        @Test
+        void aQueuedReplyThatIsNotDueYetWaitsForItsOwnTimer() {
+            first(MessageStatus.QUEUED, TestClock.NOW.plusSeconds(1));
+
+            assertEquals(Optional.empty(), queue.nextDue(conversationId, TestClock.NOW));
+        }
+
+        @Test
+        void aConversationWithNothingUnsentHasNoNext() {
+            when(messages.findFirstByConversationIdAndStatusInOrderBySentAtAscIdAsc(conversationId,
+                    List.of(MessageStatus.QUEUED, MessageStatus.SENDING))).thenReturn(Optional.empty());
+
+            assertEquals(Optional.empty(), queue.nextDue(conversationId, TestClock.NOW));
         }
     }
 }

@@ -1,8 +1,3 @@
-# Source this (do not run it) to act as one collaborator in the current shell:
-#   source scripts/use-account.sh <login>
-# It sets the git author AND committer plus the gh token together, so every git command in this
-# shell (commit, amend, rebase, cherry-pick) and every gh call uses the same identity.
-
 _login="$1"
 case "$_login" in
   Mutiur03) _email="mutiur5bb@gmail.com" ;;

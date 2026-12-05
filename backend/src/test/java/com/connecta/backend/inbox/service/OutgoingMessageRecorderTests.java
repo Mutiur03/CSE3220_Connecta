@@ -46,7 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class OutgoingMessageRecorderTests {
-
     @Mock
     ConversationRepository conversations;
 
@@ -88,8 +87,67 @@ class OutgoingMessageRecorderTests {
     }
 
     @Nested
-    class RecordQueued {
+    class Replay {
+        private static final String CLIENT_ID = "0b2f5c1e-1111-4222-8333-944455556666";
 
+        private Message storedBy(User sender, Conversation in) {
+            Message message = Message.queuedOutbound(in, sender, "hello", TestClock.NOW, CLIENT_ID);
+            TestUsers.set(message, "id", UUID.randomUUID());
+            return message;
+        }
+
+        @Test
+        void aRepeatOfTheSendersOwnReplyReturnsTheStoredOne() {
+            Message existing = storedBy(agent, thread);
+            when(messages.findByOrganizationIdAndClientMessageId(organizationId, CLIENT_ID))
+                    .thenReturn(Optional.of(existing));
+
+            Optional<MessageResponse> replay = recorder.replay(agent.getId(), organizationId, conversationId, CLIENT_ID);
+
+            assertEquals(existing.getId(), replay.orElseThrow().id());
+            verify(messages, never()).saveAndFlush(any());
+        }
+
+        @Test
+        void anUnknownIdIsNotAReplay() {
+            when(messages.findByOrganizationIdAndClientMessageId(organizationId, CLIENT_ID))
+                    .thenReturn(Optional.empty());
+
+            assertTrue(recorder.replay(agent.getId(), organizationId, conversationId, CLIENT_ID).isEmpty());
+        }
+
+        @Test
+        void anIdOfAnotherSenderIsRefused() {
+            when(messages.findByOrganizationIdAndClientMessageId(organizationId, CLIENT_ID))
+                    .thenReturn(Optional.of(storedBy(TestUsers.user("other@example.com", Roles.AGENT), thread)));
+
+            assertThrows(ClientMessageIdReusedException.class,
+                    () -> recorder.replay(agent.getId(), organizationId, conversationId, CLIENT_ID));
+        }
+
+        @Test
+        void anIdOfAnotherConversationIsRefused() {
+            Conversation elsewhere = new Conversation(organization, Channel.MESSENGER, "psid-2");
+            TestUsers.set(elsewhere, "id", UUID.randomUUID());
+            when(messages.findByOrganizationIdAndClientMessageId(organizationId, CLIENT_ID))
+                    .thenReturn(Optional.of(storedBy(agent, elsewhere)));
+
+            assertThrows(ClientMessageIdReusedException.class,
+                    () -> recorder.replay(agent.getId(), organizationId, conversationId, CLIENT_ID));
+        }
+
+        @Test
+        void aReplyIsStoredUnderItsClientId() {
+            recorder.recordQueued(subject, organizationId, conversationId, "hello", List.of(), CLIENT_ID);
+
+            ArgumentCaptor<Message> saved = ArgumentCaptor.forClass(Message.class);
+            verify(messages).saveAndFlush(saved.capture());
+            assertEquals(CLIENT_ID, saved.getValue().getClientMessageId());
+        }
+    }
+
+    @Nested
+    class RecordQueued {
         @Test
         void storesTheReplyAsQueuedAndDueAtOnceWithoutAMetaId() {
             MessageResponse response = recorder.recordQueued(subject, organizationId, conversationId, "hello",

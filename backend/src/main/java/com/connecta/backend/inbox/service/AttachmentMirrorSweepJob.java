@@ -8,15 +8,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * Retries copies that failed or were dropped: every app.attachments.mirror-sweep-delay, one bounded batch of
- * attachments without a copy and younger than app.attachments.mirror-max-age. The batch runs on the mirror
- * executor, so downloads never hold the scheduler thread.
- */
 @Slf4j
 @Component
 public class AttachmentMirrorSweepJob {
-
     static final String LOCK = "job:attachment-mirror-sweep";
 
     private final AttachmentMirrorService mirror;

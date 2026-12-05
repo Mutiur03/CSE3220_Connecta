@@ -13,16 +13,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
-/**
- * Makes the OAuth state parameter tamper-proof without a server-side store. The state names the organization and
- * the admin who started the connection, and expires after {@link #STATE_TTL}. It is "payload.signature": the
- * payload is base64url of "organizationId|userId|expiresAtEpochSeconds", the signature an HMAC-SHA256 of the
- * payload keyed with the app secret. Meta returns the state unchanged, so the callback can trust it only after the
- * signature checks out.
- */
 @Component
 public class OAuthStateSigner {
-
     static final Duration STATE_TTL = Duration.ofMinutes(10);
 
     private static final String HMAC = "HmacSHA256";
@@ -41,7 +33,6 @@ public class OAuthStateSigner {
         return encodedPayload + DOT + encode(sign(encodedPayload));
     }
 
-    /** The organization and user the state was issued for. A bad signature, a malformed value or an expired state fails. */
     public OAuthState verify(String state, Instant now) {
         String[] parts = state == null ? new String[0] : state.split("\\.", -1);
         if (parts.length != 2 || !MessageDigest.isEqual(
@@ -63,10 +54,6 @@ public class OAuthStateSigner {
         }
     }
 
-    /**
-     * The organization a state names, read without checking its signature. Used only to choose which page the
-     * browser is sent to after a failed callback; nothing is granted on this value.
-     */
     public Optional<UUID> organizationIdOf(String state) {
         String[] parts = state == null ? new String[0] : state.split("\\.", -1);
         if (parts.length != 2) {
@@ -83,7 +70,6 @@ public class OAuthStateSigner {
         }
     }
 
-    /** The organization and the admin named by a verified state. */
     public record OAuthState(UUID organizationId, UUID userId) {
     }
 

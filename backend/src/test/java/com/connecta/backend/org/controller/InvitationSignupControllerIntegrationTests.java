@@ -39,10 +39,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The two public invitation endpoints, preview and accept-new, against real PostgreSQL. The token is the
- * credential, so neither endpoint takes an access token. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -51,7 +47,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class InvitationSignupControllerIntegrationTests extends SharedPostgres {
-
     private static final String PREVIEW = "/api/invitations/preview";
     private static final String ACCEPT_NEW = "/api/invitations/accept-new";
     private static final String PASSWORD = "correct-password";
@@ -108,7 +103,6 @@ class InvitationSignupControllerIntegrationTests extends SharedPostgres {
         return organizations.saveAndFlush(new Organization("Acme", "org-" + UUID.randomUUID()));
     }
 
-    /** An invitation written straight to the database, so tests can make it expired or revoked. */
     private Invitation invitation(Organization organization, String email, String roleName, Instant expiresAt) {
         User inviter = admin(organization);
         String token = "tok-" + UUID.randomUUID();
@@ -131,7 +125,6 @@ class InvitationSignupControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Preview {
-
         @Test
         void showsTheInvitationToAnonymousVisitors() throws Exception {
             Organization acme = organization();
@@ -196,7 +189,6 @@ class InvitationSignupControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class AcceptNew {
-
         @Test
         void anAgentInviteCreatesAnAgentAccountJoinsAndSignsIn() throws Exception {
             Organization acme = organization();
@@ -305,7 +297,6 @@ class InvitationSignupControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class EndToEnd {
-
         @Test
         void anAdminInvitesThroughTheApiAndTheInviteeCanPreviewAndAccept() throws Exception {
             Organization acme = organization();

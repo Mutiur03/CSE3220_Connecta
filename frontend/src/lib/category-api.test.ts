@@ -14,7 +14,6 @@ function category(index: number): Category {
   };
 }
 
-/** Serves the organization's categories as the backend pages them, keyed by the page query. */
 function serveCategories(
   total: number,
   overrides: Record<number, Category[]> = {},

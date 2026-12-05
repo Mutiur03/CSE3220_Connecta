@@ -9,15 +9,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer of {@link PasswordResetRequestedEvent}: emails the reset link once the token is committed. A
- * failed send is logged and swallowed on purpose: the endpoint must answer the same whether or not the
- * account exists, and the user can simply ask again. The token is never logged.
- */
 @Component
 @RequiredArgsConstructor
 public class PasswordResetMailListener {
-
     private static final Logger log = LoggerFactory.getLogger(PasswordResetMailListener.class);
     private static final String RESET_PATH = "/reset-password?token=";
 

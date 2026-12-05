@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class OutboundBacklogGaugesTests {
-
     private static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
 
     private final OutboundMessageQueue queue = mock(OutboundMessageQueue.class);
@@ -32,7 +31,6 @@ class OutboundBacklogGaugesTests {
 
     @Nested
     class Values {
-
         @Test
         void reportsQueuedAndSendingSeparatelyAndTheAgeOfTheOldestQueuedReply() {
             when(queue.backlog()).thenReturn(new Backlog(5, 2, NOW.minusSeconds(120)));
@@ -41,6 +39,14 @@ class OutboundBacklogGaugesTests {
             assertEquals(5, size("queued"));
             assertEquals(2, size("sending"));
             assertEquals(120, age());
+        }
+
+        @Test
+        void reportsTheRepliesWaitingForARetry() {
+            when(queue.backlog()).thenReturn(new Backlog(5, 0, NOW.minusSeconds(5), 3));
+            new OutboundBacklogGauges(queue, clock, meters);
+
+            assertEquals(3, size("retry_waiting"));
         }
 
         @Test
@@ -64,7 +70,6 @@ class OutboundBacklogGaugesTests {
 
     @Nested
     class Snapshot {
-
         @Test
         void scrapesInsideTheTtlShareOneReadAndALaterScrapeReadsAgain() {
             when(queue.backlog()).thenReturn(new Backlog(1, 0, NOW.minusSeconds(10)));

@@ -46,7 +46,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 class MetaPageServiceTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final Clock CLOCK = TestClock.FIXED;
     private static final Instant NOW = CLOCK.instant();
@@ -84,7 +83,6 @@ class MetaPageServiceTests {
                 .thenReturn(new Membership(acme, admin, new Role(Roles.ADMIN)));
     }
 
-    /** A stored grant whose user token is encrypted, plus the two Pages Meta returns for it. */
     private void grantTwoPages() {
         MetaAuthorization grant = new MetaAuthorization(acme);
         grant.replaceToken(cipher.encrypt(USER_TOKEN), admin, null, NOW);
@@ -97,7 +95,6 @@ class MetaPageServiceTests {
 
     @Nested
     class Connect {
-
         @Test
         void subscribesTheChosenPageAndStoresItsTokenEncrypted() {
             grantTwoPages();
@@ -239,7 +236,6 @@ class MetaPageServiceTests {
 
     @Nested
     class ListPages {
-
         @Test
         void anAdminGetsThePagesOfTheOrganization() {
             MetaConnectedPage page = new MetaConnectedPage(acme, "p1");
@@ -260,7 +256,6 @@ class MetaPageServiceTests {
 
     @Nested
     class AvailablePages {
-
         @Test
         void listsTheGrantedPagesAndMarksTheConnectedOnes() {
             grantTwoPages();
@@ -295,7 +290,6 @@ class MetaPageServiceTests {
 
     @Nested
     class Disconnect {
-
         private final UUID connectionId = UUID.randomUUID();
 
         private MetaConnectedPage storedPage() {

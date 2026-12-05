@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class AttachmentMirrorServiceTests {
-
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 7};
     private static final byte[] M4A = {0, 0, 0, 0x20, 'f', 't', 'y', 'p', 'M', '4', 'A', ' '};
     private static final UUID ORG = UUID.randomUUID();
@@ -44,7 +43,6 @@ class AttachmentMirrorServiceTests {
 
     @Nested
     class Copies {
-
         @Test
         void downloadsTheSourceAndSavesItWithTheCheckedType() {
             when(downloader.download(image.sourceUrl())).thenReturn(new DownloadedMedia(PNG, "image/png"));
@@ -89,7 +87,6 @@ class AttachmentMirrorServiceTests {
 
     @Nested
     class Failures {
-
         @Test
         void aTransientFailureSavesNothingAndIsLeftForTheRetry() {
             when(downloader.download(image.sourceUrl()))
@@ -161,7 +158,6 @@ class AttachmentMirrorServiceTests {
 
     @Nested
     class Idempotence {
-
         @Test
         void anAttachmentClaimedByAnotherWorkerIsNotDownloaded() {
             when(store.claim(image)).thenReturn(false);

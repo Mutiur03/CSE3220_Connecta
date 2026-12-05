@@ -9,7 +9,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class OrganizationRealtimeListenerTests {
-
     private final RealtimeSessionRegistry registry = mock(RealtimeSessionRegistry.class);
     private final OrganizationRealtimeListener listener = new OrganizationRealtimeListener(registry);
     private final UUID orgId = UUID.randomUUID();

@@ -34,7 +34,6 @@ import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class AgentAnalyticsServiceTests {
-
     @Mock
     AgentMetricsRepository metrics;
 
@@ -60,7 +59,6 @@ class AgentAnalyticsServiceTests {
 
     @Nested
     class Agents {
-
         @Test
         void mapsOnePageOfRowsWithTheRangeAndPagingFacts() {
             AgentMetricsRow row = new AgentMetricsRow(UUID.randomUUID(), "Aavas", "AGENT", 48, 41, 6, 312, 302400,

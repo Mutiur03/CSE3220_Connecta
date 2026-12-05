@@ -19,23 +19,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Product category CRUD inside one organization. Reads need membership of that organization; writes need
- * ADMIN of it. Every lookup is scoped by organization, so another tenant's category id reads as not found.
- * Deleting a category does not touch its products: the database clears their category_id only.
- */
 @Service
 @RequiredArgsConstructor
 public class ProductCategoryService {
-
-    /** Stable order for lists: by name, then by id so equal names never swap places. */
     private static final Sort BY_NAME = Sort.by("name").ascending().and(Sort.by("id"));
 
     private final ProductCategoryRepository categories;
     private final TenantAccessService tenants;
     private final ActiveCaller activeCaller;
 
-    /** Any member of the organization. */
     @Transactional(readOnly = true)
     public PageResponse<ProductCategoryResponse> list(String subject, UUID organizationId, int page, int size) {
         requireMember(subject, organizationId);
@@ -44,14 +36,12 @@ public class ProductCategoryService {
         return PageResponse.from(found, ProductCategoryResponse::from);
     }
 
-    /** Any member of the organization. */
     @Transactional(readOnly = true)
     public ProductCategoryResponse get(String subject, UUID organizationId, UUID categoryId) {
         requireMember(subject, organizationId);
         return ProductCategoryResponse.from(findCategory(organizationId, categoryId));
     }
 
-    /** ADMIN of the organization. The name must be unused inside it. */
     @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
     @Transactional
     public ProductCategoryResponse create(String subject, UUID organizationId, ProductCategoryRequest request) {
@@ -63,12 +53,10 @@ public class ProductCategoryService {
                     new ProductCategory(admin.getOrganization(), name, request.description()));
             return ProductCategoryResponse.from(created);
         } catch (DataIntegrityViolationException e) {
-            // A concurrent create with the same name surfaces here, as a 409, and not at commit.
             throw new ProductCategoryNameTakenException();
         }
     }
 
-    /** ADMIN of the organization. A new name must be unused inside it; keeping the same name is always fine. */
     @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
     @Transactional
     public ProductCategoryResponse update(String subject, UUID organizationId, UUID categoryId,
@@ -87,7 +75,6 @@ public class ProductCategoryService {
         }
     }
 
-    /** ADMIN of the organization. Products in the category stay, uncategorized. */
     @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
     @Transactional
     public void delete(String subject, UUID organizationId, UUID categoryId) {

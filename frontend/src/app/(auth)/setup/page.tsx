@@ -7,8 +7,6 @@ import AuthShell from "../auth-shell";
 
 export const metadata: Metadata = { title: "Set up Connecta" };
 
-// First run only: whoever opens this page on a fresh system becomes the owner of Connecta. Once
-// an owner exists the page sends everyone on to signup.
 export default function SetupPage() {
   return (
     <AuthShell

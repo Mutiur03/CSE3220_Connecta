@@ -16,14 +16,9 @@ import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The short database steps of a history import, kept out of the import itself so no transaction or connection
- * is held while Meta is called: load an account, mark it imported or failed, list what is still pending.
- */
 @Service
 @RequiredArgsConstructor
 class HistoryAccountStore {
-
     private final MetaConnectedPageRepository pages;
     private final MetaConnectedAccountRepository accounts;
 
@@ -43,7 +38,6 @@ class HistoryAccountStore {
         }
     }
 
-    /** When the last successful sync of this account finished, or empty if it never ran. */
     @Transactional(readOnly = true)
     Optional<Instant> lastSyncedAt(Channel channel, UUID accountId) {
         return switch (channel) {
@@ -70,7 +64,6 @@ class HistoryAccountStore {
         }
     }
 
-    /** Connections never imported to the end, without those whose token Meta rejected (they wait for a reconnect). */
     @Transactional(readOnly = true)
     List<PendingHistoryImport> pending() {
         return Stream.concat(
@@ -81,7 +74,6 @@ class HistoryAccountStore {
                 .toList();
     }
 
-    /** Every connected Page and Instagram account whose token still works, with its organization, for the sync. */
     @Transactional(readOnly = true)
     List<PendingHistoryImport> connected() {
         return Stream.concat(

@@ -19,19 +19,10 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * Keeps live messages arriving: at startup (in the background) and every app.meta.subscription-check.interval,
- * each connected Page and Instagram account whose token still works is checked with GET /{id}/subscribed_apps and
- * resubscribed when the app no longer receives its message fields. The outcome is stored on the connection
- * ({@code webhookSubscriptionFailedAt}, null when subscribed) so the admin sees it. One connection's failure never
- * stops the others; a token Meta rejects marks the connection invalid. No transaction is held during a Meta call.
- * Logs ids, counts and error classes only, never a token.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WebhookSubscriptionCheckJob {
-
     static final String LOCK = "job:webhook-subscription-check";
 
     private final MetaOAuthClient pagesClient;
@@ -43,7 +34,6 @@ public class WebhookSubscriptionCheckJob {
     private final MessagingMetrics metrics;
     private final AdvisoryLockService locks;
 
-    /** The startup run, so a connection that lost its subscription while the app was down is fixed right away. */
     @Async(ProfileLookupConfig.EXECUTOR)
     @EventListener(ApplicationReadyEvent.class)
     public void checkAtStartup() {
@@ -82,7 +72,6 @@ public class WebhookSubscriptionCheckJob {
                 resubscribed, failed);
     }
 
-    /** Checks one connection and resubscribes it if needed. Never throws, so the next one is still checked. */
     private Outcome check(Connection connection) {
         try {
             String token = cipher.decrypt(connection.encryptedToken());
@@ -120,7 +109,6 @@ public class WebhookSubscriptionCheckJob {
         }
     }
 
-    /** Stores the outcome only when it changed (failed versus subscribed), so a healthy run writes nothing. */
     private void record(Connection connection, Instant failedAt) {
         if ((failedAt == null) == (connection.failedAt() == null)) {
             return;
@@ -156,10 +144,8 @@ public class WebhookSubscriptionCheckJob {
         }
     }
 
-    /** What the check needs of a Page or an Instagram account. */
     private record Connection(Channel channel, UUID id, String externalId, String encryptedToken,
             Instant failedAt) {
-
         static Connection of(MetaConnectedPage page) {
             return new Connection(Channel.MESSENGER, page.getId(), page.getPageId(),
                     page.getPageAccessTokenEncrypted(), page.getWebhookSubscriptionFailedAt());

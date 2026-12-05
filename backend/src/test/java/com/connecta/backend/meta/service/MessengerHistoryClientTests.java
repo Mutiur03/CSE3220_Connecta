@@ -41,7 +41,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class MessengerHistoryClientTests {
-
     private static final GraphRateLimiter LIMITER = new GraphRateLimiter(MetaRateLimitProperties.defaults(),
             Clock.systemUTC(), new MessagingMetrics(new SimpleMeterRegistry()));
 
@@ -76,7 +75,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class Request {
-
         @Test
         void asksTheConversationsEdgeWithBearerTokenFieldsAndLimits() {
             server.expect(requestTo(org.hamcrest.Matchers.startsWith(BASE)))
@@ -100,7 +98,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class Parsing {
-
         @BeforeEach
         void respond() {
             server.expect(requestTo(org.hamcrest.Matchers.startsWith(BASE)))
@@ -149,7 +146,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class AttachmentFieldFallback {
-
         private static final String REJECTED = "{\"error\":{\"code\":100,\"message\":\"nonexisting field\"}}";
 
         private void expectFirst(boolean withAttachments, org.springframework.test.web.client.ResponseCreator answer) {
@@ -194,7 +190,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class Attachments {
-
         private NormalizedMessage onlyMessage(String attachmentsJson, String text) {
             server.expect(requestTo(org.hamcrest.Matchers.startsWith(BASE)))
                     .andRespond(withSuccess("""
@@ -253,7 +248,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class EdgeCases {
-
         @Test
         void aConversationWithoutACustomerParticipantIsSkipped() {
             server.expect(requestTo(org.hamcrest.Matchers.startsWith(BASE))).andRespond(withSuccess("""
@@ -298,7 +292,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class MessagePaging {
-
         private static final String THREAD_URL = "https://graph.facebook.com/v27.0/t/messages";
 
         private static String message(int n) {
@@ -427,7 +420,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class Paging {
-
         @Test
         void followsTheNextLinkOnlyAsTheIteratorIsConsumed() {
             String next = "https://graph.facebook.com/v27.0/page-1/conversations?after=abc";
@@ -506,7 +498,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class Failures {
-
         @Test
         void aPermissionErrorCodeIsAPermissionException() {
             server.expect(requestTo(org.hamcrest.Matchers.startsWith(BASE))).andRespond(withBadRequest()
@@ -540,7 +531,6 @@ class MessengerHistoryClientTests {
 
     @Nested
     class Throttling {
-
         private void refuse(int code, String bucUsage) {
             var answer = withBadRequest().contentType(MediaType.APPLICATION_JSON)
                     .body("{\"error\":{\"code\":" + code + ",\"message\":\"x\"}}");

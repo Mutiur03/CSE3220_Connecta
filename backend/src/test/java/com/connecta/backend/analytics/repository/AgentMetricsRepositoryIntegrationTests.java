@@ -25,10 +25,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * The agent metrics queries against real PostgreSQL. Each test builds its own organizations, so rows other
- * tests left in the shared database never count. The range is one week; {@code now} is two days after it.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -36,7 +32,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AgentMetricsRepositoryIntegrationTests extends SharedPostgres {
-
     private static final Instant START = Instant.parse("2026-11-01T00:00:00Z");
     private static final Instant END = Instant.parse("2026-11-08T00:00:00Z");
     private static final Instant NOW = Instant.parse("2026-11-10T00:00:00Z");
@@ -79,7 +74,6 @@ class AgentMetricsRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class Members {
-
         @Test
         void everyMemberOfTheOrganizationHasARowSortedByName() {
             List<AgentMetricsRow> rows = rows(NOW);
@@ -107,7 +101,6 @@ class AgentMetricsRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class Counts {
-
         @Test
         void assignedCountsHandOversToTheMemberInsideTheRange() {
             UUID c = conversation(org, "OPEN", null);
@@ -154,7 +147,6 @@ class AgentMetricsRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class AvailableTime {
-
         @Test
         void onlyTheOverlapWithTheRangeCounts() {
             interval(alice, START.minus(Duration.ofDays(1)), START.plus(Duration.ofHours(1)));
@@ -182,7 +174,6 @@ class AgentMetricsRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class MedianFirstResponse {
-
         @Test
         void isTheMedianOverConversationsWhoseFirstReplyCameFromTheMember() {
             firstExchange(aliceUser, START.plusSeconds(3600), 600);

@@ -18,7 +18,6 @@ const TOKENS = {
 };
 
 let counter = 0;
-// A fresh refresh token per call: the shared in-flight result is keyed by token.
 function run(path: string, cookie = `refresh_token=r${++counter}`) {
   return proxy(
     new NextRequest(`http://localhost:3000${path}`, {

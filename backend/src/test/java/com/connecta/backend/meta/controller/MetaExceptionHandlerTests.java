@@ -13,9 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
-/** Each Meta failure maps to its own status; the body never carries the upstream error text. */
 class MetaExceptionHandlerTests {
-
     private final MetaExceptionHandler handler = new MetaExceptionHandler();
 
     @Test

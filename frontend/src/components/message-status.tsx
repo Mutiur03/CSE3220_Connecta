@@ -25,10 +25,9 @@ const MARK_LABELS = {
   SENDING: "Sending",
   SENT: "Sent",
   DELIVERED: "Delivered",
-  READ: "Read",
+  READ: "Seen",
 };
 
-/** Words for a screen reader when a message moves to a new state. Queued and sending say nothing: the agent just sent it. */
 export function statusAnnouncement(
   status: MessageStatus,
   failureReason?: FailureReason | null,
@@ -47,7 +46,6 @@ export function statusAnnouncement(
   }
 }
 
-/** Quiet delivery mark under an outbound group: the word, a clock while it waits, one check for sent and two for delivered and read. */
 export function DeliveryMark({
   status,
 }: {
@@ -69,7 +67,6 @@ export function DeliveryMark({
   );
 }
 
-/** Copies the unsent text so an agent can paste it into the native app, and says whether that worked. */
 function CopyTextButton({ text }: { text: string }) {
   const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
   return (
@@ -90,13 +87,11 @@ function CopyTextButton({ text }: { text: string }) {
   );
 }
 
-/** A resend: the server action takes (text, previous, formData), so the thread binds the text per message. */
 export type ResendAction = (
   previous: OrgActionState,
   formData: FormData,
 ) => Promise<OrgActionState>;
 
-/** What went wrong with an outbound message that was not confirmed as sent. Nothing is resent automatically. */
 export function SendProblem({
   status,
   failureReason,
@@ -106,7 +101,6 @@ export function SendProblem({
   status: "UNCERTAIN" | "FAILED";
   failureReason: FailureReason | null | undefined;
   text: string | null;
-  /** Sends `text` again as a new message, after a confirmation. Left out when there is no plain text to send. */
   resend?: ResendAction;
 }) {
   const uncertain = status === "UNCERTAIN";

@@ -26,7 +26,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class RealtimeTicketServiceTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final User user = TestUsers.user("agent@example.com", Roles.AGENT);
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-24T10:00:00Z"));
@@ -48,7 +47,6 @@ class RealtimeTicketServiceTests {
 
     @Nested
     class Issue {
-
         @Test
         void aMemberGetsATicketWithItsLifetime() {
             when(activeCaller.load(user.getId().toString())).thenReturn(user);
@@ -79,7 +77,6 @@ class RealtimeTicketServiceTests {
 
     @Nested
     class Limits {
-
         private String issue() {
             return service.issue(user.getId().toString(), orgId).ticket();
         }
@@ -152,7 +149,6 @@ class RealtimeTicketServiceTests {
 
     @Nested
     class Redeem {
-
         @Test
         void aTicketIsBoundToItsOrganizationAndUser() {
             when(activeCaller.load(user.getId().toString())).thenReturn(user);

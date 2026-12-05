@@ -18,20 +18,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-/**
- * Shared send step of the channel adapters (Template Method): builds the text or attachment body, posts it, reads
- * the provider message id and maps Graph errors to domain exceptions. Subclasses supply the connection, the request
- * (URL and auth) and the attachment kinds their channel delivers. When Meta rejects the token (Graph 190 or a
- * revoked permission) the connection is marked invalid in its own short transaction and
- * {@link ChannelTokenExpiredException} is thrown. A rate limit (Graph code 4, 17, 32, 613 or a business use case
- * code) is {@link ChannelThrottledException}; a connection that could not be opened is
- * {@link ChannelUnreachableException}. A send is never retried here, whatever the failure: the outbound queue decides. Every request made
- * to Meta is counted in {@code messaging.send} by channel and outcome (see {@link MessagingMetrics}).
- */
 @Slf4j
 abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelClient {
-
-    /** Graph error codes for "outside the allowed window" (10) and "person not available" (551). */
     private static final Set<Integer> WINDOW_CLOSED_CODES = Set.of(10, 551);
 
     private static final String MESSAGING_TYPE = "messaging_type";
@@ -50,10 +38,8 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         this.metrics = metrics;
     }
 
-    /** The connected Page or account that sends for the conversation, with its encrypted token. */
     protected abstract ConnectionToken connectionOf(Conversation conversation);
 
-    /** The Send API request (messages URL and Bearer auth) for the decrypted token. */
     protected abstract RestClient.RequestBodySpec messagesRequest(String accessToken);
 
     @Override
@@ -83,10 +69,6 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         return post(conversation, body);
     }
 
-    /**
-     * The Send API body. A reply inside the standard window is a RESPONSE; inside the Human Agent window it carries
-     * the HUMAN_AGENT message tag. Any other eligibility is refused before a request is built.
-     */
     private static Map<String, Object> message(Conversation conversation, Map<String, Object> message,
             ReplyEligibility eligibility) {
         Map<String, Object> recipient = Map.of("id", conversation.getExternalThreadId());
@@ -109,7 +91,6 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         };
     }
 
-    /** The fallback for a conversation without a recorded account: the organization's only account, else a refusal. */
     protected static <T> T onlyAccount(List<T> organizationAccounts) {
         if (organizationAccounts.isEmpty()) {
             throw new ChannelNotConnectedException();
@@ -137,7 +118,6 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         }
     }
 
-    /** A failed mark is attached to the rejection; the agent still learns to reconnect. */
     private void markInvalid(ConnectionToken connection, ChannelTokenExpiredException expired) {
         try {
             tokens.markTokenInvalid(channel(), connection.id(), connection.encryptedToken());
@@ -167,11 +147,6 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
         return response.messageId();
     }
 
-    /**
-     * An I/O failure is a certain failure only when the connection was never opened (refused, connect timeout,
-     * unknown host): then the request cannot have reached Meta. Anything later (read timeout, reset, broken
-     * response) may follow a request Meta accepted, so the outcome is unknown and a resend could duplicate it.
-     */
     private static RuntimeException mapIoError(ResourceAccessException e) {
         Throwable cause = e.getCause();
         if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException
@@ -201,7 +176,6 @@ abstract class GraphMessagingClient implements ChannelClient, AttachmentChannelC
     record SendResponse(@JsonProperty("message_id") String messageId) {
     }
 
-    /** The connection a send uses: its id, its token as stored (encrypted) and whether Meta still accepts it. */
     protected record ConnectionToken(UUID id, String encryptedToken, boolean valid) {
     }
 }

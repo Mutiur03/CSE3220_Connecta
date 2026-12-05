@@ -12,7 +12,6 @@ export const INBOX_CHANNEL_LABELS: Record<InboxChannel, string> = {
 
 export const UNKNOWN_PARTICIPANT = "Unknown contact";
 
-/** The list tabs. Open is the default and is left out of the URL. */
 export const INBOX_TABS = ["OPEN", "CLOSED", "ALL"] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
@@ -22,7 +21,6 @@ export const INBOX_TAB_LABELS: Record<InboxTab, string> = {
   ALL: "All",
 };
 
-/** Who holds the conversation. Anyone is the default and is left out of the URL. */
 export const INBOX_ASSIGNEES = ["me", "none"] as const;
 export type InboxAssignee = (typeof INBOX_ASSIGNEES)[number];
 
@@ -32,7 +30,6 @@ export const INBOX_ASSIGNEE_LABELS = {
   none: "Unassigned",
 } as const;
 
-/** `tab` undefined means the Open tab; `assignee` undefined means everyone. */
 export type InboxFilters = {
   q?: string;
   channel?: InboxChannel;
@@ -40,7 +37,6 @@ export type InboxFilters = {
   assignee?: InboxAssignee;
 };
 
-/** The status the API filters on: OPEN by default, nothing for the All tab. */
 export const apiStatus = (tab: InboxTab | undefined) =>
   tab === "ALL" ? undefined : (tab ?? "OPEN");
 
@@ -49,7 +45,6 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const firstValue = (raw: string | string[] | undefined) =>
   (Array.isArray(raw) ? raw[0] : raw) ?? "";
 
-/** The filters the URL asks for. An unknown channel is dropped, so the backend never answers 400. */
 export function parseInboxFilters(params: SearchParams): InboxFilters {
   const q = firstValue(params.q).trim().slice(0, INBOX_QUERY_MAX_LENGTH);
   const channel = firstValue(params.channel);
@@ -66,7 +61,6 @@ export function parseInboxFilters(params: SearchParams): InboxFilters {
 export const hasInboxFilters = (filters: InboxFilters) =>
   Boolean(filters.q || filters.channel || filters.assignee);
 
-/** "Unassigned (3)", or just the label when the count is unknown. */
 export const unassignedLabel = (count: number | null) =>
   count === null
     ? INBOX_ASSIGNEE_LABELS.none
@@ -77,11 +71,9 @@ type Held = {
   assignee: { online: boolean } | null;
 };
 
-/** An open conversation whose holder is offline: nobody is there to answer it. */
 export const heldByOffline = (conversation: Held) =>
   conversation.status === "OPEN" && conversation.assignee?.online === false;
 
-/** The page URL's query string. Unset filters, the Open tab and page 0 are left out. */
 export function inboxListQuery(
   filters: InboxFilters,
   page = 0,
@@ -111,11 +103,9 @@ export const participantLabel = (name: string | null) =>
 
 export const MESSAGES_PAGE_SIZE = 30;
 
-/** The backend sends the newest message first; a thread reads oldest at the top. */
 export const readingOrder = <T>(newestFirst: readonly T[]): T[] =>
   [...newestFirst].reverse();
 
-/** Up to two initials of a display name; "?" when there is no name. */
 export const avatarInitials = (name: string | null) => {
   const letters = (name ?? "")
     .trim()
@@ -128,7 +118,6 @@ export const avatarInitials = (name: string | null) => {
 
 const AVATAR_TONES = ["bg-hover", "bg-selected"] as const;
 
-/** One of two neutral surface tokens, chosen from the name so a person keeps the same tone. */
 export const avatarTone = (name: string | null) => {
   let hash = 0;
   for (const char of name?.trim() ?? "") {
@@ -137,7 +126,6 @@ export const avatarTone = (name: string | null) => {
   return AVATAR_TONES[hash];
 };
 
-/** The customer names on a thread, comma separated, or the unknown label. */
 export const participantsLabel = (
   participants: readonly { displayName: string | null }[],
 ) => {
@@ -147,10 +135,6 @@ export const participantsLabel = (
   return names.length > 0 ? names.join(", ") : UNKNOWN_PARTICIPANT;
 };
 
-/**
- * Thread URL. It carries the list filters and list page, so the list pane beside the thread stays where it
- * was; `history` pages back through older messages. Unset parts are left out.
- */
 export function threadHref(
   threadPath: string,
   filters: InboxFilters = {},
@@ -166,7 +150,6 @@ export function threadHref(
 export const nextStatus = (status: "OPEN" | "CLOSED") =>
   status === "OPEN" ? "CLOSED" : "OPEN";
 
-/** Messages from one side closer together than this read as one group. */
 export const GROUP_GAP_MS = 5 * 60_000;
 
 type Groupable = {
@@ -194,7 +177,6 @@ export type ThreadDay<T> = {
 const dayKey = (date: Date) =>
   `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 
-/** "Today", "Yesterday", else the full date, so a day break reads without a clock. */
 export function dayLabel(iso: string, now: Date): string {
   const day = dayKey(new Date(iso));
   if (day === dayKey(now)) return "Today";
@@ -209,7 +191,6 @@ export function dayLabel(iso: string, now: Date): string {
   });
 }
 
-/** A failed or unconfirmed send keeps its own group, so its state is never folded into other messages. */
 const needsAttention = ({ status }: Groupable) =>
   status === "FAILED" || status === "UNCERTAIN";
 
@@ -221,10 +202,6 @@ const sameGroup = (previous: Groupable, next: Groupable) =>
   new Date(next.sentAt).getTime() - new Date(previous.sentAt).getTime() <=
     GROUP_GAP_MS;
 
-/**
- * A thread in reading order, split into days and, inside a day, into groups of consecutive messages from the
- * same sender a few minutes apart. Each group shows its time once.
- */
 export function groupThread<T extends Groupable>(
   oldestFirst: readonly T[],
   now: Date,
@@ -259,6 +236,5 @@ const CHANNEL_HEALTH_TEXT: Record<Exclude<ChannelHealth, "OK">, string> = {
   SUBSCRIPTION_FAILED: "Live message delivery may be delayed on this channel.",
 };
 
-/** The banner copy for a broken channel, or null when it is fine (or unknown). */
 export const channelHealthText = (health: ChannelHealth): string | null =>
   health === "OK" ? null : (CHANNEL_HEALTH_TEXT[health] ?? null);

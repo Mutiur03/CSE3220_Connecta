@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 class TokenServiceTests {
-
     static final JwtProperties PROPS = new JwtProperties(
             "unit-test-secret-unit-test-secret-0123456789", "connecta", Duration.ofMinutes(15), Duration.ofDays(7));
 

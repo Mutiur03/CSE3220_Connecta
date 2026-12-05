@@ -10,7 +10,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ConversationHistoryClientFactoryTests {
-
     private static ConversationHistoryClient clientFor(Channel channel) {
         ConversationHistoryClient client = mock(ConversationHistoryClient.class);
         when(client.channel()).thenReturn(channel);

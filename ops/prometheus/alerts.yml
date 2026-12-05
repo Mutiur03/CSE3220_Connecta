@@ -1,4 +1,3 @@
-# Alert rules. Nothing sends them yet (no Alertmanager): read them in the Prometheus UI or Grafana.
 groups:
   - name: connecta
     rules:
@@ -32,7 +31,6 @@ groups:
         annotations:
           summary: Root disk over 85 percent full (Docker images, logs, database and MinIO data all live on it).
 
-  # Messaging (MSG-13). Meter names are in docs/meta-webhooks.md.
   - name: connecta-messaging
     rules:
       - alert: WebhookBacklogOld
@@ -41,6 +39,13 @@ groups:
         labels: {severity: critical}
         annotations:
           summary: The oldest pending webhook event is over 5 minutes old (worker stuck or Meta events arrive faster than they are processed).
+
+      - alert: OutboundQueueStalled
+        expr: max(meta_outbound_backlog_age_seconds) > 120
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: The oldest queued reply has waited over 2 minutes (Meta unreachable, a retry holding its conversation, or the consumers stuck).
 
       - alert: WebhookEventsFailing
         expr: sum(rate(meta_webhook_processing_total{result="failed"}[5m])) > 0

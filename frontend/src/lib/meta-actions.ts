@@ -11,10 +11,6 @@ import { parsePageIds } from "./meta-view";
 const integrationsPath = (orgId: string) =>
   `/organizations/${orgId}/integrations`;
 
-/**
- * Starts the Facebook login. On success the browser is sent to Meta; a failure comes back as a message on the
- * button's line. redirect() throws to navigate, so it stays outside the try block.
- */
 export async function startFacebookConnection(
   orgId: string,
 ): Promise<OrgActionState> {
@@ -31,7 +27,6 @@ export async function startFacebookConnection(
   redirect(authorizationUrl);
 }
 
-/** Starts Instagram Business Login. Same contract as {@link startFacebookConnection}. */
 export async function startInstagramConnection(
   orgId: string,
 ): Promise<OrgActionState> {
@@ -48,7 +43,6 @@ export async function startInstagramConnection(
   redirect(authorizationUrl);
 }
 
-/** Connects the Pages the admin ticked. The backend subscribes each one before it is saved. */
 export async function connectPagesAction(
   orgId: string,
   _previous: OrgActionState,
@@ -73,10 +67,6 @@ export async function connectPagesAction(
   }
 }
 
-/**
- * Disconnects a Page or an Instagram account. The backend unsubscribes it at Meta and deletes its token; its
- * conversations stay in the inbox. Bound to the connection, so the form sends nothing.
- */
 export async function disconnectChannelAction(
   orgId: string,
   channel: "page" | "instagram",

@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
-/** The product to share and the text to send with it, which the agent may have edited from the preview. */
 public record ProductShareRequest(
         @NotNull UUID productId,
         @NotBlank @Size(max = SendMessageRequest.TEXT_MAX_LENGTH) String text) {

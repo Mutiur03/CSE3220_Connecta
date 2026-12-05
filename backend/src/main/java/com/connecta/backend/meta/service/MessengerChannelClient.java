@@ -13,12 +13,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Adapter: sends Messenger messages and attachments (every kind) with the Page token through the Graph Send API. */
 @Component
 class MessengerChannelClient extends GraphMessagingClient {
-
-    private static final String GRAPH_HOST = "https://graph.facebook.com/";
-
     private final MetaConnectedPageRepository pages;
     private final RestClient graph;
 
@@ -28,12 +24,11 @@ class MessengerChannelClient extends GraphMessagingClient {
         this(pages, cipher, tokens, properties, MetaRestClients.timed(http), metrics);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it. */
     MessengerChannelClient(MetaConnectedPageRepository pages, TokenCipher cipher, MetaTokenStore tokens,
             MetaProperties properties, RestClient.Builder restClients, MessagingMetrics metrics) {
         super(cipher, tokens, metrics);
         this.pages = pages;
-        this.graph = restClients.baseUrl(GRAPH_HOST + properties.graphVersion()).build();
+        this.graph = restClients.baseUrl(properties.graphBaseUrl() + properties.graphVersion()).build();
     }
 
     @Override

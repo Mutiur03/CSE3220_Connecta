@@ -7,7 +7,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A product as the API shows it. The category fields are null when the product has none. */
 public record ProductResponse(
         UUID id,
         String name,
@@ -21,7 +20,6 @@ public record ProductResponse(
         StockStatus stockStatus,
         Instant createdAt,
         Instant updatedAt) {
-
     public static ProductResponse from(Product product) {
         ProductCategory category = product.getCategory();
         return new ProductResponse(

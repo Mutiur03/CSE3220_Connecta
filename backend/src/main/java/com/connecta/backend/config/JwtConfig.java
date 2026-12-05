@@ -19,7 +19,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 @Configuration
 public class JwtConfig {
-
     static final int MIN_SECRET_BYTES = 32;
     private static final String SECRET_KEY_ALGORITHM = "HmacSHA256";
 
@@ -38,8 +37,7 @@ public class JwtConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(props))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        // Spring's default accepts tokens up to 60 s past expiry. This backend issues and checks its
-        // own tokens on one clock, so there is no drift to forgive: expiry is exact.
+
         JwtTimestampValidator timestamps = new JwtTimestampValidator(Duration.ZERO);
         timestamps.setClock(clock);
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(

@@ -41,11 +41,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The availability endpoints against real PostgreSQL (Flyway runs the migrations). Each endpoint has an allowed
- * role and a denied role, plus 401, 400 and the cross-tenant 404. Skipped
- * without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -54,7 +49,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AvailabilityControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -116,7 +110,6 @@ class AvailabilityControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class SetAssignable {
-
         private static final String ON = "{\"assignable\":true}";
 
         private String url(Organization org, Membership member) {
@@ -199,7 +192,6 @@ class AvailabilityControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListAll {
-
         @Test
         void anAdminSeesEveryMemberAndMissingRowsAreNotAssignable() throws Exception {
             User admin = newUser();
@@ -301,7 +293,6 @@ class AvailabilityControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Report {
-
         private static final String RANGE_FROM = "2026-11-13";
         private static final String RANGE_TO = "2026-11-16";
 

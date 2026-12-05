@@ -24,7 +24,6 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 class RealtimeSessionRegistryTests {
-
     private final UUID orgA = UUID.randomUUID();
     private final UUID orgB = UUID.randomUUID();
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-24T10:00:00Z"));
@@ -47,7 +46,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class Broadcast {
-
         @Test
         void reachesOnlyTheSessionsOfThatOrganization() throws IOException {
             WebSocketSession a = session("a");
@@ -101,7 +99,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class CloseSessions {
-
         @Test
         void closesOnlyThatUsersSessionsInThatOrganization() throws IOException {
             UUID user = UUID.randomUUID();
@@ -147,7 +144,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class CloseUser {
-
         @Test
         void closesTheUsersSessionsInEveryOrganizationAndNoOneElses() throws IOException {
             UUID user = UUID.randomUUID();
@@ -169,8 +165,64 @@ class RealtimeSessionRegistryTests {
     }
 
     @Nested
-    class Events {
+    class SessionRevocation {
+        private final UUID user = UUID.randomUUID();
+        private final UUID phone = UUID.randomUUID();
+        private final UUID laptop = UUID.randomUUID();
 
+        private WebSocketSession opened(String id, UUID owner, UUID sessionId) {
+            WebSocketSession s = session(id);
+            registry.register(s, orgA, owner, sessionId);
+            return s;
+        }
+
+        @Test
+        void oneSessionClosesOnlyTheSocketsOpenedWithIt() throws IOException {
+            WebSocketSession onPhone = opened("p", user, phone);
+            WebSocketSession onLaptop = opened("l", user, laptop);
+
+            registry.closeSessionsOf(user, phone, null, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(onPhone).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(onLaptop, never()).close(any(CloseStatus.class));
+        }
+
+        @Test
+        void allButTheCurrentOneClosesTheOthers() throws IOException {
+            WebSocketSession onPhone = opened("p", user, phone);
+            WebSocketSession onLaptop = opened("l", user, laptop);
+
+            registry.closeSessionsOf(user, null, laptop, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(onPhone).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(onLaptop, never()).close(any(CloseStatus.class));
+        }
+
+        @Test
+        void allSessionsCloseEverySocketOfTheUserAndNobodyElses() throws IOException {
+            WebSocketSession onPhone = opened("p", user, phone);
+            WebSocketSession onLaptop = opened("l", user, laptop);
+            WebSocketSession stranger = opened("s", UUID.randomUUID(), phone);
+
+            registry.closeSessionsOf(user, null, null, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(onPhone).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(onLaptop).close(RealtimeSessionRegistry.ACCESS_REVOKED);
+            verify(stranger, never()).close(any(CloseStatus.class));
+        }
+
+        @Test
+        void aSocketWithoutASessionIdSurvivesTheRevokeOfOneSession() throws IOException {
+            WebSocketSession old = opened("o", user, null);
+
+            registry.closeSessionsOf(user, phone, null, RealtimeSessionRegistry.ACCESS_REVOKED);
+
+            verify(old, never()).close(any(CloseStatus.class));
+        }
+    }
+
+    @Nested
+    class Events {
         @Test
         void registeringAnnouncesTheConnection() {
             UUID user = UUID.randomUUID();
@@ -206,7 +258,6 @@ class RealtimeSessionRegistryTests {
 
     @Nested
     class Lifecycle {
-
         @Test
         void removeForgetsTheSession() {
             registry.register(session("a"), orgA, UUID.randomUUID());

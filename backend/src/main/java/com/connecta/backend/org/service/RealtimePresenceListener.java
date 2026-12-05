@@ -7,15 +7,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/**
- * Observer: realtime connections opening and closing drive presence. It never throws, so a presence
- * problem cannot break a websocket handshake or its teardown.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class RealtimePresenceListener {
-
     private final PresenceService presence;
 
     @EventListener

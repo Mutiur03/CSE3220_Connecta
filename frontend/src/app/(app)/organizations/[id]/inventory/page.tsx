@@ -23,7 +23,6 @@ type RouteParams = Promise<{ id: string }>;
 
 export const metadata: Metadata = { title: "Inventory" };
 
-// Every section loads in parallel with the organization, and a failed section shows its own alert.
 export default async function InventoryPage({
   params,
 }: {
@@ -159,7 +158,6 @@ export default async function InventoryPage({
   );
 }
 
-// The alert list props for one section. A failed request shows an alert instead of an empty list.
 function alertProps(
   result: Section<Page<Product>>,
   viewAllHref: string,

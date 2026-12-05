@@ -19,16 +19,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: any member of the organization (ADMIN or AGENT) may search. The URL rule in SecurityConfig is
- * "authenticated"; the service checks the membership. A non-member and another tenant's conversation get 404.
- */
 @RestController
 @Tag(name = "Product sharing", description = "Share catalog products in a conversation")
 @RequestMapping("/api/organizations/{organizationId}/conversations/{conversationId}")
 @RequiredArgsConstructor
 public class ProductShareSearchController {
-
     private final ProductShareSearchService search;
 
     @Operation(summary = "Search the organization's products by name or SKU to share in a conversation (any member)",

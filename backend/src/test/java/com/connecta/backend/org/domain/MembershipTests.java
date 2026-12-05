@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class MembershipTests {
-
     @Test
     void keepsTheOrganizationUserAndRoleItWasCreatedWith() {
         Organization org = new Organization("Acme", "acme");

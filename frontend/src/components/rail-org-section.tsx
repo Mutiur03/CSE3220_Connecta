@@ -16,10 +16,6 @@ import RailLink from "./rail-link";
 
 type RailOrganization = { id: string; name: string; callerRole: OrgRole };
 
-/**
- * The selected organization's section in the sidebar, on every signed-in page. The selection is
- * the same one the organization switcher shows (see selectCurrentOrganization), so the two agree.
- */
 export default function RailOrgSection({
   organizations,
   remembered,

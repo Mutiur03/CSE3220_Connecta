@@ -12,18 +12,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Gives a conversation nobody has taken yet to the agent the organization strategy chooses. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AutoAssignmentService {
-
     private final ConversationRepository conversations;
     private final ConversationAssignmentRepository history;
     private final AssignmentStrategyFactory strategies;
     private final ApplicationEventPublisher publisher;
 
-    /** Own transaction: it runs after the message committed and must not touch that one. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void assignIfUnassigned(UUID organizationId, UUID conversationId) {
         Conversation conversation = conversations.findByIdAndOrganizationId(conversationId, organizationId)

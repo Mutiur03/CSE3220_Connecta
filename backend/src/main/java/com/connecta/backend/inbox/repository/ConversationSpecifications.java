@@ -8,9 +8,7 @@ import jakarta.persistence.criteria.JoinType;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
-/** Specification pattern: each conversation list filter is a small predicate, combined with AND. */
 public final class ConversationSpecifications {
-
     private static final char LIKE_ESCAPE = '\\';
 
     private ConversationSpecifications() {
@@ -36,7 +34,6 @@ public final class ConversationSpecifications {
         return (root, query, cb) -> cb.isNull(root.get("assignee"));
     }
 
-    /** Loads each row's assignee and their user in the page query itself (skipped for the count query). */
     public static Specification<Conversation> fetchingAssignee() {
         return (root, query, cb) -> {
             if (query.getResultType() != Long.class && query.getResultType() != long.class) {
@@ -46,7 +43,6 @@ public final class ConversationSpecifications {
         };
     }
 
-    /** Some customer of the conversation has a display name containing the text, ignoring case. */
     public static Specification<Conversation> participantNameContains(String text) {
         String pattern = "%" + escapeLike(text.toLowerCase()) + "%";
         return (root, query, cb) -> {

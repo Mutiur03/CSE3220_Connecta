@@ -1,6 +1,5 @@
 type ClipboardWriter = { writeText(text: string): Promise<void> };
 
-/** Copies text and reports whether it worked. A missing or denied clipboard returns false. */
 export async function copyText(
   text: string,
   clipboard: ClipboardWriter | undefined = globalThis.navigator?.clipboard,

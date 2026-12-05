@@ -23,16 +23,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: OWNER only, stated twice (a URL rule in SecurityConfig and @PreAuthorize on the service).
- * ADMIN and AGENT get 403.
- */
 @RestController
 @Tag(name = "Admin", description = "System owner views across all organizations")
 @RequestMapping("/api/admin/users")
 @RequiredArgsConstructor
 public class AdminUserController {
-
     private final UserService users;
 
     @Operation(summary = "List every user account (OWNER only)", security = @SecurityRequirement(name = "bearerAuth"))

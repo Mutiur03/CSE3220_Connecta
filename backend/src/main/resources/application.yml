@@ -1,7 +1,3 @@
-# One file for every environment. What differs between dev and prod comes from environment variables:
-# backend/.env locally (loaded by spring-dotenv, see .env.example), the container environment elsewhere.
-# A value without a default (${NAME}) is required: startup fails when it is missing.
-
 spring:
   application:
     name: backend
@@ -11,9 +7,6 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:20}
-  # RabbitMQ carries only ids: of stored webhook events (see app.meta.webhook) and of queued replies (see
-  # app.outbound). Publishes wait for the broker's confirm; the listeners acknowledge after processing. A short connect timeout keeps a broker outage from
-  # holding a webhook request, since the sweeper publishes the missed events again.
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -32,17 +25,12 @@ spring:
     open-in-view: false
   servlet:
     multipart:
-      # Uploads (product images, message attachments): the limits sit at or just above the larger of
-      # app.product-images.max-size-bytes and app.attachments.max-bytes, so an oversize upload is rejected as
-      # 413 before it is buffered. Raise them together with app.attachments.max-bytes.
       max-file-size: 8MB
       max-request-size: 9MB
 
 server:
   port: ${SERVER_PORT:8080}
-  # Behind the Caddy reverse proxy: use X-Forwarded-For so a session records the client IP, not the proxy's.
   forward-headers-strategy: framework
-  # Never put exception messages, stack traces or binding errors in an error body.
   error:
     include-message: never
     include-stacktrace: never
@@ -57,8 +45,6 @@ management:
     health:
       show-details: never
   health:
-    # A mail server or broker outage must not turn /actuator/health (and the Docker healthcheck) red: the stored
-    # webhook events wait in the database and the sweeper publishes them once the broker is back.
     mail:
       enabled: false
     rabbit:
@@ -69,8 +55,9 @@ management:
         http.server.requests: true
         meta.sync.duration: true
         meta.history.import.duration: true
+        meta.outbound.queue.wait: true
+        meta.outbound.delivery: true
 
-# API docs are off unless SWAGGER_ENABLED=true (set it in your local .env).
 springdoc:
   api-docs:
     enabled: ${SWAGGER_ENABLED:false}
@@ -78,31 +65,24 @@ springdoc:
     enabled: ${SWAGGER_ENABLED:false}
 
 app:
-  # Shared secret Prometheus sends as X-Scrape-Token to read /actuator/prometheus (blank = ADMIN access token only).
   metrics:
     scrape-token: ${METRICS_SCRAPE_TOKEN:}
 
-  # Browser origins allowed to call the API (comma separated).
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
-  # Token settings. JWT_SECRET: 32+ random bytes.
   jwt:
     secret: ${JWT_SECRET}
     issuer: connecta
     access-ttl: 15s
     refresh-ttl: 7d
 
-  # How long an organization invitation can be accepted.
   invitations:
     ttl: 7d
 
-  # How long an emailed password reset link works.
   password-reset:
     ttl: 1h
 
-  # Invitation email. A blank SMTP_HOST means no email is sent (the invite is still created and the link is
-  # shown to the admin). MAIL_FROM and FRONTEND_URL are required.
   mail:
     host: "${SMTP_HOST:}"
     port: ${SMTP_PORT:587}
@@ -110,10 +90,8 @@ app:
     password: "${SMTP_PASSWORD:}"
     starttls: ${SMTP_STARTTLS:true}
     from: ${MAIL_FROM}
-    # Public address of the web app, used to build the link in the invitation email.
     frontend-url: ${FRONTEND_URL}
 
-  # Live inbox updates over WebSocket (/ws/inbox). Defaults shown; override with APP_REALTIME_* if needed.
   realtime:
     ticket-ttl: 30s
     idle-timeout: 90s
@@ -124,21 +102,15 @@ app:
     max-outstanding-tickets: 5
     max-tickets-per-window: 20
     ticket-rate-window: 1m
-    max-frame-bytes: 1024
+    max-frame-bytes: 8192
 
-  # Online presence: how long a member's last realtime connection must stay gone before they count as offline.
   presence:
     grace-period: ${PRESENCE_GRACE_PERIOD:60s}
-    # How often a connected member's open interval is stamped; a restart loses at most this much per session.
     heartbeat-interval: ${PRESENCE_HEARTBEAT_INTERVAL:30s}
 
   frontend:
-    # Where the browser goes after a Meta callback (the Integrations page).
     url: ${FRONTEND_URL}
 
-  # Product image storage on any S3-compatible service (AWS S3, Cloudflare R2, MinIO, ...). Bucket, both keys
-  # and the public base URL must all be set to use S3; blank means the in-memory store (local only).
-  # S3_ENDPOINT is blank for AWS. S3_REQUIRED=true makes startup fail without them: set it in production.
   storage:
     s3:
       endpoint: "${S3_ENDPOINT:}"
@@ -150,48 +122,33 @@ app:
       public-base-url: "${S3_PUBLIC_BASE_URL:}"
       required: ${S3_REQUIRED:false}
 
-  # Optional MaxMind GeoLite2 City file (.mmdb) to show where each session signed in from. A missing file
-  # means no location, not an error.
   geoip:
     database-path: ${GEOIP_DB_PATH:geoip/GeoLite2-City.mmdb}
 
-  # Meta connection (Facebook Login for Business). The app settings are optional: blank means the Meta
-  # features answer 503. META_TOKEN_KEY is required: 32 random bytes, base64 encoded.
-  # APP_BASE_URL is this backend's public address; Meta redirects to APP_BASE_URL + /api/meta/oauth/callback.
   meta:
     app-id: "${META_APP_ID:}"
     app-secret: "${META_APP_SECRET:}"
     graph-version: "${META_GRAPH_API_VERSION:}"
+    graph-base-url: "${META_GRAPH_BASE_URL:}"
     config-id: "${META_MESSENGER_CONFIG_ID:}"
     base-url: "${APP_BASE_URL:}"
     token-encryption-key: ${META_TOKEN_KEY}
     instagram:
       app-id: "${META_INSTAGRAM_APP_ID:}"
       app-secret: "${META_INSTAGRAM_APP_SECRET:}"
-    # Whether the Meta app is approved for the Human Agent permission, per channel. When true, a reply 24h to 7 days
-    # after the customer's last message is sent with the HUMAN_AGENT tag; when false (default) the reply is refused.
     human-agent:
       messenger-approved: ${META_HUMAN_AGENT_MESSENGER_APPROVED:false}
       instagram-approved: ${META_HUMAN_AGENT_INSTAGRAM_APPROVED:false}
-    # Timeouts of the Meta send and login calls. A send that times out after the request went out answers 504
-    # "Delivery not confirmed" and is never retried automatically.
     http:
       connect-timeout: ${META_HTTP_CONNECT_TIMEOUT:5s}
       read-timeout: ${META_HTTP_READ_TIMEOUT:20s}
-    # Customer name lookup after a message commits: Graph call timeout and its bounded executor.
     profile-lookup:
       timeout: 3s
       pool-size: 2
       queue-capacity: 100
       shutdown-timeout: 10s
-      # A stored picture URL is looked up again after this long (Meta URLs are signed and expire).
       picture-ttl: 12h
-      # Most customers looked up after one history import, so past conversations get pictures too.
       import-refresh-limit: 20
-    # Past conversations are imported automatically when a Page or Instagram account is connected, and at startup
-    # for connections never imported. It reads every conversation Meta has and keeps the newest 50 messages of
-    # each. Optional caps, unset by default: max-conversations and max-messages (a hit cap marks the import
-    # truncated, not failed).
     history-import:
       enabled: true
       messages-per-conversation: 50
@@ -199,58 +156,33 @@ app:
       request-timeout: 15s
       worker-threads: 2
       queue-capacity: 100
-      # Loop guard only: page requests per import (Meta repeating links is caught separately).
       max-graph-pages: 100000
-    # Safety net behind the webhook: at startup and every interval the newest messages of each connected account
-    # are read and any missing one is stored (idempotent, nothing deleted). Smaller than a full import.
     sync:
       enabled: true
       interval: 10m
-      # Each run reads what changed since the last successful one (minus overlap), newest first, and stops at the
-      # first conversation or message older than that. The two counts are safety ceilings per run, not the amount read.
       max-conversations: 1000
       messages-per-conversation: 200
       overlap: 15m
       first-window: 1d
-      # Accounts synced at once (round-robin across organizations), and most time one account's read may take.
       parallelism: 4
       account-budget: 2m
-    # Graph rate limits (docs/meta-webhooks.md): reads stop when any X-App-Usage or X-Business-Use-Case-Usage
-    # figure reaches the threshold or Meta answers a throttle code; the account or the whole app then waits for
-    # Meta's regain time, else base-backoff doubling up to max-backoff, with full jitter. Sends are never retried.
     rate-limit:
       app-usage-threshold: 90
       base-backoff: 5m
       max-backoff: 1h
-    # Instagram long-lived tokens last 60 days. Every interval, each valid token that expires within refresh-before
-    # (and is at least 24h old, as Meta requires) is refreshed for another 60 days. A token Meta rejects marks the
-    # connection invalid until it is reconnected.
     token-refresh:
       enabled: true
       interval: 12h
       refresh-before: 10d
-    # At startup and every interval, each connected Page and Instagram account with a working token is checked with
-    # GET /{id}/subscribed_apps and resubscribed when the app no longer receives its messages. A failure is stored on
-    # the connection (webhookSubscriptionFailedAt) so the admin sees it.
     subscription-check:
       enabled: true
       interval: 6h
-    # A view-once photo arrives as the sender's echo (no media) and the receiver's normal image event, with the
-    # same timestamp. hide=false keeps the received photo permanently (default); true stores only the note
-    # "[Disappearing photo]" and never downloads the file. Marks of echoes expire after mark-ttl.
     view-once:
       hide: "${META_HIDE_VIEW_ONCE:false}"
       mark-ttl: 1h
       cleanup-interval: 10m
     webhook:
-      # Verify token Meta sends back when it subscribes the webhook. Blank refuses every subscription.
       verify-token: "${META_WEBHOOK_VERIFY_TOKEN:}"
-      # A delivery is stored and acknowledged at once, then its id goes to RabbitMQ and a consumer processes it, each
-      # entry in its own transaction. A failing event is retried after retry-backoff (the sweeper publishes it again)
-      # and marked failed after max-attempts, or once it is older than max-age. The sweeper also covers a lost
-      # publish or queue: every sweep interval it republishes pending events untouched for retry-backoff, at most
-      # batch-size per run. Processed events (and their raw payload) are deleted after processed-retention, failed
-      # ones after failed-retention, checked every retention interval.
       worker:
         batch-size: 100
         max-attempts: 10
@@ -263,39 +195,24 @@ app:
       retention:
         interval: 6h
 
-  # Replies leave through a durable queue: the endpoint stores the reply as QUEUED and answers 202, a consumer sends
-  # it. shards queues (one consumer each) keep the replies of one conversation in order; a conversation always
-  # uses the same shard. A throttled reply, or one sent while Meta was unreachable, goes back to QUEUED and waits
-  # retry-backoff times the attempt number (or what Meta says) up to max-attempts, then it is FAILED. A reply whose
-  # outcome is unknown (timeout after the request left) is UNCERTAIN and never sent again by the queue. The
-  # sweeper runs every sweep interval: it publishes again QUEUED replies untouched for republish-after (a lost
-  # publish, a restart, a retry that is due) and marks a reply SENDING for longer than sending-timeout (longer than
-  # the Meta read timeout) UNCERTAIN, at most batch-size per run.
   outbound:
     shards: 4
     max-attempts: 5
     retry-backoff: 30s
+    connect-backoff: 1s,2s,4s,8s,16s,30s,60s,60s,60s
+    connect-jitter: 0.2
+    connect-max-attempts: 10
     republish-after: 15s
     sending-timeout: 2m
     batch-size: 100
     sweep:
       interval: 10s
 
-  # This backend's public address, used to build the absolute link of a stored file (/api/files/{id}) that Meta
-  # fetches when an agent sends an attachment. Meta cannot reach localhost: use the deployed URL or a tunnel.
-  # Blank means attachments cannot be sent (422).
   public-base-url: "${PUBLIC_BASE_URL:}"
-  # That link is signed (HMAC, key derived from JWT_SECRET) and expires after this long. Meta downloads the file
-  # while the send call runs, so an hour leaves plenty of margin. Members read files through an authenticated route.
   signed-file-url-ttl: ${SIGNED_FILE_URL_TTL:1h}
 
-  # Message attachments: largest file an agent may send (8 MB). Stored in PostgreSQL (stored_files).
   attachments:
     max-bytes: 8388608
-    # Incoming media is copied from Meta's CDN into stored_files once the message is saved (Meta's links expire).
-    # Downloads only over https from these host suffixes, up to mirror-max-bytes (25 MB).
-    # A failed copy is retried every mirror-sweep-delay (mirror-batch-size at a time, each attachment at most
-    # once per mirror-retry-after) until the attachment is older than mirror-max-age.
     mirror-max-bytes: 26214400
     mirror-allowed-host-suffixes: fbcdn.net,cdninstagram.com,fbsbx.com,facebook.com
     mirror-max-age: 3d
@@ -306,7 +223,6 @@ app:
     mirror-pool-size: 2
     mirror-queue-capacity: 100
 
-  # Product image uploads: largest file and most images per product.
   product-images:
     max-size-bytes: 5242880
     max-per-product: 8

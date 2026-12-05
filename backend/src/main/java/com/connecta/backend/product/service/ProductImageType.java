@@ -3,7 +3,6 @@ package com.connecta.backend.product.service;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** The image formats a product may store. The format is decided from the file's leading bytes, never from its name. */
 public enum ProductImageType {
     JPEG("image/jpeg") {
         @Override
@@ -36,7 +35,6 @@ public enum ProductImageType {
 
     abstract boolean matches(byte[] content);
 
-    /** The type whose magic bytes the content starts with, if any. */
     public static Optional<ProductImageType> detect(byte[] content) {
         return Arrays.stream(values()).filter(type -> type.matches(content)).findFirst();
     }

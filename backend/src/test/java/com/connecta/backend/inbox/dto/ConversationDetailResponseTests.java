@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ConversationDetailResponseTests {
-
     private final Organization organization = new Organization("Acme", "acme");
     private final Conversation conversation = new Conversation(organization, Channel.INSTAGRAM, "igsid-1");
 
@@ -27,7 +26,6 @@ class ConversationDetailResponseTests {
 
     @Nested
     class From {
-
         @Test
         void carriesTheReplyEligibilityAndWhenItsWindowEnds() {
             Instant endsAt = Instant.parse("2026-12-01T10:00:00Z");

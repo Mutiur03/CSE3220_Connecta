@@ -3,8 +3,6 @@
 import { useState, type ComponentProps } from "react";
 import { Field } from "@/components/ui/field";
 
-// A password input with a Show/Hide toggle. The input stays type=password for the browser's
-// password manager until the person asks to see it.
 export default function PasswordField(
   props: Omit<ComponentProps<typeof Field>, "type" | "trailing">,
 ) {

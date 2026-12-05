@@ -10,7 +10,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class AssignmentStrategyFactoryTests {
-
     @Test
     void anOrganizationGetsTheRoundRobinStrategyByDefault() {
         AssignmentStrategy roundRobin = mock(AssignmentStrategy.class);

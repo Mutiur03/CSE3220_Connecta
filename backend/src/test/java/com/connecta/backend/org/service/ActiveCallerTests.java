@@ -19,13 +19,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ActiveCallerTests {
-
     @Mock
     UserService users;
 
     @Nested
     class Load {
-
         @Test
         void returnsTheEnabledAccountForTheSubject() {
             ActiveCaller caller = new ActiveCaller(users);

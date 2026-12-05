@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class MetaUserCallbackServiceTests {
-
     private static final String FB = MetaSignedRequestsTests.FB_SECRET;
     private static final String IG = MetaSignedRequestsTests.IG_SECRET;
 
@@ -61,7 +60,6 @@ class MetaUserCallbackServiceTests {
 
     @Nested
     class Deauthorize {
-
         @Test
         void anInstagramUserMarksThatAccountInvalidEverywhere() {
             service.deauthorize(signed(IG, "17841"));
@@ -99,7 +97,6 @@ class MetaUserCallbackServiceTests {
 
     @Nested
     class DeleteUserData {
-
         @Test
         void anInstagramUserLosesTheAccountAndGetsAStatusUrlWithTheCode() {
             DeletionReceipt receipt = service.deleteUserData(signed(IG, "17841"));
@@ -133,7 +130,6 @@ class MetaUserCallbackServiceTests {
 
     @Nested
     class DeletionStatus {
-
         @Test
         void aCodeNotIssuedHereIsNotFound() {
             assertThrows(DataDeletionRequestNotFoundException.class, () -> service.deletionStatus("forged.code"));

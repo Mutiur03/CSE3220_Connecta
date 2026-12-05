@@ -8,14 +8,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Fills a customer display name from a source that knows it, never replacing a name already stored. */
 @Service
 @RequiredArgsConstructor
 public class ParticipantNameService {
-
     private final ParticipantRepository participants;
 
-    /** Sets the name when the organization customer has none. A blank name changes nothing. */
     @Transactional
     public void nameIfAbsent(UUID organizationId, Channel channel, String externalId, String name) {
         if (name == null || name.isBlank()) {

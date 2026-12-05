@@ -65,7 +65,6 @@ describe("EmojiPicker", () => {
 
   it("moves through the grid with arrow keys, Home and End", () => {
     const { cells, popover } = mount();
-    // jsdom has no popover support and treats a closed one as unfocusable; stand in for an open one.
     popover.removeAttribute("popover");
     cells[0].focus();
     press(cells[0], "ArrowRight");

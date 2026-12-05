@@ -39,10 +39,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The organization endpoints against real PostgreSQL (Flyway runs the migrations). Each endpoint has
- * an allowed role and a denied role, plus the 401 and cross-tenant 404 cases. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -51,7 +47,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OrganizationControllerIntegrationTests extends SharedPostgres {
-
     private static final String BASE = "/api/organizations";
     private static final String AUTH = "Authorization";
 
@@ -114,7 +109,6 @@ class OrganizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Create {
-
         @Test
         void theCallerBecomesAdminAndGetsCreatedWithALocation() throws Exception {
             User caller = newUser();
@@ -161,7 +155,6 @@ class OrganizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListMine {
-
         @Test
         void returnsOnlyMyOrganizationsInTheRequestedPage() throws Exception {
             User caller = newUser();
@@ -215,7 +208,6 @@ class OrganizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Get {
-
         @Test
         void anAgentMemberCanReadTheOrganization() throws Exception {
             User agent = newUser();
@@ -248,7 +240,6 @@ class OrganizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Rename {
-
         @Test
         void anAdminCanRename() throws Exception {
             User admin = newUser();
@@ -302,7 +293,6 @@ class OrganizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class DisabledAccount {
-
         @Test
         void aDisabledUserWithAValidTokenIsRefusedOnEveryEndpoint() throws Exception {
             User user = newUser();
@@ -325,7 +315,6 @@ class OrganizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Delete {
-
         @Test
         void anAdminDeletesTheOrganizationAndItsMemberships() throws Exception {
             User owner = newUser();

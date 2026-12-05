@@ -32,7 +32,6 @@ import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 
 class InstagramHistoryClientTests {
-
     private static final GraphRateLimiter LIMITER = new GraphRateLimiter(MetaRateLimitProperties.defaults(),
             Clock.systemUTC(), new MessagingMetrics(new SimpleMeterRegistry()));
 
@@ -94,7 +93,6 @@ class InstagramHistoryClientTests {
 
     @Nested
     class SharedPosts {
-
         private static final String GRAPH = "https://graph.instagram.com/v27.0/";
         private static final String TWO_LABEL_ONLY = """
                 {"data":[{"id":"t","participants":{"data":[{"id":"ig-1","username":"shop"},
@@ -243,7 +241,6 @@ class InstagramHistoryClientTests {
 
     @Nested
     class Since {
-
         private static final String GRAPH = "https://graph.instagram.com/v27.0/";
         private static final String NEXT_PAGE = GRAPH + "ig-1/conversations?after=p2";
         private static final Instant SINCE = Instant.parse("2026-11-20T10:00:00Z");
@@ -350,7 +347,6 @@ class InstagramHistoryClientTests {
     @Nested
     @ExtendWith(OutputCaptureExtension.class)
     class ProgressLog {
-
         private static final String GRAPH = "https://graph.instagram.com/v27.0/";
         private static final String NEXT_PAGE = GRAPH + "ig-1/conversations?after=p2";
 

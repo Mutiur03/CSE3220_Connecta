@@ -13,17 +13,8 @@ import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-/**
- * Adapter: downloads media from Meta's CDN over HTTPS with the SSRF guards applied to the URL and to every
- * redirect hop: https on the default port only, a host on the allow-list
- * (app.attachments.mirror-allowed-host-suffixes), and every address the host resolves to public (no loopback,
- * private, link-local, any-local, carrier-grade NAT, multicast or unique-local). Redirects are followed by hand,
- * at most {@link #MAX_REDIRECTS}, each re-checked. The body is read up to app.attachments.mirror-max-bytes and the
- * download is aborted past it.
- */
 @Component
 public class HttpMediaDownloader implements MediaDownloader {
-
     static final int MAX_REDIRECTS = 3;
 
     private static final String HTTPS = "https";
@@ -90,7 +81,6 @@ public class HttpMediaDownloader implements MediaDownloader {
         }
     }
 
-    /** The SSRF guard, run before every request. */
     private void checkAllowed(URI target) {
         if (!HTTPS.equalsIgnoreCase(target.getScheme())) {
             throw new MediaDownloadException(MediaDownloadFailure.NOT_HTTPS);
@@ -100,8 +90,6 @@ public class HttpMediaDownloader implements MediaDownloader {
         if (host == null || !defaultPort || !isAllowedHost(host)) {
             throw new MediaDownloadException(MediaDownloadFailure.HOST_NOT_ALLOWED);
         }
-        // ponytail: the connection resolves the name again (DNS rebinding window); acceptable while only Meta's
-        // own domains pass the allow-list. Connect to the checked address if the allow-list ever widens.
         for (InetAddress address : resolve(host)) {
             if (!isPublic(address)) {
                 throw new MediaDownloadException(MediaDownloadFailure.PRIVATE_ADDRESS);
@@ -127,7 +115,6 @@ public class HttpMediaDownloader implements MediaDownloader {
         return addresses;
     }
 
-    /** False for every address that is not on the public internet. */
     static boolean isPublic(InetAddress address) {
         if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
                 || address.isSiteLocalAddress() || address.isMulticastAddress()) {
@@ -161,26 +148,18 @@ public class HttpMediaDownloader implements MediaDownloader {
         return bytes;
     }
 
-    /** Name lookup, replaced in tests. */
     @FunctionalInterface
     interface HostResolver {
         InetAddress[] resolve(String host) throws UnknownHostException;
     }
 
-    /** One GET that never follows redirects, replaced in tests. */
     @FunctionalInterface
     interface Transport {
         Response get(URI target) throws IOException;
     }
 
-    /**
-     * One answer. {@code body} is only set for a 200.
-     *
-     * @param contentLength the declared length, or -1 when unknown
-     */
     record Response(int status, String location, String contentType, long contentLength, InputStream body)
             implements Closeable {
-
         @Override
         public void close() throws IOException {
             if (body != null) {
@@ -189,9 +168,7 @@ public class HttpMediaDownloader implements MediaDownloader {
         }
     }
 
-    /** The JDK client: connect and read timeouts, no automatic redirects. */
     private static final class UrlConnectionTransport implements Transport {
-
         private final int timeoutMillis;
 
         UrlConnectionTransport(AttachmentMirrorProperties settings) {

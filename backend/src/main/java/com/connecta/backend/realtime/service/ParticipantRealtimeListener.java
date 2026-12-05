@@ -9,12 +9,10 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import tools.jackson.databind.ObjectMapper;
 
-/** Observer: pushes {@code participant.updated} to the organization's open sessions after the name is committed. */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class ParticipantRealtimeListener {
-
     private final RealtimeSessionRegistry registry;
     private final ObjectMapper json;
 

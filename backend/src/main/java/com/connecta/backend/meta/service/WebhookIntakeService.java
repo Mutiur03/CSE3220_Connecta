@@ -18,18 +18,10 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Receives Meta webhook deliveries (Template Method skeleton: verify, store). Verification and storage live here;
- * the event is committed and acknowledged at once, and {@link WebhookEventConsumer} processes it when the broker
- * delivers its id (published after the commit by {@link WebhookEventPublisher}), so a failing entry or a broker
- * outage never turns a delivery into an error that Meta would retry. A delivery is stored only after its signature
- * checks out, and deliveries for other Meta products are acknowledged without being stored.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class WebhookIntakeService {
-
     static final String SUBSCRIBE_MODE = "subscribe";
     static final String DELIVERIES_METER = "meta.webhook.deliveries";
     private static final String RESULT_TAG = "result";
@@ -43,7 +35,6 @@ public class WebhookIntakeService {
     private final MeterRegistry meters;
     private final ApplicationEventPublisher publisher;
 
-    /** The challenge Meta expects back when it subscribes the webhook. Anything else is refused. */
     public String confirmSubscription(String mode, String verifyToken, String challenge) {
         boolean tokenMatches = properties.configured() && verifyToken != null
                 && MessageDigest.isEqual(properties.verifyToken().getBytes(StandardCharsets.UTF_8),
@@ -90,7 +81,6 @@ public class WebhookIntakeService {
         }
     }
 
-    /** One WARN line with the reason class and the object only: never the body or the signature. */
     private void reject(RuntimeException reason, String objectName) {
         log.warn("Webhook delivery rejected: {} (object {})", reason.getClass().getSimpleName(), objectName);
         count("rejected");

@@ -40,11 +40,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/**
- * The real Spring proxies around {@link OutgoingMessageService} on PostgreSQL: the request stores a QUEUED row inside
- * one transaction and never calls Meta, a refusal stores nothing. A mock-based test cannot prove this, because
- * {@code @Transactional} only takes effect through the proxy.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -52,11 +47,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Import({TestClock.class, StubChannelClients.class, OutgoingMessageServiceIntegrationTests.RecorderProbe.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OutgoingMessageServiceIntegrationTests extends SharedPostgres {
-
-    /** Observes the events the recorder publishes while its own transaction is open. */
     @TestConfiguration(proxyBeanMethods = false)
     static class RecorderProbe {
-
         final List<Boolean> transactionDuringRecord = new ArrayList<>();
 
         @EventListener
@@ -127,6 +119,71 @@ class OutgoingMessageServiceIntegrationTests extends SharedPostgres {
         assertNull(stored.getExternalMessageId());
         assertEquals(TestClock.NOW, stored.getNextAttemptAt());
         assertEquals(0, stored.getAttempts());
+    }
+
+    @Test
+    void theSameClientMessageIdStoresOneReplyAndQueuesItOnce() {
+        InboxFixtures fixtures = fixtures();
+        User agent = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi", TestClock.NOW);
+        String clientId = "it-" + java.util.UUID.randomUUID();
+
+        MessageResponse first = service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello",
+                clientId);
+        MessageResponse second = service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello",
+                clientId);
+
+        assertEquals(first.id(), second.id());
+        assertEquals(1, messages.findAll().stream().filter(m -> clientId.equals(m.getClientMessageId())).count());
+        assertEquals(List.of(true), probe.transactionDuringRecord);
+    }
+
+    @Test
+    void twoSendsWithOneClientMessageIdAtTheSameMomentStoreOneReply() throws Exception {
+        InboxFixtures fixtures = fixtures();
+        User agent = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi", TestClock.NOW);
+        String clientId = "race-" + java.util.UUID.randomUUID();
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.function.Supplier<java.util.concurrent.CompletableFuture<MessageResponse>> attempt = () ->
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try {
+                        go.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello",
+                            clientId);
+                });
+        var a = attempt.get();
+        var b = attempt.get();
+        go.countDown();
+
+        assertEquals(a.get(20, java.util.concurrent.TimeUnit.SECONDS).id(),
+                b.get(20, java.util.concurrent.TimeUnit.SECONDS).id());
+        assertEquals(1, messages.findAll().stream().filter(m -> clientId.equals(m.getClientMessageId())).count());
+    }
+
+    @Test
+    void aClientMessageIdOfAnotherSenderIsRefusedAndStoresNothing() {
+        InboxFixtures fixtures = fixtures();
+        User agent = fixtures.user(Roles.AGENT);
+        User colleague = fixtures.user(Roles.AGENT);
+        Organization acme = fixtures.organization("Acme");
+        fixtures.join(acme, agent, Roles.AGENT);
+        fixtures.join(acme, colleague, Roles.AGENT);
+        Conversation conversation = fixtures.conversation(acme, Channel.MESSENGER, "Ann", "Hi", TestClock.NOW);
+        String clientId = "mine-" + java.util.UUID.randomUUID();
+        service.send(agent.getId().toString(), acme.getId(), conversation.getId(), "hello", clientId);
+
+        assertThrows(ClientMessageIdReusedException.class, () -> service.send(colleague.getId().toString(),
+                acme.getId(), conversation.getId(), "other", clientId));
+
+        assertEquals(1, messages.findAll().stream().filter(m -> clientId.equals(m.getClientMessageId())).count());
     }
 
     @Test

@@ -11,18 +11,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * The safety net behind the broker: the stored event is the truth, the queue is only a fast path. Every interval it
- * publishes again each pending event that nothing has touched for the retry back-off: a publish that failed
- * (broker down), a queue that lost its messages (volume lost), a crash between commit and publish, or a failed
- * attempt waiting to be retried. A duplicate message is harmless, because the consumer claims the event and skips
- * one that is done. Runs on one instance at a time.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WebhookEventSweeper {
-
     static final String LOCK = "job:webhook-event-sweeper";
 
     private final WebhookEventQueue queue;
@@ -41,7 +33,6 @@ public class WebhookEventSweeper {
         }
     }
 
-    /** Publishes again the stale pending events, up to one batch. Returns how many the broker took. */
     public int republishStale() {
         Instant cutoff = clock.instant().minus(properties.retryBackoff());
         List<UUID> stale = queue.stalePending(cutoff, properties.batchSize());

@@ -16,7 +16,6 @@ import java.util.UUID;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Role {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

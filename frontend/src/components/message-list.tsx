@@ -10,17 +10,11 @@ import MessageStatusAnnouncer from "./message-status-announcer";
 import { DeliveryMark, SendProblem, type ResendAction } from "./message-status";
 
 type Props = {
-  /** One page as the backend sends it: newest first. */
   messages: Message[];
-  /** Day labels ("Today", "Yesterday") are relative to this, so the render is deterministic. */
   now: Date;
-  /** Link to the next page of older history, when there is one. */
   olderHref?: string;
-  /** Link back toward newer history, when this is not the first page. */
   newerHref?: string;
-  /** The messaging app the thread comes from ("Instagram", "Messenger"), for the note on content we cannot show. */
   appName?: string;
-  /** Sends a message's text again as a new one; the thread binds it to this conversation. Without it there is no Resend. */
   resend?: (
     text: string,
     previous: OrgActionState,
@@ -30,8 +24,6 @@ type Props = {
 
 const EXTERNAL_SENDER = "Sent outside Connecta";
 const NO_TEXT = "Attachment or unsupported message";
-/** The text the backend stores for a message that is only media; the media itself replaces it. */
-/** The stand-in for a view-once photo, which is never kept or shown. */
 const DISAPPEARING_PHOTO = "[Disappearing photo]";
 const MEDIA_LABELS = new Set([
   "[Photo]",
@@ -45,7 +37,6 @@ const MEDIA_LABELS = new Set([
 const linkClass =
   "self-center text-sm text-secondary underline-offset-4 hover:text-primary hover:underline";
 
-/** 10px bubbles; the last bubble of a group squares the corner that points at its sender. */
 const bubbleClass = (
   outbound: boolean,
   last: boolean,
@@ -63,7 +54,6 @@ const bubbleClass = (
     .filter(Boolean)
     .join(" ");
 
-/** FAILED or UNCERTAIN on an outbound message; inbound messages never carry a send state. */
 const sendProblem = (message: Message, outbound: boolean) => {
   const status = message.status ?? "SENT";
   return outbound && (status === "FAILED" || status === "UNCERTAIN")
@@ -77,12 +67,8 @@ const deliveryStatus = ({ status }: Message) =>
     ? (status as "QUEUED" | "SENDING" | "DELIVERED" | "READ")
     : "SENT";
 
-/** The message text, unless it is only the stand-in label for media that is shown. */
 function caption({ text, attachments }: Message, appName?: string) {
   if (attachments.length === 0) {
-    // Only a stand-in label and nothing to show: the platform sent the message but handed us no content for it
-    // (some media types are not shared with apps). Say that, and where to see it, instead of a bracket label that
-    // reads like a failed load. Inherits the bubble colour with reduced opacity, so it works on both bubbles.
     if (text === DISAPPEARING_PHOTO) {
       return (
         <span className="italic opacity-75">
@@ -102,7 +88,6 @@ function caption({ text, attachments }: Message, appName?: string) {
   return text && !MEDIA_LABELS.has(text) ? text : null;
 }
 
-/** The host of an http(s) link, or null for anything else (never made into a link). */
 function webHost(url: string) {
   try {
     const { protocol, host } = new URL(url);
@@ -112,10 +97,6 @@ function webHost(url: string) {
   }
 }
 
-/**
- * A shared post or story: one link with the Instagram glyph, its title and host. `currentColor` borders,
- * hover tint and focus ring keep it legible on both the surface and the accent bubble.
- */
 function LinkCard({ attachment }: { attachment: Attachment }) {
   const title = attachment.fileName ?? "Instagram post";
   const host = webHost(attachment.url);
@@ -151,8 +132,6 @@ function AttachmentView({
   attachment: Attachment;
   sender: string;
 }) {
-  // Meta media we never copied, past the copy window: its link has expired, so say so instead of a broken player
-  // or a dead download link. A shared post links to a page, which does not expire.
   if (!attachment.available && attachment.kind !== "LINK") {
     return <MediaUnavailable />;
   }
@@ -194,10 +173,6 @@ function AttachmentView({
   }
 }
 
-/**
- * A thread in reading order, split by day. Consecutive messages from one sender form a group with the time
- * shown once under it; every bubble keeps its full time as a tooltip. Customers sit left, the team right.
- */
 export default function MessageList({
   messages,
   now,

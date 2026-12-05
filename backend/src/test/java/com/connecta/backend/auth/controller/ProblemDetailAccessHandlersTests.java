@@ -12,7 +12,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 
 class ProblemDetailAccessHandlersTests {
-
     private static final String INTERNAL = "secret internal detail";
 
     private final ProblemDetailAccessHandlers handlers = new ProblemDetailAccessHandlers();

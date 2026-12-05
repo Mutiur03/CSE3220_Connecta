@@ -17,14 +17,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/**
- * The V202611241300 migration against real PostgreSQL, on its own container: the schema is built up to the
- * version before it, rows are inserted, then the migration runs. Covers the backfill rules and the CHECK that
- * keeps an account on the matching channel. Never touches the development database.
- */
 @Testcontainers(disabledWithoutDocker = true)
 class ConversationAccountMigrationIntegrationTests {
-
     private static final String BEFORE = "202611241200";
     private static final String MIGRATIONS = "classpath:db/migration";
 
@@ -95,7 +89,6 @@ class ConversationAccountMigrationIntegrationTests {
 
     @Nested
     class Backfill {
-
         @Test
         void anOrganizationWithExactlyOneAccountOfTheChannelIsBackfilled() throws SQLException {
             UUID org = organization();
@@ -159,7 +152,6 @@ class ConversationAccountMigrationIntegrationTests {
 
     @Nested
     class AccountMatchesChannelConstraint {
-
         @Test
         void aMessengerConversationCannotPointAtAnInstagramAccount() throws SQLException {
             UUID org = organization();

@@ -44,12 +44,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Meta's deauthorize and data-deletion callbacks against real PostgreSQL. They are public: a signed_request made
- * with the test app secrets is accepted, anything else is refused before a row changes. Covers the Instagram and
- * Facebook users, an unknown user, the deletion receipt and its status URL, and that conversations survive.
- * Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -58,8 +52,6 @@ import tools.jackson.databind.ObjectMapper;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MetaUserCallbackControllerIntegrationTests extends SharedPostgres {
-
-    /** The test app secrets from src/test/resources/application.yml. */
     private static final String FB_SECRET = "test-app-secret";
     private static final String IG_SECRET = "test-instagram-app-secret";
 
@@ -115,7 +107,6 @@ class MetaUserCallbackControllerIntegrationTests extends SharedPostgres {
         return accounts.saveAndFlush(account);
     }
 
-    /** A Facebook grant by {@code metaUserId} with one connected Page. */
     private MetaConnectedPage facebookPage(Organization organization, String metaUserId) {
         MetaAuthorization grant = new MetaAuthorization(organization);
         grant.replaceToken(cipher.encrypt("user-token"), null, null, TestClock.NOW);
@@ -128,7 +119,6 @@ class MetaUserCallbackControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Deauthorize {
-
         private static final String PATH = "/api/meta/deauthorize";
 
         @Test
@@ -185,7 +175,6 @@ class MetaUserCallbackControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class DataDeletion {
-
         private static final String PATH = "/api/meta/data-deletion";
 
         @Test

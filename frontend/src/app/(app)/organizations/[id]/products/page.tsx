@@ -51,7 +51,6 @@ export default async function ProductsPage({
   const products = await notFoundOnMissing(
     listProducts(accessToken, id, filters, page, ORG_PAGE_SIZE),
   );
-  // Bounded: one request per product on this page (at most ORG_PAGE_SIZE, 20).
   const thumbnails = await firstImageSources(accessToken, id, products.content);
 
   const listPath = `/organizations/${id}/products`;
@@ -151,7 +150,6 @@ export default async function ProductsPage({
   );
 }
 
-/** A specific empty or no-match state: what is missing, why, and the one thing to do next. */
 function EmptyState({
   icon,
   title,

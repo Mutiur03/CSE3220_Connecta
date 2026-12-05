@@ -13,10 +13,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** The advisory locks on real PostgreSQL. Two service instances with their own connections model two app instances. */
 @Testcontainers(disabledWithoutDocker = true)
 class AdvisoryLockServiceIntegrationTests {
-
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 

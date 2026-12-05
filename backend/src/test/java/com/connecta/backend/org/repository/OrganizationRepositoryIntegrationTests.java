@@ -17,10 +17,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * Real PostgreSQL: the organizations migration is applied by Flyway and the constraints it defines
- * (unique slug, slug format) are enforced by the database. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -28,7 +24,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OrganizationRepositoryIntegrationTests extends SharedPostgres {
-
     @Autowired
     OrganizationRepository organizations;
 

@@ -11,16 +11,22 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
 import {
   addToOutbox,
   loadOutbox,
   outboxKey,
   removeFromOutbox,
 } from "@/lib/outbox";
-import type { Message } from "@/lib/inbox-api";
-import type { RealtimeEvent } from "@/lib/realtime";
+import { withAttachments, type Message } from "@/lib/inbox-api";
+import { listMessages } from "@/lib/inbox-commands";
+import { MESSAGES_PAGE_SIZE } from "@/lib/inbox-view";
+import {
+  coalesce,
+  REFRESH_DEBOUNCE_MS,
+  type RealtimeEvent,
+} from "@/lib/realtime";
 import { subscribeRealtime } from "@/lib/realtime-hub";
+import { sendQueueFor } from "@/lib/send-queues";
 import { applyThreadEvents } from "@/lib/status-patch";
 import {
   isWaiting,
@@ -28,43 +34,44 @@ import {
   withoutExpired,
   type PendingReply,
 } from "@/lib/pending-replies";
+import type { OrgActionState } from "@/lib/org-actions";
 import MessageList from "./message-list";
 
-/**
- * Shows a reply in the thread; the returned id is passed to `drop` if the server refuses it, or to `settle` once
- * its send succeeded (from then on it may expire if the list never shows it).
- */
 type PendingReplies = {
-  add: (text: string) => string;
-  settle: (id: string) => void;
-  drop: (id: string) => void;
+  add: (
+    text: string,
+    onRefused?: (reason: string) => void,
+    uploadId?: string,
+  ) => string;
 };
 
-/** Replies found in the outbox after a reload that the server does not hold; the composer sends them again in order. */
-type Resumed = { id: string; text: string };
-
 type Thread = {
+  orgId: string;
+  conversationId: string;
   shown: Message[];
-  replies: PendingReplies | null;
-  resumed: Resumed[];
+  replies: PendingReplies;
+  resend: NonNullable<ComponentProps<typeof MessageList>["resend"]>;
 };
 
 const ThreadContext = createContext<Thread | null>(null);
 
-/** Null outside a thread or on an older page of history, where a new reply does not belong. */
 export const usePendingReplies = (): PendingReplies | null =>
   useContext(ThreadContext)?.replies ?? null;
 
-/** The replies to send again after a reload; empty until the outbox was read. */
-export const useResumedReplies = (): Resumed[] =>
-  useContext(ThreadContext)?.resumed ?? [];
+export function useThreadTarget() {
+  const thread = useContext(ThreadContext);
+  const orgId = thread?.orgId;
+  const conversationId = thread?.conversationId;
+  return useMemo(
+    () => (orgId && conversationId ? { orgId, conversationId } : null),
+    [orgId, conversationId],
+  );
+}
 
 type Sender = { id: string; name: string };
 
-/** How long a queued or sending message waits before the thread is fetched again. */
-const RECHECK_MS = 1500;
+const EXPIRY_CHECK_MS = 1500;
 
-/** The socket events kept to apply over a fetched list; the oldest are dropped past this. */
 const MAX_EVENTS = 100;
 
 const queuedReply = (reply: PendingReply, sender: Sender): Message => ({
@@ -78,10 +85,6 @@ const queuedReply = (reply: PendingReply, sender: Sender): Message => ({
   attachments: [],
 });
 
-/**
- * Holds the thread (newest first) so the reply box can show a queued message at once. The reply stays until the
- * server's own list holds the real message, so nothing blinks between the send and the next fetch.
- */
 export default function OptimisticThread({
   orgId,
   conversationId,
@@ -93,67 +96,118 @@ export default function OptimisticThread({
   orgId: string;
   conversationId: string;
   messages: Message[];
-  /** False on an older page of history, where a new reply does not belong. */
   live: boolean;
-  /** The agent sending, so a queued reply sits in their own group instead of "Sent outside Connecta". */
   sender: Sender;
   children: ReactNode;
 }) {
   const [pending, setPending] = useState<PendingReply[]>([]);
+  const [base, setBase] = useState(messages);
+  const [served, setServed] = useState(messages);
+  if (served !== messages) {
+    setServed(messages);
+    setBase(messages);
+  }
   const outbox = outboxKey(orgId, conversationId);
+  const refused = useRef(new Map<string, (reason: string) => void>());
   const add = useCallback(
-    (text: string) => {
+    (text: string, onRefused?: (reason: string) => void, uploadId?: string) => {
       const id = `pending-${crypto.randomUUID()}`;
       const at = Date.now();
-      addToOutbox(outbox, { id, text, at });
+      if (!uploadId) addToOutbox(outbox, { id, text, at });
+      if (onRefused) refused.current.set(id, onRefused);
       setPending((current) => [...current, { id, text, at }]);
+      sendQueueFor(orgId).enqueue({
+        clientMessageId: id,
+        conversationId,
+        text,
+        uploadId,
+      });
       return id;
     },
-    [outbox],
-  );
-  const settle = useCallback(
-    (id: string) => {
-      removeFromOutbox(outbox, [id]);
-      setPending((current) =>
-        current.map((r) => (r.id === id ? { ...r, settledAt: Date.now() } : r)),
-      );
-    },
-    [outbox],
-  );
-  const drop = useCallback(
-    (id: string) => {
-      removeFromOutbox(outbox, [id]);
-      setPending((current) => current.filter((r) => r.id !== id));
-    },
-    [outbox],
+    [outbox, orgId, conversationId],
   );
 
-  // What the socket says about this thread (our replies, status moves) is applied over whatever list was fetched last.
-  // Applying an event twice, or over a newer list, changes nothing: it only ever moves a message forward.
   const [events, setEvents] = useState<RealtimeEvent[]>([]);
+  const record = useCallback(
+    (event: RealtimeEvent) =>
+      setEvents((current) => [...current, event].slice(-MAX_EVENTS)),
+    [],
+  );
+
   useEffect(
     () =>
-      subscribeRealtime(orgId, {
-        onEvent: (event) => {
-          if (event.conversationId !== conversationId) return;
-          const ours =
-            event.type === "message.status" ||
-            (event.type === "message.created" &&
-              event.message?.direction === "OUTBOUND");
-          if (ours)
-            setEvents((current) => [...current, event].slice(-MAX_EVENTS));
+      sendQueueFor(orgId).listen(conversationId, {
+        onAck: (job, message) => {
+          if (message)
+            record({
+              type: "message.created",
+              conversationId,
+              messageId: message.id,
+              channel: "",
+              direction: "OUTBOUND",
+              newConversation: false,
+              message,
+            });
+          setPending((current) =>
+            current.map((r) =>
+              r.id === job.clientMessageId
+                ? { ...r, settledAt: Date.now(), messageId: message?.id }
+                : r,
+            ),
+          );
+          refused.current.delete(job.clientMessageId);
+        },
+        onFailed: (job, reason) => {
+          setPending((current) =>
+            current.filter((r) => r.id !== job.clientMessageId),
+          );
+          refused.current.get(job.clientMessageId)?.(reason);
+          refused.current.delete(job.clientMessageId);
         },
       }),
-    [orgId, conversationId],
-  );
-  const patched = useMemo(
-    () => applyThreadEvents(messages, events),
-    [messages, events],
+    [orgId, conversationId, record],
   );
 
-  // After a reload: what the outbox holds and the server's list already has was sent (never resend it); the rest
-  // is shown as queued again and handed to the composer. Read once per thread (the ref also covers strict mode).
-  const [resumed, setResumed] = useState<Resumed[]>([]);
+  useEffect(() => {
+    let active = true;
+    const reload = coalesce(() => {
+      if (!live) return;
+      void listMessages(orgId, conversationId, 0, MESSAGES_PAGE_SIZE).then(
+        (page) => {
+          if (active) setBase(page.content);
+        },
+        () => {},
+      );
+    }, REFRESH_DEBOUNCE_MS);
+    const stop = subscribeRealtime(orgId, {
+      onEvent: (event) => {
+        if (event.type === "inbox.refresh") return reload.call();
+        if (event.conversationId !== conversationId) return;
+        if (event.type === "message.status") return record(event);
+        if (event.type === "message.created" && event.message)
+          return record({
+            ...event,
+            message: withAttachments(orgId)(event.message),
+          });
+        if (
+          event.type === "message.created" ||
+          event.type === "participant.updated"
+        )
+          reload.call();
+      },
+      onReconnect: reload.call,
+    });
+    return () => {
+      active = false;
+      stop();
+      reload.cancel();
+    };
+  }, [live, orgId, conversationId, record]);
+  const patched = useMemo(
+    () => applyThreadEvents(base, events),
+    [base, events],
+  );
+
   const resumeRead = useRef(false);
   useEffect(() => {
     if (!live || resumeRead.current) return;
@@ -166,41 +220,41 @@ export default function OptimisticThread({
       saved.filter((e) => !kept.has(e.id)).map((e) => e.id),
     );
     if (!unsent.length) return;
-    // localStorage cannot be read while rendering (the server render has none), so it is read here, once.
     /* eslint-disable react-hooks/set-state-in-effect */
     setPending((current) => [...unsent, ...current]);
-    setResumed(unsent.map(({ id, text }) => ({ id, text })));
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [live, outbox, messages]);
+    for (const { id, text } of unsent)
+      sendQueueFor(orgId).enqueue({
+        clientMessageId: id,
+        conversationId,
+        text,
+      });
+  }, [live, outbox, messages, orgId, conversationId]);
 
   const unmatched = useMemo(
     () => unmatchedReplies(pending, patched),
     [pending, patched],
   );
   const shown = useMemo(
-    () => [
-      ...unmatched.map((reply) => queuedReply(reply, sender)).reverse(),
-      ...patched,
-    ],
-    [unmatched, patched, sender],
+    () =>
+      live
+        ? [
+            ...unmatched.map((reply) => queuedReply(reply, sender)).reverse(),
+            ...patched,
+          ]
+        : patched,
+    [live, unmatched, patched, sender],
   );
 
-  // A send's own re-render can land after the worker finished and show an old QUEUED; look again until nothing waits.
-  const router = useRouter();
-  const waiting =
-    unmatched.length > 0 ||
-    patched.some((m) => m.status === "QUEUED" || m.status === "SENDING");
   useEffect(() => {
-    if (!waiting) return;
+    if (unmatched.length === 0) return;
     const timer = setTimeout(() => {
       const now = Date.now();
       setPending((current) => withoutExpired(current, now));
-      router.refresh();
-    }, RECHECK_MS);
+    }, EXPIRY_CHECK_MS);
     return () => clearTimeout(timer);
-  }, [waiting, patched, router]);
+  }, [unmatched]);
 
-  // Replies still waiting for their send exist only in this page: leaving loses them, so the browser asks first.
   const sending = pending.some(isWaiting);
   useEffect(() => {
     if (!sending) return;
@@ -209,23 +263,32 @@ export default function OptimisticThread({
     return () => window.removeEventListener("beforeunload", guard);
   }, [sending]);
 
-  const replies = useMemo(
-    () => (live ? { add, settle, drop } : null),
-    [live, add, settle, drop],
+  const replies = useMemo(() => ({ add }), [add]);
+  const resend = useCallback(
+    async (text: string): Promise<OrgActionState> => {
+      add(text);
+      return {};
+    },
+    [add],
   );
   const value = useMemo(
-    () => ({ shown, replies, resumed }),
-    [shown, replies, resumed],
+    () => ({ orgId, conversationId, shown, replies, resend }),
+    [orgId, conversationId, shown, replies, resend],
   );
   return (
     <ThreadContext.Provider value={value}>{children}</ThreadContext.Provider>
   );
 }
 
-/** The thread as the provider holds it, with any reply that is still on its way. */
 export function ThreadMessages(
-  props: Omit<ComponentProps<typeof MessageList>, "messages">,
+  props: Omit<ComponentProps<typeof MessageList>, "messages" | "resend">,
 ) {
   const thread = useContext(ThreadContext);
-  return <MessageList {...props} messages={thread?.shown ?? []} />;
+  return (
+    <MessageList
+      {...props}
+      resend={thread?.resend}
+      messages={thread?.shown ?? []}
+    />
+  );
 }

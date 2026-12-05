@@ -27,7 +27,6 @@ type Props = {
   cancelHref: string;
 };
 
-/** The create and edit form for a category. Field errors show on their field; the alert is the backend's. */
 export default function CategoryForm({
   action,
   defaultName,

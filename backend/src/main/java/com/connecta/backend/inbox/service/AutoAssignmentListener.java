@@ -7,15 +7,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer: when an inbound message starts a conversation and it is committed, assigns the conversation.
- * A failure is logged and never reaches message intake.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class AutoAssignmentListener {
-
     private final AutoAssignmentService assignment;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

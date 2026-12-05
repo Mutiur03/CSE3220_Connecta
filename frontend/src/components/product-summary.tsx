@@ -9,13 +9,11 @@ import { StockStatusBadge } from "./stock-status-badge";
 type Props = {
   orgId: string;
   product: Product;
-  /** Only an ADMIN sees the edit link. Everyone reads the facts. */
   canManage: boolean;
 };
 
 const DASH = "—";
 
-/** The product's facts as label and value rows, its description, and the edit link. */
 export default function ProductSummary({ orgId, product, canManage }: Props) {
   const facts: { label: string; value: ReactNode }[] = [
     {

@@ -12,18 +12,12 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-/**
- * Shared read step of the profile adapters (Template Method): runs the Graph GET, reads the name and picture and turns any
- * failure into an empty answer. Only the status is logged, never the token or the customer.
- */
 @Slf4j
 abstract class GraphCustomerProfileClient implements CustomerProfileClient {
-
     private static final Pattern ERROR_CODE = Pattern.compile("\"code\"\\s*:\\s*(\\d+)");
     private static final Pattern ERROR_SUBCODE = Pattern.compile("\"error_subcode\"\\s*:\\s*(\\d+)");
     private static final String NOT_GIVEN = "none";
 
-    /** Only the numeric Graph error code, never the message: it can name the customer. */
     private static String errorField(RestClientResponseException e, Pattern field) {
         Matcher match = field.matcher(e.getResponseBodyAsString());
         return match.find() ? match.group(1) : NOT_GIVEN;
@@ -41,7 +35,6 @@ abstract class GraphCustomerProfileClient implements CustomerProfileClient {
         return Optional.empty();
     }
 
-    /** Keeps only a non-blank name and a usable https picture; empty when neither is left. */
     protected static Optional<CustomerProfile> profileOf(String name, String picture) {
         String cleanName = name == null || name.isBlank() ? null : name;
         String cleanPicture = Participant.isStorablePictureUrl(picture) ? picture : null;

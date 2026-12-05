@@ -18,7 +18,6 @@ export default async function NewCategoryPage({
   const { id } = await params;
   const organization = await loadOrganization(id);
   const categoriesHref = `/organizations/${id}/categories`;
-  // Only an ADMIN may create categories. An AGENT is sent back to the read-only list.
   if (!canManageCategories(organization.callerRole)) redirect(categoriesHref);
 
   return (

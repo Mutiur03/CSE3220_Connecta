@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { StockMovement } from "@/lib/inventory-api";
 import { StockMovementTable } from "./stock-movement-table";
 
-// The server renders in UTC; only LocalTime swaps in the reader's zone in the browser, so the table must use it.
 vi.mock("./local-time", () => ({
   LocalTime: ({ iso, kind }: { iso: string; kind: string }) => (
     <time data-local={kind}>{iso}</time>

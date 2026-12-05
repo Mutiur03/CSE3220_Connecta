@@ -8,14 +8,8 @@ import java.util.Base64;
 import java.util.HexFormat;
 import org.springframework.stereotype.Component;
 
-/**
- * Makes the random, URL-safe token that goes into an invitation link, and its SHA-256 hash. The raw token
- * is handed to the caller once; only the hash is ever stored or compared.
- */
 @Component
 public class InvitationTokenGenerator {
-
-    /** A raw token and its hash, as one value. */
     public record Issued(String raw, String hash) {
     }
 
@@ -31,7 +25,6 @@ public class InvitationTokenGenerator {
         return new Issued(raw, hash(raw));
     }
 
-    /** The lower-case hex SHA-256 of a raw token: 64 characters, the length of the token_hash column. */
     public String hash(String rawToken) {
         try {
             byte[] digest = MessageDigest.getInstance(HASH_ALGORITHM).digest(rawToken.getBytes(StandardCharsets.UTF_8));

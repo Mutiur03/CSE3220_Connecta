@@ -34,11 +34,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The member endpoints against real PostgreSQL (Flyway runs the migrations). Each endpoint has an allowed
- * role and a denied role, plus 401, the cross-tenant 404 and the ceiling and last-owner rules. Skipped
- * without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -47,7 +42,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MemberControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -117,7 +111,6 @@ class MemberControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListMembers {
-
         @Test
         void aMemberSeesEveryMemberWithoutPasswordData() throws Exception {
             User agent = newUser();
@@ -191,7 +184,6 @@ class MemberControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ChangeRole {
-
         @Test
         void anAdminPromotesAnAgentToAdmin() throws Exception {
             User admin = newUser();
@@ -207,7 +199,6 @@ class MemberControllerIntegrationTests extends SharedPostgres {
 
         @Test
         void grantingOwnerIsABadRequest() throws Exception {
-            // OWNER is the system owner, never an organization role.
             User admin = newUser();
             Organization acme = organization("Acme");
             join(acme, admin, Roles.ADMIN);
@@ -301,7 +292,6 @@ class MemberControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Remove {
-
         @Test
         void anAdminRemovesAnAgent() throws Exception {
             User admin = newUser();

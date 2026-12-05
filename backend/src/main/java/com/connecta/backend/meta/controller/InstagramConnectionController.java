@@ -26,17 +26,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rules: starting the Instagram connection, listing and disconnecting its accounts need ADMIN of the organization. The URL
- * rule in SecurityConfig requires ADMIN and the service checks the organization role. A non-member gets 404, an
- * AGENT gets 403.
- */
 @RestController
 @Tag(name = "Instagram connection", description = "Connects an organization's Instagram professional account")
 @RequestMapping("/api/organizations/{organizationId}/meta/instagram")
 @RequiredArgsConstructor
 class InstagramConnectionController {
-
     private final InstagramConnectService connections;
 
     @Operation(summary = "Start connecting an Instagram account: returns the Instagram login URL (ADMIN)",

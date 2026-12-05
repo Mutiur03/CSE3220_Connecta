@@ -10,7 +10,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class RealtimePresenceListenerTests {
-
     private final PresenceService presence = mock(PresenceService.class);
     private final RealtimePresenceListener listener = new RealtimePresenceListener(presence);
     private final UUID user = UUID.randomUUID();

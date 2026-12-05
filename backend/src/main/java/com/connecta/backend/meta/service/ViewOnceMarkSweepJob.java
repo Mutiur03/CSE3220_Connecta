@@ -6,12 +6,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Deletes view-once marks older than app.meta.view-once.mark-ttl, every app.meta.view-once.cleanup-interval. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class ViewOnceMarkSweepJob {
-
     static final String LOCK = "job:view-once-sweep";
 
     private final ViewOnceService viewOnce;

@@ -1,4 +1,3 @@
-// Client-side checks that mirror the Product rules on the backend. The backend validates again.
 export const PRODUCT_NAME_MAX_LENGTH = 150;
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 1000;
 export const PRODUCT_SKU_MAX_LENGTH = 64;
@@ -8,7 +7,11 @@ const PRICE_FRACTION_DIGITS = 2;
 const REORDER_LEVEL_MAX = 2_147_483_647;
 const PRICE_MESSAGE = "Enter a price of 0 or more, such as 12.50.";
 
-export const STOCK_STATUSES = ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"] as const;
+export const STOCK_STATUSES = [
+  "IN_STOCK",
+  "LOW_STOCK",
+  "OUT_OF_STOCK",
+] as const;
 export type StockStatus = (typeof STOCK_STATUSES)[number];
 
 export const STOCK_STATUS_LABELS: Record<StockStatus, string> = {
@@ -32,14 +35,12 @@ export function validateProductDescription(
   return undefined;
 }
 
-/** A blank SKU is allowed: it means the product has none. */
 export function validateProductSku(sku: string): string | undefined {
   if (sku.length > PRODUCT_SKU_MAX_LENGTH)
     return `Use at most ${PRODUCT_SKU_MAX_LENGTH} characters.`;
   return undefined;
 }
 
-/** A blank price means 0.00, as the backend reads a missing unitPrice. */
 export function validateUnitPrice(price: string): string | undefined {
   if (price === "") return undefined;
   const match = /^(\d+)(?:\.(\d+))?$/.exec(price);
@@ -56,7 +57,6 @@ export function parseUnitPrice(price: string): number {
   return price === "" ? 0 : Number(price);
 }
 
-/** A blank reorder level means 0, which turns the low-stock alert off. */
 export function validateReorderLevel(level: string): string | undefined {
   if (level === "") return undefined;
   if (!/^\d+$/.test(level)) return "Enter a whole number, 0 or more.";
@@ -80,10 +80,6 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const firstValue = (raw: string | string[] | undefined) =>
   (Array.isArray(raw) ? raw[0] : raw) ?? "";
 
-/**
- * The filters the URL asks for, limited to what the list can use. An unknown stock status is
- * dropped, and so is a category that is not in the organization's list (the backend would 404).
- */
 export function parseProductFilters(
   params: SearchParams,
   categoryIds: readonly string[],
@@ -102,10 +98,6 @@ export function hasProductFilters(filters: ProductFilters): boolean {
   return Boolean(filters.q || filters.categoryId || filters.stockStatus);
 }
 
-/**
- * The query string for the list: its filters and page, as the URL and the API both read them. Unset
- * filters and page 0 are left out, so the first unfiltered page has a clean address.
- */
 export function productListQuery(
   filters: ProductFilters,
   page = 0,
@@ -120,7 +112,6 @@ export function productListQuery(
   return query.toString();
 }
 
-/** The list page's address for these filters and page. */
 export function productsHref(
   listPath: string,
   filters: ProductFilters,

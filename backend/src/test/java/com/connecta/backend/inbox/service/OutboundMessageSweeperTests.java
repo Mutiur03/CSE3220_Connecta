@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class OutboundMessageSweeperTests {
-
     private static final OutboundQueueProperties PROPERTIES = OutboundQueueProperties.defaults();
 
     private final QueuedReply first = new QueuedReply(UUID.randomUUID(), UUID.randomUUID());
@@ -40,7 +39,6 @@ class OutboundMessageSweeperTests {
 
     @Nested
     class Republishing {
-
         @Test
         void looksForDueRepliesUntouchedForTheRepublishDelayUpToOneBatch() {
             sweeper.republishStale();
@@ -91,7 +89,6 @@ class OutboundMessageSweeperTests {
 
     @Nested
     class StuckSending {
-
         @Test
         void repliesHeldInSendingLongerThanTheTimeoutAreCutOffByTheClock() {
             when(queue.expireStuck(any(), anyInt())).thenReturn(2);
@@ -111,7 +108,6 @@ class OutboundMessageSweeperTests {
 
     @Nested
     class Scheduling {
-
         @Test
         void aRunDoesBothStepsStuckRepliesFirst() {
             when(queue.staleQueued(any(), anyInt())).thenReturn(List.of(first));

@@ -10,11 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Chooses the {@link IpLocator} once at startup (factory method): the database when present, else none. */
 @Slf4j
 @Configuration
 class GeoIpConfig {
-
     @Bean
     IpLocator ipLocator(GeoIpProperties props) throws IOException {
         if (!props.configured()) {

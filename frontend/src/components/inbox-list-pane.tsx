@@ -19,11 +19,8 @@ type Props = {
   filters: InboxFilters;
   page: number;
   conversations: Page<Conversation>;
-  /** Unassigned conversations under the other filters; null when it could not be fetched. */
   unassignedCount: number | null;
-  /** The open conversation, if any. */
   selectedId?: string;
-  /** h1 on the inbox itself; h2 beside a thread, where the contact name is the page heading. */
   headingLevel: 1 | 2;
   now: Date;
 };
@@ -56,7 +53,6 @@ function emptyState(filtered: boolean, tab: InboxFilters["tab"]) {
   };
 }
 
-/** The left pane: title, filters, the scrolling conversation rows and the page links at the bottom. */
 export default function InboxListPane({
   orgId,
   filters,

@@ -52,23 +52,16 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * The Instagram connection endpoints against real PostgreSQL (Flyway runs the migrations). Instagram's API is
- * mocked, so no request leaves the test. Covers the role rules (401, 403, cross-tenant 404), the account list
- * without tokens, the stored token being encrypted, and the callback's state and Meta-refusal failures.
- * Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.open-in-view=false",
-        // A test-only key, set here so this test does not depend on the shared test properties.
+
         "app.meta.token-encryption-key=dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE="})
 @AutoConfigureMockMvc
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
     private static final String LOGIN_URL = "https://www.instagram.com/oauth/authorize?state=x";
     private static final String CALLBACK = InstagramConnectService.CALLBACK_PATH;
@@ -129,7 +122,6 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
         return TestTokens.bearer(jwtProperties, user);
     }
 
-    /** An organization with an ADMIN (global ADMIN) and an AGENT (global AGENT), plus one connected account. */
     private record Seeded(Organization acme, User admin, User agent) {
     }
 
@@ -151,7 +143,6 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Start {
-
         @Test
         void anAdminGetsTheInstagramLoginUrl() throws Exception {
             Seeded s = seedAcme();
@@ -198,7 +189,6 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Accounts {
-
         @Test
         void anAdminSeesTheConnectedAccountsWithoutTokens() throws Exception {
             Seeded s = seedAcme();
@@ -265,7 +255,6 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Callback {
-
         private static final String FRONTEND = "http://localhost:3000";
 
         private String integrations(Seeded s, String query) {
@@ -326,7 +315,6 @@ class InstagramConnectionControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Disconnect {
-
         private String accountPath(Organization organization, MetaConnectedAccount account) {
             return path(organization) + "/" + account.getId();
         }

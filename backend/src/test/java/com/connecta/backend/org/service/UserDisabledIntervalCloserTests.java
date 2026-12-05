@@ -7,7 +7,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class UserDisabledIntervalCloserTests {
-
     @Test
     void closesTheDisabledUsersIntervals() {
         AvailabilityIntervalService intervals = org.mockito.Mockito.mock(AvailabilityIntervalService.class);

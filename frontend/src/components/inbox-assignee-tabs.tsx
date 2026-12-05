@@ -10,7 +10,6 @@ import {
 type Props = {
   listPath: string;
   filters: InboxFilters;
-  /** Null when the count could not be fetched: the label then shows without it. */
   unassignedCount: number | null;
 };
 
@@ -20,7 +19,6 @@ const OPTIONS: { value: InboxAssignee | undefined; key: string }[] = [
   { value: "none", key: "none" },
 ];
 
-/** Anyone, Mine, Unassigned (n). Plain links: the choice lives in the URL and drops the page. */
 export default function InboxAssigneeTabs({
   listPath,
   filters,

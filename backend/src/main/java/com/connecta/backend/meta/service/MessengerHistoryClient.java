@@ -8,10 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Adapter: reads a Facebook Page's Messenger conversations with its Page token. */
 @Component
 class MessengerHistoryClient extends GraphHistoryClient {
-
     private static final String GRAPH_HOST = "https://graph.facebook.com/";
 
     @Autowired
@@ -19,7 +17,6 @@ class MessengerHistoryClient extends GraphHistoryClient {
         this(meta, limits, timedBuilder(limits), rateLimiter);
     }
 
-    /** The builder is a parameter so tests can bind a mock server to it. */
     MessengerHistoryClient(MetaProperties meta, HistoryImportProperties limits, RestClient.Builder restClients,
             GraphRateLimiter rateLimiter) {
         super(restClients, GRAPH_HOST, meta.graphVersion(), limits, rateLimiter);

@@ -14,15 +14,9 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/**
- * Finds products to share in a conversation. Membership and conversation ownership are checked by
- * {@link ConversationDetailService} (another tenant's conversation is not found); the products come from the
- * conversation's own organization. First images are fetched for the whole page in one query.
- */
 @Service
 @RequiredArgsConstructor
 public class ProductShareSearchService {
-
     private final ConversationDetailService conversations;
     private final ProductService products;
     private final ProductImageService images;

@@ -17,13 +17,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** The Meta user grant of one organization. The access token is stored only encrypted. */
 @Entity
 @Table(name = "meta_authorizations")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MetaAuthorization {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -32,7 +30,6 @@ public class MetaAuthorization {
     @JoinColumn(name = "organization_id", nullable = false, updatable = false)
     private Organization organization;
 
-    /** The admin who connected Meta. Null once that user is deleted. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "granted_by_user_id")
     private User grantedBy;
@@ -40,7 +37,6 @@ public class MetaAuthorization {
     @Column(name = "access_token_encrypted", nullable = false, columnDefinition = "TEXT")
     private String accessTokenEncrypted;
 
-    /** The Meta (app-scoped) user who granted access; null for grants stored before it was recorded. */
     @Column(name = "meta_user_id", length = 64)
     private String metaUserId;
 
@@ -57,7 +53,6 @@ public class MetaAuthorization {
         this.organization = organization;
     }
 
-    /** Stores a newly authorized token, replacing the previous one. The caller passes the encrypted value. */
     public void replaceToken(String accessTokenEncrypted, User grantedBy, Instant expiresAt, Instant now) {
         this.accessTokenEncrypted = accessTokenEncrypted;
         this.grantedBy = grantedBy;
@@ -68,7 +63,6 @@ public class MetaAuthorization {
         }
     }
 
-    /** Records which Meta user granted the stored token, so Meta's user callbacks can find this grant. */
     public void recordMetaUser(String metaUserId) {
         this.metaUserId = metaUserId;
     }

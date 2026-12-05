@@ -6,10 +6,8 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** Factory: picks the {@link ChannelClient} for a channel. A new channel is a new bean, no code here changes. */
 @Component
 public class ChannelClientFactory {
-
     private final Map<Channel, ChannelClient> clients = new EnumMap<>(Channel.class);
 
     public ChannelClientFactory(List<ChannelClient> available) {

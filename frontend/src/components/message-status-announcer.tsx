@@ -4,10 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import type { Message } from "@/lib/inbox-api";
 import { statusAnnouncement } from "./message-status";
 
-/**
- * Renders nothing visible. When the server re-renders the thread and an outbound message has a new status,
- * says so in a polite live region (never an alert: nothing here needs interrupting).
- */
 export default function MessageStatusAnnouncer({
   messages,
 }: {

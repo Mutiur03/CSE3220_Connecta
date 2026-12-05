@@ -15,17 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Meta's deauthorize and data-deletion callbacks, set in both the Facebook and the Instagram app dashboards. Meta
- * calls them without a token, so they are public in SecurityConfig: the signed_request, verified with the app
- * secret, is the check. The status route is public too: it shows only whether a code this server issued is done.
- */
 @RestController
 @Tag(name = "Meta user callbacks", description = "Meta's deauthorize and data-deletion callbacks")
 @RequestMapping("/api/meta")
 @RequiredArgsConstructor
 class MetaUserCallbackController {
-
     private static final String SIGNED_REQUEST = "signed_request";
 
     private final MetaUserCallbackService callbacks;

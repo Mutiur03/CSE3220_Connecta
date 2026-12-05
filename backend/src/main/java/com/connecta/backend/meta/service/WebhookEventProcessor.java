@@ -18,19 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
-/**
- * Turns one entry of a stored webhook event into messages for the organizations that own the Page or account it
- * names. Each message is delivered once per organization: a message already recorded is skipped, so Meta's retries never
- * produce a second message. A new message is handed to the inbox, which stores and announces it. Routing: the entry id is a Page id (Messenger) or an Instagram account id, looked up
- * in the connection tables; an id no organization connected is ignored. An edit or unsend names the original
- * message id, so it bypasses that new-message record and is applied to each organization's stored message. A
- * delivery or read receipt is applied to each organization's conversation with that customer, after the entry's
- * messages, so a receipt in the same entry as the message it covers finds it.
- */
 @Service
 @RequiredArgsConstructor
 public class WebhookEventProcessor {
-
     private static final String INSTAGRAM_PLATFORM = MetaConnectedAccount.PLATFORM_INSTAGRAM;
 
     private final MetaConnectedPageRepository pages;
@@ -43,10 +33,6 @@ public class WebhookEventProcessor {
     private final ViewOnceService viewOnce;
     private final Clock clock;
 
-    /**
-     * Handles one entry of a stored event. The worker calls it outside any transaction, so each entry commits on
-     * its own: a failing entry never undoes the others, and a retry repeats only what is not recorded yet.
-     */
     @Transactional
     public void processEntry(WebhookObject object, JsonNode entry) {
         List<NormalizedMessage> messages = parser.parse(object, entry);

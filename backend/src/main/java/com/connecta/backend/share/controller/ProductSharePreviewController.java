@@ -16,16 +16,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: any member of the organization (ADMIN or AGENT) may preview. The URL rule in SecurityConfig is
- * "authenticated"; the service checks the membership. A non-member, another tenant's conversation or product get 404.
- */
 @RestController
 @Tag(name = "Product sharing", description = "Share a catalog product into a conversation")
 @RequestMapping("/api/organizations/{organizationId}/conversations/{conversationId}/product-shares")
 @RequiredArgsConstructor
 public class ProductSharePreviewController {
-
     private final ProductSharePreviewService previews;
 
     @Operation(summary = "Preview the message that sharing a product would send (any member)",

@@ -1,6 +1,3 @@
-// One realtime socket per organization per tab, shared by every component that wants live events
-// (presence, inbox refresher). The backend allows few sockets per user, so each subscriber opening
-// its own would evict older tabs. Module state is only touched from effects, so it is SSR-safe.
 import { apiBaseUrl } from "@/lib/api";
 import {
   fetchRealtimeTicket,
@@ -12,22 +9,21 @@ import {
 export type RealtimeSubscriber = {
   onEvent?: (event: RealtimeEvent) => void;
   onReconnect?: () => void;
+  onOpen?: () => void;
   onUnauthorized?: () => void;
 };
 
 type Connection = {
   subscribers: Set<RealtimeSubscriber>;
   stop: () => void;
-  /** Pending close after the last unsubscribe; cancelled by a quick re-subscribe. */
+  send: (frame: string) => boolean;
   closeTimer?: ReturnType<typeof setTimeout>;
 };
 
 const connections = new Map<string, Connection>();
 
-/** Lets a strict-mode remount or a route change re-subscribe before the socket is closed. */
 const CLOSE_DELAY_MS = 0;
 
-/** A throwing subscriber must not stop the others. */
 function fanOut(
   connection: Connection,
   call: (subscriber: RealtimeSubscriber) => void,
@@ -42,19 +38,29 @@ function fanOut(
 }
 
 function open(orgId: string): Connection {
-  const connection: Connection = { subscribers: new Set(), stop: () => {} };
-  connection.stop = startRealtimeClient({
+  const connection: Connection = {
+    subscribers: new Set(),
+    stop: () => {},
+    send: () => false,
+  };
+  const client = startRealtimeClient({
     apiBase: apiBaseUrl(),
     createSocket: (url) => new WebSocket(url) as SocketLike,
     fetchTicket: () => fetchRealtimeTicket(orgId),
     onEvent: (event) => fanOut(connection, (s) => s.onEvent?.(event)),
     onReconnect: () => fanOut(connection, (s) => s.onReconnect?.()),
+    onOpen: () => fanOut(connection, (s) => s.onOpen?.()),
     onUnauthorized: () => fanOut(connection, (s) => s.onUnauthorized?.()),
   });
+  connection.stop = client;
+  connection.send = client.send;
   return connection;
 }
 
-/** Joins the organization's shared socket (opened on the first subscriber). Returns the unsubscribe. */
+export function sendRealtimeFrame(orgId: string, frame: string): boolean {
+  return connections.get(orgId)?.send(frame) ?? false;
+}
+
 export function subscribeRealtime(
   orgId: string,
   subscriber: RealtimeSubscriber,

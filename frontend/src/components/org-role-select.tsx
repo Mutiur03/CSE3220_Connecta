@@ -12,15 +12,10 @@ type Props = {
     formData: FormData,
   ) => Promise<OrgActionState>;
   currentRole: OrgRole;
-  /** The roles the caller may grant. */
   options: OrgRole[];
   label: string;
 };
 
-/**
- * The role the select shows. While a save runs it shows the pick; otherwise the stored role, so a
- * save that fails puts the select back instead of leaving a role that was never saved.
- */
 export function shownRole(
   picked: OrgRole,
   current: OrgRole,
@@ -29,7 +24,6 @@ export function shownRole(
   return pending ? picked : current;
 }
 
-/** Picking a role saves it at once. The select is the only control: there is no Save button. */
 export default function OrgRoleSelect({
   action,
   currentRole,
@@ -64,7 +58,6 @@ export default function OrgRoleSelect({
         </Select>
       </div>
       {state.message && <Alert tone="danger">{state.message}</Alert>}
-      {/* The select itself shows the new role; this tells a screen reader it was saved. */}
       <span role="status" className="sr-only">
         {state.notice}
       </span>

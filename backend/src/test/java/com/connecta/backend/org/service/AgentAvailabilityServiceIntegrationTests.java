@@ -28,7 +28,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Real PostgreSQL: two first toggles of one member at once. Skipped without Docker. */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -36,7 +35,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AgentAvailabilityServiceIntegrationTests extends SharedPostgres {
-
     @Autowired
     AgentAvailabilityService service;
 

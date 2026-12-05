@@ -21,7 +21,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Real PostgreSQL: the heartbeat bulk update and the startup close at last_seen_at. Skipped without Docker. */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -29,7 +28,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AvailabilityIntervalHeartbeatIntegrationTests extends SharedPostgres {
-
     private static final Instant START = Instant.parse("2026-11-15T10:00:00Z");
     private static final Instant SEEN = START.plusSeconds(30);
 

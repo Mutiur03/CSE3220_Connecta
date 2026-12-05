@@ -17,7 +17,6 @@ export const metadata: Metadata = { title: "All organizations" };
 
 const PATH = "/admin/organizations";
 
-// The system owner's view: every organization in Connecta, not only the ones they belong to.
 export default function AllOrganizationsPage({
   searchParams,
 }: {
@@ -40,7 +39,6 @@ async function AllOrganizations({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await getCurrentUser(PATH);
-  // Other roles get the same page as an unknown address, so the route is not advertised.
   if (!isSystemOwner(user.roles)) notFound();
 
   const accessToken = await getAccessToken(PATH);

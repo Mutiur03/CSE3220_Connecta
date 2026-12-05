@@ -1,6 +1,7 @@
 package com.connecta.backend.realtime.controller;
 
 import com.connecta.backend.realtime.dto.TicketResponse;
+import com.connecta.backend.auth.service.TokenService;
 import com.connecta.backend.realtime.service.RealtimeTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -17,16 +18,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule: any member of the organization (ADMIN or AGENT). The URL rule is "authenticated"; the service
- * checks the membership. A non-member and an unknown organization both get 404.
- */
 @RestController
 @Tag(name = "Realtime", description = "Tickets for the live inbox WebSocket")
 @RequestMapping("/api/organizations/{organizationId}/realtime/tickets")
 @RequiredArgsConstructor
 public class RealtimeTicketController {
-
     private final RealtimeTicketService tickets;
 
     @Operation(summary = "Get a single-use ticket to open /ws/inbox (any member)",
@@ -37,6 +33,6 @@ public class RealtimeTicketController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     TicketResponse issue(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
-        return tickets.issue(jwt.getSubject(), organizationId);
+        return tickets.issue(jwt.getSubject(), TokenService.sessionId(jwt), organizationId);
     }
 }

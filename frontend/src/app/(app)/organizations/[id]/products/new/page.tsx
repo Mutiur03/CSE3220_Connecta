@@ -28,7 +28,6 @@ export default async function NewProductPage({
   const { id } = await params;
   const organization = await loadOrganization(id);
   const productsHref = `/organizations/${id}/products`;
-  // Only an ADMIN may create products. An AGENT is sent back to the read-only list.
   if (!canManageProducts(organization.callerRole)) redirect(productsHref);
 
   const { accessToken } = await loadSession(id);

@@ -13,7 +13,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.stream.Stream;
 
 class AttachmentTypeTests {
-
     private static byte[] bytes(int... values) {
         byte[] result = new byte[values.length];
         for (int i = 0; i < values.length; i++) {
@@ -63,7 +62,6 @@ class AttachmentTypeTests {
 
     @Nested
     class Rejected {
-
         @Test
         void aTypeOutsideTheAllowList() {
             assertTrue(AttachmentType.detect("text/html", HTML).isEmpty());
@@ -92,7 +90,6 @@ class AttachmentTypeTests {
 
     @Nested
     class DeclaredType {
-
         @Test
         void ignoresCaseAndParameters() {
             assertEquals(Optional.of(AttachmentType.PNG), AttachmentType.detect(" Image/PNG; charset=binary", PNG));
@@ -107,7 +104,6 @@ class AttachmentTypeTests {
 
     @Nested
     class Resolve {
-
         @Test
         void theDeclaredTypeWinsWhenItIsOfTheKind() {
             assertEquals(Optional.of(AttachmentType.PNG),

@@ -30,7 +30,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import tools.jackson.databind.ObjectMapper;
 
 class WebhookIntakeServiceTests {
-
     private static final String PAGE_SECRET = "page-app-secret";
     private static final String INSTAGRAM_SECRET = "instagram-app-secret";
     private static final String VERIFY_TOKEN = "expected-verify-token";
@@ -76,7 +75,6 @@ class WebhookIntakeServiceTests {
 
     @Nested
     class Receive {
-
         @Test
         void storesAVerifiedPageEventAsReceived() {
             service.receive(PAGE_BODY, sign(PAGE_SECRET, PAGE_BODY));
@@ -172,7 +170,6 @@ class WebhookIntakeServiceTests {
 
     @Nested
     class ConfirmSubscription {
-
         @Test
         void returnsTheChallengeWhenTheTokenMatches() {
             assertEquals("12345", service.confirmSubscription("subscribe", VERIFY_TOKEN, "12345"));

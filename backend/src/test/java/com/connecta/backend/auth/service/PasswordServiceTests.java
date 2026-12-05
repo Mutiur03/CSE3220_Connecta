@@ -24,7 +24,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class PasswordServiceTests {
-
     static final String CURRENT = "current-password";
     static final String NEW = "brand-new-password";
     static final UUID SESSION = UUID.randomUUID();
@@ -51,7 +50,6 @@ class PasswordServiceTests {
 
     @Nested
     class Change {
-
         @Test
         void storesTheNewHashAndSignsOutTheOtherDevices() {
             UUID id = userId();

@@ -14,11 +14,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lets a user who forgot their password choose a new one through an emailed, single-use link. */
 @Service
 @RequiredArgsConstructor
 public class PasswordResetService {
-
     private final UserService users;
     private final PasswordResetTokenRepository tokens;
     private final InvitationTokenGenerator tokenGenerator;
@@ -28,16 +26,11 @@ public class PasswordResetService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    /**
-     * Issues a link for an enabled account and emails it after commit. An unknown or disabled address does
-     * nothing and says nothing, so the endpoint cannot be used to find out who has an account.
-     */
     @Transactional
     public void request(String email) {
         users.findByEmail(User.normalizeEmail(email)).filter(User::isEnabled).ifPresent(this::issue);
     }
 
-    /** Sets the new password, kills the link and its siblings, and signs the user out everywhere. */
     @Transactional
     public void reset(String rawToken, String newPassword) {
         PasswordResetToken token = tokens.findByTokenHash(tokenGenerator.hash(rawToken))

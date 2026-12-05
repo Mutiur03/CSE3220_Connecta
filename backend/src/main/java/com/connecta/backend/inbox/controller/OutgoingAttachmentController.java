@@ -22,16 +22,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * Role rule: any member of the organization (ADMIN or AGENT) may send a file. The URL rule in SecurityConfig is
- * "authenticated"; the service checks the membership. A non-member and another tenant's conversation get 404.
- */
 @RestController
 @Tag(name = "Conversations", description = "Send a reply in a conversation")
 @RequestMapping("/api/organizations/{organizationId}/conversations/{conversationId}/messages")
 @RequiredArgsConstructor
 public class OutgoingAttachmentController {
-
     private final OutgoingAttachmentService attachments;
 
     @Operation(summary = "Queue a file, multipart field 'file', for the conversation's channel (any member)",
@@ -53,7 +48,6 @@ public class OutgoingAttachmentController {
         return ResponseEntity.accepted().body(sent);
     }
 
-    /** A read failure of the buffered upload is a server fault, answered as a generic 500 by the global handler. */
     private static byte[] bytesOf(MultipartFile file) {
         try {
             return file.getBytes();

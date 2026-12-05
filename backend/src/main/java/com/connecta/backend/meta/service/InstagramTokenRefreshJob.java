@@ -14,23 +14,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * Keeps Instagram connections working: every app.meta.token-refresh.interval, each valid Instagram token that
- * expires within refresh-before (or has no known expiry) and is at least 24 hours old is refreshed for another 60
- * days. No database transaction is held during a Meta call. The new token is stored only if the row still holds the
- * token that was refreshed, so two concurrent runs, or a run racing a reconnect, never both write. One account's
- * failure never stops the others; a token Meta rejects marks the connection invalid. Logs ids, counts and error
- * classes only, never a token.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class InstagramTokenRefreshJob {
-
-    /** Cluster-wide lock name: one instance refreshes at a time. */
     static final String LOCK = "job:instagram-token-refresh";
 
-    /** Meta refreshes a long-lived token only once it is at least this old. */
     static final Duration MIN_TOKEN_AGE = Duration.ofHours(24);
 
     private final InstagramOAuthClient client;
@@ -70,7 +59,6 @@ class InstagramTokenRefreshJob {
         log.info("Instagram token refresh: {} due, {} refreshed, {} failed", due.size(), refreshed, failed);
     }
 
-    /** Refreshes one account; false when it failed. Never throws, so the next account is still refreshed. */
     private boolean refresh(MetaConnectedAccount account) {
         String oldToken = account.getAccessTokenEncrypted();
         try {

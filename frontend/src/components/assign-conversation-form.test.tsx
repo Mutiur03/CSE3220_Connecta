@@ -24,6 +24,16 @@ type Action = (
   formData: FormData,
 ) => Promise<OrgActionState>;
 
+const commands = vi.hoisted(() => ({ assign: null as null | Action }));
+vi.mock("@/lib/inbox-commands", () => ({
+  assignConversation: (
+    _org: string,
+    _conversation: string,
+    previous: OrgActionState,
+    formData: FormData,
+  ) => commands.assign!(previous, formData),
+}));
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -38,16 +48,19 @@ afterEach(() => {
   container.remove();
 });
 
-const render = (action: Action, currentId: string | null) =>
-  act(async () =>
+const render = (action: Action, currentId: string | null) => {
+  commands.assign = action;
+  return act(async () =>
     root.render(
       <AssignConversationForm
-        action={action}
+        orgId="o"
+        conversationId="c"
         members={members}
         currentId={currentId}
       />,
     ),
   );
+};
 
 const mount = async (action: Action, currentId: string | null) => {
   container = document.createElement("div");
@@ -71,7 +84,8 @@ describe("AssignConversationForm", () => {
     await act(async () =>
       root.render(
         <AssignConversationForm
-          action={async () => ({})}
+          orgId="o"
+          conversationId="c"
           members={members}
           currentId={null}
           idPrefix="assignee-compact"
@@ -99,7 +113,6 @@ describe("AssignConversationForm", () => {
     expect(action.mock.calls[0][1].get("membershipId")).toBe("m1");
     expect(container.textContent).toContain("Assignee saved.");
 
-    // The server refresh hands the form its new saved assignee.
     await render(action, "m1");
     expect(select().value).toBe("m1");
   });

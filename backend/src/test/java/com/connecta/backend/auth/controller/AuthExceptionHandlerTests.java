@@ -18,10 +18,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 class AuthExceptionHandlerTests {
-
     @RestController
     static class ThrowingController {
-
         @GetMapping("/email-used")
         void emailUsed() {
             throw new EmailAlreadyUsedException();

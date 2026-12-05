@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class LocalProductImageStorageTests {
-
     private static final UUID ORG_A = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID ORG_B = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final UUID PRODUCT = UUID.fromString("22222222-2222-2222-2222-222222222222");
@@ -26,7 +25,6 @@ class LocalProductImageStorageTests {
 
     @Nested
     class StoreAndRead {
-
         @Test
         void theStoredBytesReadBackUnderTheSameOrganization() {
             String key = storage.store(ORG_A, PRODUCT, "image/png", CONTENT);
@@ -53,7 +51,6 @@ class LocalProductImageStorageTests {
 
     @Nested
     class TenantIsolation {
-
         @Test
         void anotherOrganizationCannotReadTheKey() {
             String key = storage.store(ORG_A, PRODUCT, "image/png", CONTENT);
@@ -72,7 +69,6 @@ class LocalProductImageStorageTests {
 
     @Nested
     class Delete {
-
         @Test
         void deletedImagesCannotBeRead() {
             String key = storage.store(ORG_A, PRODUCT, "image/png", CONTENT);
@@ -101,7 +97,6 @@ class LocalProductImageStorageTests {
 
     @Nested
     class PublicUrl {
-
         @Test
         void isALocalUrlForTheKey() {
             assertEquals("local://organizations/x/y.png", storage.publicUrl("organizations/x/y.png"));

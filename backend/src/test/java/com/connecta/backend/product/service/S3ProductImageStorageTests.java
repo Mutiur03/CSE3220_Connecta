@@ -31,7 +31,6 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 @ExtendWith(MockitoExtension.class)
 class S3ProductImageStorageTests {
-
     private static final String BUCKET = "test-bucket";
     private static final String PUBLIC_BASE_URL = "https://images.example.test";
     private static final UUID ORGANIZATION = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -51,7 +50,6 @@ class S3ProductImageStorageTests {
 
     @Nested
     class Store {
-
         @Test
         void putsTheBytesUnderTheGeneratedTenantScopedKey() {
             String key = storage.store(ORGANIZATION, PRODUCT, "image/png", CONTENT);
@@ -97,7 +95,6 @@ class S3ProductImageStorageTests {
 
     @Nested
     class Delete {
-
         @Test
         void deletesTheObjectAtTheGivenKey() {
             String key = "organizations/" + ORGANIZATION + "/products/" + PRODUCT + "/a.png";
@@ -124,7 +121,6 @@ class S3ProductImageStorageTests {
 
     @Nested
     class Read {
-
         private final String key = "organizations/" + ORGANIZATION + "/products/" + PRODUCT + "/a.png";
 
         @Test
@@ -170,7 +166,6 @@ class S3ProductImageStorageTests {
 
     @Nested
     class PublicUrl {
-
         @Test
         void joinsThePublicBaseUrlAndTheKey() {
             assertEquals(PUBLIC_BASE_URL + "/organizations/x/products/y/z.png",

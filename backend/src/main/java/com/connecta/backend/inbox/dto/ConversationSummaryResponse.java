@@ -9,13 +9,10 @@ import com.connecta.backend.org.domain.Membership;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One row of the inbox list. The name, avatar URL (an https Meta picture link that may expire) and preview are null when unknown. */
 public record ConversationSummaryResponse(UUID id, Channel channel, ConversationStatus status, boolean unread,
         String participantName,
         String avatarUrl, String lastMessagePreview, Instant lastMessageAt,
         Assignee assignee) {
-
-    /** The member handling the conversation; {@code online} is connected now or inside the presence grace period. */
     public record Assignee(UUID membershipId, UUID userId, String name, boolean online) {
     }
 

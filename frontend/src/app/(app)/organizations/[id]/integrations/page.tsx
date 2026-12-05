@@ -59,15 +59,12 @@ const STATUS_TONES: Record<ChannelStatus, BadgeTone> = {
   not_connected: "neutral",
 };
 
-// A bordered list of rows: Pages and Instagram accounts share it, so both channels read the same.
 const ROW_LIST =
   "flex flex-col divide-y divide-line-subtle rounded-control border border-line";
 const ROW = "flex min-h-14 items-center justify-between gap-4 px-4 py-2";
 
 export const metadata: Metadata = { title: "Integrations" };
 
-// Connecting Meta is an admin's job, and every Meta endpoint here is admin-only, so an agent gets a notice and
-// the page makes no Meta requests. Each section loads in parallel and shows its own alert when it fails.
 export default async function IntegrationsPage({
   params,
   searchParams,
@@ -137,7 +134,6 @@ function Header({ orgId, orgName }: { orgId: string; orgName: string }) {
   );
 }
 
-/** One channel: glyph, name, status and its single action, with the channel's accounts underneath. */
 function ChannelSection({
   id,
   icon,
@@ -422,7 +418,6 @@ function InstagramSection({
   );
 }
 
-/** Disconnect one Page or Instagram account, after a confirmation dialog. */
 function DisconnectButton({
   orgId,
   channel,

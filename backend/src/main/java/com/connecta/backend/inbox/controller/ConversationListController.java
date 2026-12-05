@@ -23,15 +23,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Role rule (checked by ConversationQueryService through TenantAccessService): any member of the
- * organization, ADMIN or AGENT, may read. A non-member or an unknown organization is 404.
- */
 @RestController
 @Tag(name = "Conversations", description = "The unified inbox of an organization")
 @RequiredArgsConstructor
 public class ConversationListController {
-
     private final ConversationQueryService conversations;
 
     @Operation(summary = "List the organization's conversations, most recent message first; filter with channel, "

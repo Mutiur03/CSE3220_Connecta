@@ -38,15 +38,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * Manual assignment endpoints with the service mocked: ADMIN allowed, AGENT denied by the URL rule before the
- * service runs, 401 without a token, and the problem detail each failure maps to.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class ConversationAssignmentControllerIntegrationTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final UUID membershipId = UUID.randomUUID();
@@ -75,7 +70,6 @@ class ConversationAssignmentControllerIntegrationTests {
 
     @Nested
     class Assign {
-
         @Test
         void anAdminAssignsAndGetsTheAssignee() throws Exception {
             UUID userId = UUID.randomUUID();
@@ -162,7 +156,6 @@ class ConversationAssignmentControllerIntegrationTests {
 
     @Nested
     class History {
-
         @Test
         void anAdminGetsOnePageWithTheDefaultPaging() throws Exception {
             UUID rowId = UUID.randomUUID();

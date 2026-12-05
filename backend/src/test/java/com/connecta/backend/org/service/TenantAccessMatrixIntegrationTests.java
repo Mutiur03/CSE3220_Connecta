@@ -71,21 +71,6 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-/**
- * The tenant-isolation and role matrix, one row per endpoint under {@code /api/organizations} and
- * {@code /api/admin}, against real PostgreSQL with only Meta stubbed. For every row:
- * <ol>
- *   <li>no token is 401;</li>
- *   <li>a member of ANOTHER organization is 404, never 403 and never data, both under the other organization's
- *       id and under its own id with this organization's resource ids;</li>
- *   <li>an ADMIN row is 403 for an AGENT of the organization (with an AGENT global role and with an ADMIN one),
- *       and the organization's ADMIN gets through;</li>
- *   <li>a MEMBER row lets an AGENT through;</li>
- *   <li>an OWNER row (system-wide {@code /api/admin}) is 403 for an ADMIN and an AGENT.</li>
- * </ol>
- * The last test fails when a mapped endpoint has no row, so a new endpoint cannot ship without a rule here.
- * Pattern: table-driven test (a declarative row per endpoint driving one generic check).
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -94,16 +79,12 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 @Import({TestClock.class, StubChannelClients.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class TenantAccessMatrixIntegrationTests extends SharedPostgres {
-
-    /** Who may call an endpoint. GLOBAL is signed-in only and not tied to one organization. */
     enum Access { MEMBER, ADMIN, GLOBAL, OWNER }
 
-    /** Success means any answer other than 401, 403 or 404, for endpoints that depend on outside systems. */
     private static final int PASSES = 0;
     private static final Object FILE = new Object();
     private static final String PAGE_BODY = "{\"pageIds\":[\"1\"]}";
 
-    /** One endpoint: method, path with placeholders, role, the status a permitted caller gets, request body. */
     record Row(HttpMethod method, String path, Access access, int ok, Object body) {
         @Override
         public String toString() {
@@ -128,14 +109,14 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     private static final String PRODUCT = ORG + "/products/{product}";
 
     static final List<Row> ROWS = List.of(
-            // Organizations
+
             row(HttpMethod.POST, "/api/organizations", Access.GLOBAL, 201,
                     "{\"name\":\"Fresh\",\"slug\":\"fresh-" + UUID.randomUUID().toString().substring(0, 8) + "\"}"),
             row(HttpMethod.GET, "/api/organizations", Access.GLOBAL, 200),
             row(HttpMethod.GET, ORG, Access.MEMBER, 200),
             row(HttpMethod.PATCH, ORG, Access.ADMIN, 200, "{\"name\":\"Renamed\"}"),
             row(HttpMethod.DELETE, ORG, Access.ADMIN, 204),
-            // Members, invitations, availability
+
             row(HttpMethod.GET, ORG + "/members", Access.MEMBER, 200),
             row(HttpMethod.PATCH, ORG + "/members/{member}", Access.ADMIN, 200, "{\"role\":\"AGENT\"}"),
             row(HttpMethod.DELETE, ORG + "/members/{member}", Access.ADMIN, 204),
@@ -148,9 +129,9 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.GET, ORG + "/availability/report?from=2026-11-01&to=2026-11-07", Access.ADMIN, 200),
             row(HttpMethod.GET, ORG + "/analytics/conversations?from=2026-11-01&to=2026-11-07", Access.ADMIN, 200),
             row(HttpMethod.GET, ORG + "/analytics/agents?from=2026-11-01&to=2026-11-07", Access.ADMIN, 200),
-            // Realtime
+
             row(HttpMethod.POST, ORG + "/realtime/tickets", Access.MEMBER, 201),
-            // Conversations
+
             row(HttpMethod.GET, ORG + "/conversations", Access.MEMBER, 200),
             row(HttpMethod.GET, ORG + "/conversations/unread-count", Access.MEMBER, 200),
             row(HttpMethod.GET, CONV, Access.MEMBER, 200),
@@ -166,7 +147,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.GET, CONV + "/product-shares/preview?productId={product}", Access.MEMBER, 200),
             row(HttpMethod.POST, CONV + "/product-shares", Access.MEMBER, PASSES,
                     "{\"productId\":\"{product}\",\"text\":\"look\"}"),
-            // Products, categories, images, stock
+
             row(HttpMethod.GET, ORG + "/products", Access.MEMBER, 200),
             row(HttpMethod.POST, ORG + "/products", Access.ADMIN, 201, "{\"name\":\"Mug\"}"),
             row(HttpMethod.GET, PRODUCT, Access.MEMBER, 200),
@@ -187,7 +168,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.GET, ORG + "/product-categories/{category}", Access.MEMBER, 200),
             row(HttpMethod.PUT, ORG + "/product-categories/{category}", Access.ADMIN, 200, "{\"name\":\"Home\"}"),
             row(HttpMethod.DELETE, ORG + "/product-categories/{category}", Access.ADMIN, 204),
-            // Meta connection (ADMIN; Meta is not configured here, so an admin gets past the checks)
+
             row(HttpMethod.POST, ORG + "/meta/authorization", Access.ADMIN, PASSES),
             row(HttpMethod.GET, ORG + "/meta/authorization", Access.ADMIN, PASSES),
             row(HttpMethod.POST, ORG + "/meta/instagram", Access.ADMIN, PASSES),
@@ -197,7 +178,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.POST, ORG + "/meta/pages", Access.ADMIN, PASSES, PAGE_BODY),
             row(HttpMethod.DELETE, ORG + "/meta/pages/{page}", Access.ADMIN, 204),
             row(HttpMethod.DELETE, ORG + "/meta/instagram/{account}", Access.ADMIN, 204),
-            // System owner only
+
             row(HttpMethod.GET, "/api/admin/organizations", Access.OWNER, 200),
             row(HttpMethod.GET, "/api/admin/users", Access.OWNER, 200),
             row(HttpMethod.PATCH, "/api/admin/users/{user}", Access.OWNER, 200, "{\"enabled\":true}"));
@@ -305,7 +286,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
         fixtures.join(orgA, admin, Roles.ADMIN);
         fixtures.join(orgA, agentGlobal, Roles.AGENT);
         fixtures.join(orgA, agentOrgOnly, Roles.AGENT);
-        User colleague = fixtures.user(Roles.AGENT); // the member the rows act on: leaving is allowed to oneself
+        User colleague = fixtures.user(Roles.AGENT);
         fixtures.join(orgA, colleague, Roles.AGENT);
         fixtures.join(orgB, foreignAdmin, Roles.ADMIN);
         fixtures.join(orgB, foreignAgent, Roles.AGENT);
@@ -331,7 +312,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
         movement = received.getId().toString();
         invitation = pending.getId().toString();
         member = agentMembership.getId().toString();
-        // The stored tokens cannot be decrypted, so a disconnect skips the Meta unsubscribe and no request leaves.
+
         MetaConnectedPage connectedPage = new MetaConnectedPage(orgA, "page-1");
         connectedPage.replace("Page One", "unreadable-token", admin, TestClock.NOW);
         page = metaPages.saveAndFlush(connectedPage).getId().toString();
@@ -420,11 +401,10 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
         expectPassed(row, "the ADMIN", call(row, orgA, admin));
     }
 
-    /** Fails when an endpoint under /api/organizations or /api/admin has no row above, or a row has no endpoint. */
     @Test
     void everyMappedEndpointHasARowAndEveryRowAnEndpoint() {
         Set<String> mapped = handlerMapping.getHandlerMethods().entrySet().stream()
-                // the test-only controllers in the support package are not application endpoints
+
                 .filter(entry -> !entry.getValue().getBeanType().getPackageName().endsWith(".support"))
                 .map(java.util.Map.Entry::getKey)
                 .flatMap(TenantAccessMatrixIntegrationTests::endpoints)

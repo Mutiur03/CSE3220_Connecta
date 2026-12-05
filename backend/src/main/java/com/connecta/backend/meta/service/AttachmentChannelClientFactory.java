@@ -6,10 +6,8 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** Factory: picks the {@link AttachmentChannelClient} for a channel. A new channel is a new bean, no code here changes. */
 @Component
 public class AttachmentChannelClientFactory {
-
     private final Map<Channel, AttachmentChannelClient> clients = new EnumMap<>(Channel.class);
 
     public AttachmentChannelClientFactory(List<AttachmentChannelClient> available) {

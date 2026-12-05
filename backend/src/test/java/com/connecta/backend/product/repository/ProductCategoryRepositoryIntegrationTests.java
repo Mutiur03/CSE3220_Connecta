@@ -21,10 +21,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * Real PostgreSQL: the product catalog migration is applied by Flyway, and the category queries
- * are checked for tenant scope. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -32,7 +28,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductCategoryRepositoryIntegrationTests extends SharedPostgres {
-
     @Autowired
     OrganizationRepository organizations;
 
@@ -45,7 +40,6 @@ class ProductCategoryRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class TenantScope {
-
         @Test
         void lookupByIdReturnsNothingForAnotherOrganization() {
             Organization mine = newOrganization();
@@ -72,7 +66,6 @@ class ProductCategoryRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class Constraints {
-
         @Test
         void nameIsUniqueWithinOneOrganizationOnly() {
             Organization mine = newOrganization();

@@ -20,20 +20,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * One image, video, voice note or file sent with a message. It belongs to the message's organization. A file name
- * or content type longer than its column is cut (name) or dropped (type). Media that came from Meta keeps its Meta
- * link in {@code url} and {@code sourceUrl} ({@code sourceUrl} is cleared when the copy fails for good). Once our own copy exists ({@code storedFileId}: a copy of a customer's
- * media, or an agent's upload) members read that copy through the authenticated files route, because Meta's links
- * expire and our files are never public. Rows written before that rule may still hold an unsigned
- * {@code /api/files/{id}} link in {@code url}; the API maps it to the member route on read.
- */
 @Entity
 @Table(name = "message_attachments")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MessageAttachment {
-
     public static final int FILE_NAME_MAX_LENGTH = 255;
     public static final int CONTENT_TYPE_MAX_LENGTH = 100;
 
@@ -85,7 +76,6 @@ public class MessageAttachment {
                 : contentType;
     }
 
-    /** Media that arrived from Meta: the URL is also kept as the source the copy is downloaded from. */
     public static MessageAttachment fromProvider(Message message, AttachmentKind kind, String url, String fileName,
             String contentType) {
         MessageAttachment attachment = new MessageAttachment(message, kind, url, fileName, contentType);
@@ -97,15 +87,10 @@ public class MessageAttachment {
         return storedFileId != null;
     }
 
-    /** Our copy is stored: members are served it from now on. {@code url} keeps the link it was created with. */
     public void storedAs(UUID storedFileId) {
         this.storedFileId = Objects.requireNonNull(storedFileId, "storedFileId");
     }
 
-    /**
-     * The copy failed for good (too large, unsupported type, a link that can never be fetched): drops the source so
-     * the mirror never claims it again. {@code url} keeps the Meta link, so a reconcile still knows this media.
-     */
     public void giveUpMirror() {
         this.sourceUrl = null;
     }

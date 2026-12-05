@@ -9,13 +9,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-/**
- * The bounded executor that copies incoming media, so a webhook or the scheduler never waits for a download.
- * A full queue drops the task (logged and counted); the retry sweep picks the attachment up later.
- */
 @Configuration
 public class AttachmentMirrorConfig {
-
     public static final String EXECUTOR = "attachmentMirrorExecutor";
     public static final String DROPPED_METRIC = "attachments.mirror.dropped";
 

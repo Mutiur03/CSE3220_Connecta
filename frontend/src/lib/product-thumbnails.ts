@@ -1,23 +1,24 @@
 import { ApiError } from "./api";
 import type { Product } from "./product-api";
-import { listProductImages, productImageSrc, type ProductImage } from "./product-image-api";
+import {
+  listProductImages,
+  productImageSrc,
+  type ProductImage,
+} from "./product-image-api";
 
-const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+const isNotFound = (error: unknown) =>
+  error instanceof ApiError && error.status === 404;
 
-/** A product deleted while the page loads has no images to show, so its 404 counts as none. */
 const noImagesIfGone = (error: unknown): ProductImage[] => {
   if (isNotFound(error)) return [];
   throw error;
 };
 
 const firstByPosition = (images: ProductImage[]) =>
-  images.reduce((first, image) => (image.position < first.position ? image : first));
+  images.reduce((first, image) =>
+    image.position < first.position ? image : first,
+  );
 
-/**
- * The proxy address of each product's first image, keyed by product id. A product without images
- * has no entry, so the list shows a placeholder for it. One small request per product, run
- * together; the list holds at most 100 products (MAX_PAGE_SIZE), so that is at most 100 requests.
- */
 export async function firstImageSources(
   accessToken: string,
   orgId: string,
@@ -32,7 +33,11 @@ export async function firstImageSources(
   products.forEach((product, index) => {
     const images = lists[index];
     if (images.length > 0) {
-      sources[product.id] = productImageSrc(orgId, product.id, firstByPosition(images).id);
+      sources[product.id] = productImageSrc(
+        orgId,
+        product.id,
+        firstByPosition(images).id,
+      );
     }
   });
   return sources;

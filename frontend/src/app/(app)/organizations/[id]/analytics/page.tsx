@@ -28,7 +28,6 @@ export const metadata: Metadata = { title: "Analytics" };
 
 const FAILED = "Could not load this report. Reload the page to try again.";
 
-// Admin only, as on the backend: an agent has no rail entry and gets the not-found page here, with no request made.
 export default async function AnalyticsPage({
   params,
   searchParams,
@@ -46,7 +45,6 @@ export default async function AnalyticsPage({
   const range = { ...parseAnalyticsRange(query.from, query.to, today), zone };
   const page = parsePageParam(query.page);
   const { accessToken } = await loadSession(id);
-  // Each report fails on its own, so a backend that is not deployed yet shows a notice, not an error page.
   const [conversations, agents] = await Promise.all([
     section(getConversationAnalytics(accessToken, id, range)),
     section(getAgentAnalytics(accessToken, id, range, page, ORG_PAGE_SIZE)),

@@ -46,12 +46,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-/**
- * How the shared send step classifies a failed exchange, against real local sockets with the production request
- * factory: no connection is a certain failure, anything after the request went out is an unknown outcome.
- */
 class GraphMessagingClientTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final MetaProperties PROPERTIES =
             new MetaProperties("app", "secret", "v27.0", "config", "https://x", KEY);
@@ -85,7 +80,6 @@ class GraphMessagingClientTests {
         serverThreads.shutdownNow();
     }
 
-    /** A client with the production request factory whose Graph requests go to a local port instead. */
     private MessengerChannelClient clientAt(int port, MetaHttpProperties http) {
         JdkClientHttpRequestFactory timed = MetaRestClients.requestFactory(http);
         ClientHttpRequestFactory local = (uri, method) -> timed.createRequest(
@@ -95,7 +89,6 @@ class GraphMessagingClientTests {
 
     @Nested
     class UnknownOutcome {
-
         @Test
         void aResponseSlowerThanTheReadTimeoutIsUnknown() throws IOException {
             CountDownLatch received = new CountDownLatch(1);
@@ -150,7 +143,6 @@ class GraphMessagingClientTests {
             }
         }
 
-        /** Reads the request head, then closes with an RST (linger 0) instead of answering. */
         private static Void resetAfterHead(ServerSocket listener, CountDownLatch received) throws IOException {
             try (Socket socket = listener.accept()) {
                 InputStream in = socket.getInputStream();
@@ -168,7 +160,6 @@ class GraphMessagingClientTests {
 
     @Nested
     class CertainFailure {
-
         @Test
         void aRefusedConnectionIsAnUnreachableMetaSoTheQueueMayTryAgain() throws IOException {
             int closedPort;
@@ -183,7 +174,6 @@ class GraphMessagingClientTests {
 
     @Nested
     class RequireSendable {
-
         private MessengerChannelClient clientWith(MetaConnectedPage page) {
             when(pages.findByOrganizationId(any(UUID.class), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(page)));

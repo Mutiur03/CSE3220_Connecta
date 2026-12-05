@@ -4,13 +4,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-/**
- * The recent-message sync pool: app.meta.sync.parallelism workers, each taking the next account of a run. No
- * queue: a run that finds the workers busy is dropped, and the next interval retries.
- */
 @Configuration
 public class MetaSyncConfig {
-
     public static final String EXECUTOR = "metaSyncExecutor";
 
     private static final int SHUTDOWN_TIMEOUT_SECONDS = 10;

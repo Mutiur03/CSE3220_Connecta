@@ -48,10 +48,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
-/** Built by hand rather than injected: Mockito would pass null for the clock and the properties. */
 @ExtendWith(MockitoExtension.class)
 class InvitationServiceTests {
-
     private static final String EMAIL = "jane@example.com";
     private static final String RAW_TOKEN = "raw-token";
     private static final String TOKEN_HASH = "h".repeat(64);
@@ -117,7 +115,6 @@ class InvitationServiceTests {
 
     @Nested
     class Create {
-
         @Test
         void anAdminInvitesAnEmailAndGetsTheRawTokenOnceWithoutTheHash() {
             callerHoldsRole(Roles.ADMIN);
@@ -243,7 +240,6 @@ class InvitationServiceTests {
 
     @Nested
     class ListForAdmins {
-
         @Test
         void returnsOneNewestFirstPageOfTheOrganizationsInvitations() {
             callerHoldsRole(Roles.ADMIN);
@@ -271,7 +267,6 @@ class InvitationServiceTests {
 
     @Nested
     class Revoke {
-
         @Test
         void aPendingInvitationIsRevoked() {
             callerHoldsRole(Roles.ADMIN);
@@ -310,7 +305,6 @@ class InvitationServiceTests {
 
     @Nested
     class Accept {
-
         private final User invitee = TestUsers.user(EMAIL, Roles.AGENT);
         private final String inviteeSubject = invitee.getId().toString();
 

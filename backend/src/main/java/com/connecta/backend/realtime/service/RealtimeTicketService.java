@@ -20,22 +20,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-/**
- * Hands out short-lived, single-use tickets so a browser (which cannot set an Authorization header on a
- * WebSocket) can connect without a long-lived token in the URL. Issuing checks the caller's membership and
- * caps both the unredeemed tickets a user holds and how fast they can ask for more; redeeming removes the
- * ticket, so a ticket works once and only until it expires.
- *
- * <p>Limitation: tickets live in this process's memory, so a ticket must be redeemed on the instance that
- * issued it. Horizontal scaling needs a shared ticket store (and a message broker for the push).
- */
 @Service
 @RequiredArgsConstructor
 public class RealtimeTicketService {
-
     private static final int TICKET_BYTES = 32;
 
-    /** One user's unredeemed tickets and recent issue times. Only touched inside {@code perUser.compute*}. */
     private static final class UserTickets {
         final Set<String> outstanding = new HashSet<>();
         final Deque<Instant> issued = new ArrayDeque<>();
@@ -50,11 +39,11 @@ public class RealtimeTicketService {
     private final ConcurrentMap<String, RealtimeGrant> grants = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, UserTickets> perUser = new ConcurrentHashMap<>();
 
-    /**
-     * A ticket for the caller and organization. A non-member (or unknown organization) gets
-     * NotAMemberException; a user over the ticket cap or rate gets TooManyTicketsException.
-     */
     public TicketResponse issue(String subject, UUID organizationId) {
+        return issue(subject, null, organizationId);
+    }
+
+    public TicketResponse issue(String subject, UUID sessionId, UUID organizationId) {
         UUID userId = activeCaller.load(subject).getId();
         tenants.requireMembership(organizationId, userId);
         Instant now = clock.instant();
@@ -66,7 +55,7 @@ public class RealtimeTicketService {
                     || tickets.issued.size() >= properties.maxTicketsPerWindow()) {
                 throw new TooManyTicketsException();
             }
-            grants.put(ticket, new RealtimeGrant(organizationId, userId, now.plus(properties.ticketTtl())));
+            grants.put(ticket, new RealtimeGrant(organizationId, userId, now.plus(properties.ticketTtl()), sessionId));
             tickets.outstanding.add(ticket);
             tickets.issued.addLast(now);
             return tickets;
@@ -74,7 +63,6 @@ public class RealtimeTicketService {
         return new TicketResponse(ticket, properties.ticketTtl().toSeconds());
     }
 
-    /** Consumes the ticket. Empty when it is unknown, already used or expired. */
     public Optional<RealtimeGrant> redeem(String ticket) {
         if (ticket == null) {
             return Optional.empty();
@@ -87,7 +75,6 @@ public class RealtimeTicketService {
         return grant.filter(g -> g.expiresAt().isAfter(clock.instant()));
     }
 
-    /** Drops expired tickets and forgets users with nothing left. Runs on a schedule, not on every issue. */
     @Scheduled(fixedDelayString = "${app.realtime.sweep-interval:30s}")
     public void sweepExpired() {
         Instant now = clock.instant();

@@ -32,7 +32,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 
 class ParticipantProfileServiceTests {
-
     private static final Instant NOW = Instant.parse("2026-11-25T12:00:00Z");
     private static final Duration TTL = Duration.ofHours(12);
     private static final String OLD_PIC = "https://cdn.example/old.jpg";
@@ -84,7 +83,6 @@ class ParticipantProfileServiceTests {
 
     @Nested
     class FindNeedingRefresh {
-
         @Test
         void returnsTheTargetWhenTheCustomerHasNoName() {
             participant(null);
@@ -147,7 +145,6 @@ class ParticipantProfileServiceTests {
 
     @Nested
     class FindNeverLookedUp {
-
         @Test
         void acrossOrganizationsAsksForAtMostTheLimitAndZeroSkipsTheQuery() {
             when(conversations.findAllWithUnfetchedCustomer(any())).thenReturn(List.of(conversation));
@@ -181,7 +178,6 @@ class ParticipantProfileServiceTests {
 
     @Nested
     class StoreProfile {
-
         @Test
         void storesNameAndPictureAndAnnouncesIt() {
             Participant participant = participant(null);

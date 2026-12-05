@@ -90,7 +90,7 @@ describe("applyThreadEvents", () => {
     expect(out.map((m) => m.id)).toEqual(["new", "old"]);
   });
 
-  it("does not add an inbound message or one the list already holds", () => {
+  it("adds a customer's message once, never one the list already holds", () => {
     const inbound = parseRealtimeEvent(
       JSON.stringify({
         type: "message.created",
@@ -101,7 +101,11 @@ describe("applyThreadEvents", () => {
       }),
     )!;
     const list = [message({ id: "old" })];
-    expect(applyThreadEvents(list, [inbound])).toEqual(list);
+    expect(
+      applyThreadEvents(list, [inbound, inbound]).map((m) => m.id),
+    ).toEqual(["x", "old"]);
+    const held = [message({ id: "x", direction: "INBOUND" })];
+    expect(applyThreadEvents(held, [inbound])).toEqual(held);
   });
 
   it("a delivery receipt moves SENT messages up to its time and no others", () => {

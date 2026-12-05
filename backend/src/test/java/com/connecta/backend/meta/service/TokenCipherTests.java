@@ -11,8 +11,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class TokenCipherTests {
-
-    /** base64 of 32 bytes: a valid AES-256 key for tests only. */
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String TOKEN = "EAAGtestUserToken";
 
@@ -20,7 +18,6 @@ class TokenCipherTests {
 
     @Nested
     class RoundTrip {
-
         @Test
         void decryptReturnsTheOriginalToken() {
             assertEquals(TOKEN, cipher.decrypt(cipher.encrypt(TOKEN)));
@@ -39,7 +36,6 @@ class TokenCipherTests {
 
     @Nested
     class Tampering {
-
         @Test
         void analteredValueIsRejected() {
             byte[] packed = Base64.getDecoder().decode(cipher.encrypt(TOKEN));
@@ -59,7 +55,6 @@ class TokenCipherTests {
 
     @Nested
     class KeyChecks {
-
         @Test
         void aMissingKeyStopsStartup() {
             assertThrows(IllegalStateException.class, () -> new TokenCipher(props("")));

@@ -27,10 +27,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Real PostgreSQL: the inbox tables from V202611221400 match the entities (ddl-auto=validate), the
- * many-to-many join works, and the constraints that protect the data hold. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -38,7 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class InboxEntitiesIntegrationTests extends SharedPostgres {
-
     @Autowired
     EntityManager entities;
 
@@ -56,7 +51,6 @@ class InboxEntitiesIntegrationTests extends SharedPostgres {
 
     @Nested
     class Relationships {
-
         @Test
         void readsAConversationWithItsParticipantsAndMessages() {
             UUID conversationId = transactions.execute(status -> {
@@ -90,7 +84,6 @@ class InboxEntitiesIntegrationTests extends SharedPostgres {
 
     @Nested
     class ProfilePicture {
-
         @Test
         void thePictureAndLookupTimeSurviveARoundTrip() {
             Organization org = newOrganization();
@@ -160,7 +153,6 @@ class InboxEntitiesIntegrationTests extends SharedPostgres {
 
     @Nested
     class Constraints {
-
         @Test
         void rejectsTwoConversationsWithTheSameThreadInOneOrganization() {
             Organization org = newOrganization();

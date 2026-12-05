@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class MessageTests {
-
     private static final Instant SENT_AT = Instant.parse("2026-12-01T10:00:00Z");
 
     private final Conversation conversation = new Conversation(new Organization("Acme", "acme"), Channel.MESSENGER,
@@ -20,7 +19,6 @@ class MessageTests {
 
     @Nested
     class Creation {
-
         @Test
         void anAcceptedReplyAndAnInboundMessageAreSent() {
             assertEquals(MessageStatus.SENT,
@@ -42,7 +40,6 @@ class MessageTests {
 
     @Nested
     class AdvanceTo {
-
         @Test
         void movesForwardOnly() {
             Message message = Message.outbound(conversation, null, "mid.1", "hi", SENT_AT);
@@ -72,7 +69,6 @@ class MessageTests {
 
     @Nested
     class ConfirmSent {
-
         @Test
         void anUncertainSendGetsMetasIdAndBecomesSent() {
             Message uncertain = inStatus(MessageStatus.UNCERTAIN);

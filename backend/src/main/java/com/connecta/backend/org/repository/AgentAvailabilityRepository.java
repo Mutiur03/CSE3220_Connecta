@@ -16,14 +16,8 @@ import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 public interface AgentAvailabilityRepository extends JpaRepository<AgentAvailability, UUID> {
-
-    /** A member's availability only inside the organization, so another tenant's member reads as absent. */
     Optional<AgentAvailability> findByMembershipIdAndOrganizationId(UUID membershipId, UUID organizationId);
 
-    /**
-     * Creates the member's not-assignable row unless one exists. The unique key makes a concurrent second insert
-     * a no-op instead of a failure, so two first toggles cannot fail each other.
-     */
     @Modifying
     @Query(value = """
             insert into agent_availability (organization_id, membership_id, assignable, updated_at)
@@ -32,14 +26,9 @@ public interface AgentAvailabilityRepository extends JpaRepository<AgentAvailabi
             """, nativeQuery = true)
     void insertIfAbsent(@Param("organizationId") UUID organizationId, @Param("membershipId") UUID membershipId);
 
-    /** The rows of these members inside the organization, so a page of members needs one query. */
     @EntityGraph(attributePaths = "membership")
     List<AgentAvailability> findByOrganizationIdAndMembershipIdIn(UUID organizationId, Collection<UUID> membershipIds);
 
-    /**
-     * The one assignable member of the organization with an enabled account (online or not) who waited longest (never
-     * assigned first, then by id), row-locked so concurrent callers skip it instead of choosing it too.
-     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     @Query("""

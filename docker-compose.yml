@@ -1,5 +1,4 @@
 services:
-  # Credentials and settings come from backend/.env (copy backend/.env.example). Compose does not read a root .env.
   postgres:
     image: postgres:17-alpine
     container_name: connecta-postgres
@@ -14,13 +13,9 @@ services:
       timeout: 3s
       retries: 10
 
-  # Message broker for the webhook and send queues. Login comes from backend/.env: RABBITMQ_DEFAULT_USER and
-  # RABBITMQ_DEFAULT_PASS are what the image reads, so keep them equal to RABBITMQ_USER and RABBITMQ_PASSWORD.
   rabbitmq:
     image: rabbitmq:4-alpine
     container_name: connecta-rabbitmq
-    # Fixed hostname: the data directory is named after the node (rabbit@hostname), so a recreated container
-    # keeps its queues only if the hostname stays the same.
     hostname: rabbitmq
     env_file: ./backend/.env
     ports:
@@ -37,12 +32,9 @@ services:
     build:
       context: ./backend
       args:
-        # Session location database baked into the image. Blank downloads DB-IP City Lite; a link uses your own
-        # file (for example a MaxMind download); "none" skips it.
         GEOIP_DB_URL: ${GEOIP_DB_URL:-}
     container_name: connecta-app
     env_file: ./backend/.env
-    # Overrides backend/.env: compose runs with production settings and reaches the database by service name.
     environment:
       SWAGGER_ENABLED: "false"
       S3_REQUIRED: "true"
@@ -58,8 +50,6 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  # Local mail catcher for invitation emails. Start it with: docker compose --profile dev up
-  # Then set SMTP_HOST=mailpit and SMTP_PORT=1025 in backend/.env. Inbox: http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.21
     container_name: connecta-mailpit
@@ -68,10 +58,6 @@ services:
       - "8025:8025"
       - "1025:1025"
 
-  # Local S3 for product images. Start it with: docker compose --profile dev up
-  # Then in backend/.env set S3_ENDPOINT=http://localhost:9000, S3_REGION=us-east-1, S3_BUCKET=connecta,
-  # S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY equal to MINIO_ROOT_USER and MINIO_ROOT_PASSWORD,
-  # S3_PATH_STYLE_ACCESS=true, S3_PUBLIC_BASE_URL=http://localhost:9000/connecta. Console: http://localhost:9001
   minio:
     image: pgsty/minio:latest
     container_name: connecta-minio
@@ -84,7 +70,6 @@ services:
     volumes:
       - minio-data:/data
 
-  # One-shot: creates the S3_BUCKET bucket and makes its objects publicly readable (images are served by URL).
   minio-init:
     image: pgsty/mc:latest
     container_name: connecta-minio-init
@@ -103,12 +88,9 @@ services:
     build:
       context: ./frontend
       args:
-        # Public backend URL, baked into the image at build time. Set it in the shell to change it, for example
-        # NEXT_PUBLIC_API_URL=https://api.example.com docker compose up --build. Not a secret.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
     container_name: connecta-frontend
     environment:
-      # Server-side calls use the service address; the browser uses NEXT_PUBLIC_API_URL.
       API_URL: http://app:8080
     ports:
       - "3000:3000"

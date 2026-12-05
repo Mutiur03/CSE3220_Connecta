@@ -16,7 +16,6 @@ import org.springframework.mail.javamail.JavaMailSender;
 
 @ExtendWith(MockitoExtension.class)
 class SmtpInvitationMailerTests {
-
     @Mock
     JavaMailSender sender;
 

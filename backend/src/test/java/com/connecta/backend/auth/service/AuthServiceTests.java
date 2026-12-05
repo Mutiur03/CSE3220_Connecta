@@ -36,7 +36,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTests {
-
     static final java.util.UUID SESSION = java.util.UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @Mock
@@ -68,7 +67,6 @@ class AuthServiceTests {
 
     @Nested
     class Register {
-
         @Test
         void registerHashesPasswordNormalizesEmailAndAssignsAdminRole() {
             when(users.ownerExists()).thenReturn(true);
@@ -122,7 +120,6 @@ class AuthServiceTests {
 
     @Nested
     class Login {
-
         @Test
         void loginReturnsAccessAndRefreshTokensForAnyEmailCase() throws Exception {
             User user = existingUser(true);
@@ -171,7 +168,6 @@ class AuthServiceTests {
 
     @Nested
     class Refresh {
-
         @Test
         void refreshRotatesTheTokenAndIssuesNewAccessToken() throws Exception {
             User user = existingUser(true);
@@ -197,7 +193,6 @@ class AuthServiceTests {
 
     @Nested
     class StartSession {
-
         @Test
         void startSessionIssuesTokensWithoutAPasswordCheck() throws Exception {
             User user = existingUser(true);
@@ -215,7 +210,6 @@ class AuthServiceTests {
 
     @Nested
     class Logout {
-
         @Test
         void logoutRevokesTheRefreshToken() {
             service.logout("some-refresh");
@@ -227,7 +221,6 @@ class AuthServiceTests {
 
     @Nested
     class CurrentUser {
-
         @Test
         void malformedSubjectIsRejectedAsAccountNotAvailable() {
             assertThrows(AccountNotAvailableException.class, () -> service.currentUser("not-a-uuid"));

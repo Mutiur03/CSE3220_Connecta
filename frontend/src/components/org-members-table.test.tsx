@@ -94,7 +94,6 @@ describe("OrgMembersTable markup", () => {
     );
 
   it("renders exactly one select, for the changeable row only", () => {
-    // One list serves every width, so each control exists once in the DOM.
     const markup = html("ADMIN");
     expect(markup.match(/<select/g)).toHaveLength(1);
     expect(markup).toContain('aria-label="Role for Ana"');
@@ -106,7 +105,6 @@ describe("OrgMembersTable markup", () => {
     const markup = html("AGENT");
     expect(markup).not.toContain("<select");
     expect(markup).not.toContain('aria-label="Remove');
-    // An agent may still leave: its own row keeps the Leave action.
     expect(markup).toContain('aria-label="Leave organization"');
   });
 

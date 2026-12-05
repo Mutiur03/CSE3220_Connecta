@@ -24,8 +24,6 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export const metadata: Metadata = { title: "Team workload" };
 
-// Everyone's availability and load is admin-only on the backend, so an agent gets a notice and the page makes
-// no workload request.
 export default async function TeamPage({
   params,
   searchParams,

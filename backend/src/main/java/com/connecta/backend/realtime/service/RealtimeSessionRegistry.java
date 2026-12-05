@@ -19,26 +19,16 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-/**
- * Every open /ws/inbox session, each bound to one organization and one user when it connected. A broadcast
- * goes only to the sessions of the given organization, which is the tenant boundary of live updates. A
- * session that fails to send is dropped alone.
- *
- * <p>Limitation: sessions are held in this process's memory, so a second backend instance would not see this
- * instance's sessions. Horizontal scaling needs a message broker (Redis pub/sub, a queue) for the push and a
- * shared ticket store.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class RealtimeSessionRegistry {
-
     public static final CloseStatus IDLE_TIMEOUT = new CloseStatus(4001, "Idle timeout");
     public static final CloseStatus ACCESS_REVOKED = new CloseStatus(4003, "Access revoked");
     public static final CloseStatus REPLACED = new CloseStatus(4002, "Too many sessions");
 
-    private record Entry(WebSocketSession session, UUID organizationId, UUID userId, Instant connectedAt,
-            AtomicReference<Instant> lastSeen) {
+    private record Entry(WebSocketSession session, UUID organizationId, UUID userId, UUID sessionId,
+            Instant connectedAt, AtomicReference<Instant> lastSeen) {
     }
 
     private final RealtimeProperties properties;
@@ -47,8 +37,11 @@ public class RealtimeSessionRegistry {
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
 
-    /** Adds the session. Past the per-user limit the user's oldest sessions are closed. */
-    public synchronized void register(WebSocketSession session, UUID organizationId, UUID userId) {
+    public void register(WebSocketSession session, UUID organizationId, UUID userId) {
+        register(session, organizationId, userId, null);
+    }
+
+    public synchronized void register(WebSocketSession session, UUID organizationId, UUID userId, UUID sessionId) {
         Instant now = clock.instant();
         List<Entry> own = entries.values().stream().filter(e -> e.userId().equals(userId))
                 .sorted(Comparator.comparing(Entry::connectedAt)).toList();
@@ -56,7 +49,7 @@ public class RealtimeSessionRegistry {
         for (int i = 0; i < excess; i++) {
             drop(own.get(i), REPLACED);
         }
-        entries.put(session.getId(), new Entry(session, organizationId, userId, now, new AtomicReference<>(now)));
+        entries.put(session.getId(), new Entry(session, organizationId, userId, sessionId, now, new AtomicReference<>(now)));
         events.publishEvent(new RealtimeConnectionOpened(userId, organizationId));
     }
 
@@ -64,7 +57,6 @@ public class RealtimeSessionRegistry {
         forget(sessionId);
     }
 
-    /** Removes the session and announces it once, however many paths (drop, close callback, sweep) race. */
     private void forget(String sessionId) {
         Entry gone = entries.remove(sessionId);
         if (gone != null) {
@@ -79,7 +71,6 @@ public class RealtimeSessionRegistry {
         }
     }
 
-    /** Sends to one session (the pong). A failure drops that session. */
     public void sendTo(String sessionId, String json) {
         Entry entry = entries.get(sessionId);
         if (entry != null) {
@@ -87,26 +78,29 @@ public class RealtimeSessionRegistry {
         }
     }
 
-    /** Sends to every session of the organization and to no other. */
     public void broadcast(UUID organizationId, String json) {
         entries.values().stream().filter(e -> e.organizationId().equals(organizationId))
                 .forEach(e -> send(e, json));
     }
 
-    /** Closes the user's sessions for that organization only (membership ended). */
     public void closeSessions(UUID organizationId, UUID userId, CloseStatus status) {
         List.copyOf(entries.values()).stream()
                 .filter(e -> e.organizationId().equals(organizationId) && e.userId().equals(userId))
                 .forEach(e -> drop(e, status));
     }
 
-    /** Closes the user's sessions in every organization (the account was disabled). */
+    public void closeSessionsOf(UUID userId, UUID onlySessionId, UUID exceptSessionId, CloseStatus status) {
+        List.copyOf(entries.values()).stream().filter(e -> e.userId().equals(userId))
+                .filter(e -> onlySessionId != null ? onlySessionId.equals(e.sessionId())
+                        : exceptSessionId == null || !exceptSessionId.equals(e.sessionId()))
+                .forEach(e -> drop(e, status));
+    }
+
     public void closeUser(UUID userId, CloseStatus status) {
         List.copyOf(entries.values()).stream().filter(e -> e.userId().equals(userId))
                 .forEach(e -> drop(e, status));
     }
 
-    /** Closes every session of the organization (it was deleted). */
     public void closeOrganization(UUID organizationId, CloseStatus status) {
         List.copyOf(entries.values()).stream().filter(e -> e.organizationId().equals(organizationId))
                 .forEach(e -> drop(e, status));
@@ -116,7 +110,6 @@ public class RealtimeSessionRegistry {
         return (int) entries.values().stream().filter(e -> e.organizationId().equals(organizationId)).count();
     }
 
-    /** Closes sessions that sent nothing for the idle timeout and forgets sessions that already closed. */
     @Scheduled(fixedDelayString = "${app.realtime.sweep-interval:30s}")
     public void sweep() {
         Instant cutoff = clock.instant().minus(properties.idleTimeout());

@@ -17,21 +17,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Meta's user callbacks: a user removed the app (deauthorize) or asked for their data to be deleted. Meta names
- * only the user, so the lookup runs across organizations: for Instagram the user id is the connected account's id;
- * for Facebook it is the user who granted an organization's access ({@code meta_authorizations.meta_user_id}),
- * and that grant's organization's Pages are the user's connections. A user with no connection here is a no-op.
- *
- * <p>Deauthorize marks the connections invalid (a reconnect clears it) and drops the dead Facebook grant. Deletion
- * removes the connections and their tokens; conversations stay, unlinked by the foreign key. Logs ids only.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MetaUserCallbackService {
-
-    /** Where Meta and the user read a deletion's status, appended to app.meta.base-url. */
     public static final String STATUS_PATH = "/api/meta/data-deletion/";
 
     private final MetaSignedRequests signedRequests;
@@ -41,7 +30,6 @@ public class MetaUserCallbackService {
     private final MetaProperties properties;
     private final Clock clock;
 
-    /** A completed deletion: its status URL and the confirmation code Meta shows the user. */
     public record DeletionReceipt(String url, String confirmationCode) {
     }
 
@@ -76,11 +64,6 @@ public class MetaUserCallbackService {
         return new DeletionReceipt(statusUrl(code.code()), code.code());
     }
 
-    /**
-     * The status of a deletion. Deletion runs inside the callback, so every code this server issued is completed.
-     *
-     * @throws DataDeletionRequestNotFoundException when the code was not issued here
-     */
     public ConfirmationCode deletionStatus(String code) {
         return signedRequests.readCode(code).orElseThrow(DataDeletionRequestNotFoundException::new);
     }

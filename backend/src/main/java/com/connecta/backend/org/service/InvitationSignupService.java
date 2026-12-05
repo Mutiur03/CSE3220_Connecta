@@ -19,15 +19,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The invitation flow for someone who is not signed in. The token is the proof: it identifies the invitation,
- * and the invitation fixes the email and the role. Unknown, expired, revoked and accepted tokens all read as
- * one 404 on preview, so a visitor learns nothing about them.
- */
 @Service
 @RequiredArgsConstructor
 public class InvitationSignupService {
-
     private final InvitationRepository invitations;
     private final MembershipRepository memberships;
     private final UserService users;
@@ -36,7 +30,6 @@ public class InvitationSignupService {
     private final InvitationTokenGenerator tokens;
     private final Clock clock;
 
-    /** Public. Only a pending, unexpired invitation can be previewed. */
     @Transactional(readOnly = true)
     public InvitationPreviewResponse preview(AcceptInvitationRequest request) {
         Invitation invitation = find(request.token());
@@ -46,11 +39,6 @@ public class InvitationSignupService {
         return InvitationPreviewResponse.from(invitation, users.emailExists(invitation.getEmail()));
     }
 
-    /**
-     * Public. Creates the account for the invited email, with the invited role as its global role, joins the
-     * organization and signs the new user in, all in one transaction. A failure leaves the invitation pending.
-     * An email that already has an account must sign in and use the normal accept.
-     */
     @Transactional
     public TokenResponse acceptAndSignUp(AcceptNewInvitationRequest request) {
         Invitation invitation = find(request.token());
@@ -64,7 +52,6 @@ public class InvitationSignupService {
             memberships.saveAndFlush(new Membership(invitation.getOrganization(), user, invitation.getRole()));
             return auth.startSession(user);
         } catch (DataIntegrityViolationException e) {
-            // A concurrent signup for the same email surfaces here, as a 409, and not at commit.
             throw new EmailAlreadyUsedException();
         }
     }

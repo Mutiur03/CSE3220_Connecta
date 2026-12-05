@@ -24,13 +24,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 class GlobalExceptionHandlerTests {
-
     record Payload(@NotBlank(message = "must not be blank") @Size(max = 3, message = "too long") String name) {
     }
 
     @RestController
     static class StubController {
-
         @GetMapping("/too-big")
         String tooBig() {
             throw new org.springframework.web.multipart.MaxUploadSizeExceededException(5);
@@ -62,7 +60,6 @@ class GlobalExceptionHandlerTests {
 
     @Nested
     class ValidationFailures {
-
         @Test
         void returns400ProblemJsonWithAMapOfFieldErrors() throws Exception {
             mvc.perform(json("{\"name\":\"\"}"))
@@ -83,7 +80,6 @@ class GlobalExceptionHandlerTests {
 
     @Nested
     class OtherSpringMvcErrors {
-
         @Test
         void malformedJsonReturns400WithoutLeakingParserDetails() throws Exception {
             mvc.perform(json("{not json"))
@@ -119,7 +115,6 @@ class GlobalExceptionHandlerTests {
 
     @Nested
     class UnexpectedErrors {
-
         @Test
         void returnsGeneric500WithoutLeakingTheCause() throws Exception {
             mvc.perform(get("/boom"))

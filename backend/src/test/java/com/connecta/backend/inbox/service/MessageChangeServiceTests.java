@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
 class MessageChangeServiceTests {
-
     private static final MessageChange EDIT = MessageChange.edit(WebhookObject.PAGE, "m.1", "Hello again");
     private static final MessageChange UNSEND = MessageChange.unsend(WebhookObject.PAGE, "m.1");
 
@@ -56,7 +55,6 @@ class MessageChangeServiceTests {
 
     @Nested
     class Edit {
-
         @Test
         void replacesTheBodyAndAnnouncesTheMessage() {
             service.apply(acme.getId(), EDIT);
@@ -85,7 +83,6 @@ class MessageChangeServiceTests {
 
     @Nested
     class Unsend {
-
         @Test
         void replacesTheBodyWithTheUnsentLabel() {
             service.apply(acme.getId(), UNSEND);
@@ -105,7 +102,6 @@ class MessageChangeServiceTests {
 
     @Nested
     class Scope {
-
         @Test
         void aMessageTheOrganizationDoesNotHaveIsIgnored() {
             UUID other = UUID.randomUUID();

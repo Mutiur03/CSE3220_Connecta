@@ -14,7 +14,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 class MetricsScrapeAccessTests {
-
     private static final String TOKEN = "s3cret-scrape-token";
     private final RoleHierarchy hierarchy = RoleHierarchyImpl.fromHierarchy(
             "ROLE_OWNER > ROLE_ADMIN\nROLE_ADMIN > ROLE_AGENT");

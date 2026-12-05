@@ -10,11 +10,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ParticipantRepository extends JpaRepository<Participant, UUID> {
-
     Optional<Participant> findByOrganizationIdAndChannelAndExternalId(UUID organizationId, Channel channel,
             String externalId);
 
-    /** Sets the name only while it is empty, so a name already known is never overwritten. Returns rows changed. */
     @Modifying
     @Query("update Participant p set p.displayName = :name where p.organization.id = :organizationId"
             + " and p.channel = :channel and p.externalId = :externalId and p.displayName is null")

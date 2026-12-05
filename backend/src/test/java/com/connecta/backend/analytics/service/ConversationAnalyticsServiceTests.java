@@ -38,7 +38,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ConversationAnalyticsServiceTests {
-
     @Mock
     ConversationAnalyticsRepository analytics;
 
@@ -65,7 +64,6 @@ class ConversationAnalyticsServiceTests {
 
     @Nested
     class Conversations {
-
         @Test
         void combinesTheAggregatesIntoOneReport() {
             when(analytics.startedPerDay(any(), any())).thenReturn(

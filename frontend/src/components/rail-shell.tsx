@@ -8,10 +8,6 @@ import { CloseIcon, MenuIcon } from "./icons";
 const ICON_BUTTON =
   "inline-flex size-10 items-center justify-center rounded-control text-secondary transition-colors duration-150 ease-out hover:bg-hover hover:text-primary motion-reduce:transition-none pointer-coarse:size-11";
 
-/**
- * The frame of the sidebar. From 800px it is a fixed 240px column. Below that the page gets a
- * top bar with a menu button, and the same sidebar slides in over the page as a drawer.
- */
 export default function RailShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
 
@@ -21,7 +17,6 @@ export default function RailShell({ children }: { children: ReactNode }) {
       if (event.key === "Escape") setOpen(false);
     };
     document.addEventListener("keydown", onKeyDown);
-    // Keep the page from scrolling behind the drawer.
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
     return () => {

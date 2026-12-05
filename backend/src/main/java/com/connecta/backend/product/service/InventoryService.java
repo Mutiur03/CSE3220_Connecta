@@ -16,11 +16,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Inventory totals for one organization. Any member reads; the counts reuse the StockStatus filters. */
 @Service
 @RequiredArgsConstructor
 public class InventoryService {
-
     private static final int MONEY_SCALE = 2;
 
     private final ProductRepository products;

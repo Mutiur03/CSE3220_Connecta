@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** One settings group: icon, title and a line of context on the left, the controls on the right. */
 export default function SettingsSection({
   id,
   icon,

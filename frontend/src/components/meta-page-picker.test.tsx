@@ -114,7 +114,6 @@ describe("MetaPagePicker", () => {
     expect(markup.indexOf("Disconnect")).toBeLessThan(
       markup.indexOf("Shop Sylhet"),
     );
-    // The connect form is empty: its checkboxes and submit join it by id, so a row action never nests a form.
     expect(markup).toMatch(/<form id="[^"]+"[^>]*><\/form>/);
     const formId = markup.match(/<form id="([^"]+)"/)?.[1];
     const checkboxes = markup.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? [];

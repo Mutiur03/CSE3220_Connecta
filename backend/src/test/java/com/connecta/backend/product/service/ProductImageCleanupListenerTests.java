@@ -14,10 +14,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** The phase (after commit only) is proven by ProductImageCleanupListenerIntegrationTests against a real rollback. */
 @ExtendWith(MockitoExtension.class)
 class ProductImageCleanupListenerTests {
-
     private final UUID organizationId = UUID.randomUUID();
     private final UUID productId = UUID.randomUUID();
 
@@ -29,7 +27,6 @@ class ProductImageCleanupListenerTests {
 
     @Nested
     class OnProductDeleted {
-
         @Test
         void everyCarriedObjectIsDeleted() {
             listener.onProductDeleted(new ProductDeletedEvent(organizationId, productId, List.of("k1", "k2")));

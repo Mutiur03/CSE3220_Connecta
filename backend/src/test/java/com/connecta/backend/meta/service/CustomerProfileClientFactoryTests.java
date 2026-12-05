@@ -10,7 +10,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CustomerProfileClientFactoryTests {
-
     private static CustomerProfileClient client(Channel channel) {
         CustomerProfileClient client = mock(CustomerProfileClient.class);
         when(client.channel()).thenReturn(channel);

@@ -15,14 +15,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * First-run setup: creates the system OWNER, once. Open to anyone until the owner exists, then closed for
- * good. The single-row system_setup insert decides the winner when two requests arrive together.
- */
 @Service
 @RequiredArgsConstructor
 public class SetupService {
-
     private final UserService users;
     private final SystemSetupRepository setup;
     private final PasswordEncoder passwordEncoder;
@@ -50,7 +45,6 @@ public class SetupService {
             }
             return UserResponse.from(owner);
         } catch (DataIntegrityViolationException e) {
-            // A concurrent duplicate email surfaces here, as a 409, and not at commit.
             throw new EmailAlreadyUsedException();
         }
     }

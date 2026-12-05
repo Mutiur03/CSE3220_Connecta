@@ -1,4 +1,3 @@
-# Local Prometheus (ops/docker-compose.monitoring.local.yml): scrapes a backend running on the host at localhost:8080.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
@@ -9,7 +8,6 @@ rule_files:
 scrape_configs:
   - job_name: connecta-backend
     metrics_path: /actuator/prometheus
-    # METRICS_SCRAPE_TOKEN is written to this file at container start, so it is never committed.
     http_headers:
       X-Scrape-Token:
         files: [/tmp/scrape-token]

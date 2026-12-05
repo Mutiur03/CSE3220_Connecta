@@ -9,7 +9,6 @@ export const metadata: Metadata = { title: "Create account" };
 
 type SignupSearchParams = Promise<{ next?: string | string[] }>;
 
-// Signup makes an admin. Agents join only through an invitation, so there is no role to pick.
 export default function SignupPage({
   searchParams,
 }: {
@@ -30,7 +29,6 @@ async function SignupFormWithNext({
 }: {
   searchParams: SignupSearchParams;
 }) {
-  // A system with no owner yet must be set up first.
   if (await isSetupRequired()) redirect("/setup");
   const { next } = await searchParams;
   const target = typeof next === "string" ? next : "";

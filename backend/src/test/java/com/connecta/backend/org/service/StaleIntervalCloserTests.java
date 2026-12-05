@@ -6,7 +6,6 @@ import static org.mockito.Mockito.verify;
 import org.junit.jupiter.api.Test;
 
 class StaleIntervalCloserTests {
-
     @Test
     void onStartupEveryLeftOverOpenIntervalIsClosedAtItsLastSighting() {
         AvailabilityIntervalService intervals = mock(AvailabilityIntervalService.class);

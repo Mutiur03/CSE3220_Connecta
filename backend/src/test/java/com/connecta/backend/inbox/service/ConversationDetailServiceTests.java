@@ -42,6 +42,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -50,6 +51,8 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
 @ExtendWith(MockitoExtension.class)
 class ConversationDetailServiceTests {
+    @Mock
+    ApplicationEventPublisher events;
 
     @Mock
     ConversationRepository conversations;
@@ -83,7 +86,7 @@ class ConversationDetailServiceTests {
         TenantAccessService tenants = new TenantAccessService(memberships, RoleHierarchyImpl.fromHierarchy(
                 "ROLE_OWNER > ROLE_ADMIN\nROLE_ADMIN > ROLE_AGENT"));
         service = new ConversationDetailService(conversations, participants, tenants, new ActiveCaller(users),
-                TestClock.FIXED, eligibility);
+                TestClock.FIXED, eligibility, events);
         lenient().when(users.findEnabledById(caller.getId())).thenReturn(Optional.of(caller));
         lenient().when(eligibility.evaluate(thread)).thenReturn(window);
     }
@@ -100,7 +103,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class Health {
-
         private ChannelHealth health() {
             callerHolds(Roles.AGENT);
             threadExists();
@@ -157,7 +159,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class Get {
-
         @Test
         void anAgentGetsTheConversationWithItsCustomers() {
             callerHolds(Roles.AGENT);
@@ -225,7 +226,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class UpdateStatus {
-
         @Test
         void closesTheConversation() {
             callerHolds(Roles.AGENT);
@@ -249,6 +249,7 @@ class ConversationDetailServiceTests {
 
             assertSame(caller, thread.getClosedBy());
             assertEquals(TestClock.NOW, thread.getClosedAt());
+            verify(events).publishEvent(new ConversationUpdatedEvent(organizationId, thread.getId()));
         }
 
         @Test
@@ -296,7 +297,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class UpdateReadState {
-
         @Test
         void marksTheConversationRead() {
             callerHolds(Roles.AGENT);
@@ -307,6 +307,7 @@ class ConversationDetailServiceTests {
 
             assertFalse(thread.isUnread());
             verify(conversations).saveAndFlush(thread);
+            verify(events).publishEvent(new ConversationUpdatedEvent(organizationId, thread.getId()));
         }
 
         @Test
@@ -337,7 +338,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class Find {
-
         @Test
         void returnsTheConversationOfAMember() {
             callerHolds(Roles.AGENT);

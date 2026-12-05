@@ -60,12 +60,6 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * A signed webhook delivery, end to end on real PostgreSQL: stored and acknowledged, then processed by the consumer
- * (run by hand here): routed to the organization that connected the Page, recorded so a redelivery adds nothing,
- * ignored when no organization connected the Page, and retried entry by entry when one entry fails. Each test uses its
- * own Page id, so the shared database does not couple them. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -75,7 +69,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 @RecordApplicationEvents
 class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
-
     private static final String PATH = "/api/meta/webhooks";
     private static final String APP_SECRET = "test-app-secret";
     private static final int POISON_MID_LENGTH = 300;
@@ -152,7 +145,6 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
                 + "\"message\":{\"mid\":\"" + mid + "\",\"text\":\"Hello\"}}]}";
     }
 
-    /** A message id longer than its column, so storing it always fails: a poison entry. */
     private static String poisonMid() {
         return "poison-" + "x".repeat(POISON_MID_LENGTH);
     }
@@ -167,10 +159,6 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
         drain(consumer, TestClock.NOW);
     }
 
-    /**
-     * Hands every pending event to the consumer once, as the broker would. An event tried within the retry
-     * back-off before {@code now} is skipped by the consumer's claim, so a failing event runs once per clock reading.
-     */
     private void drain(WebhookEventConsumer target, Instant now) {
         queue.stalePending(now.plus(Duration.ofDays(DRAIN_HORIZON_DAYS)), DRAIN_LIMIT).forEach(target::handle);
     }
@@ -298,7 +286,6 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
 
     @Nested
     class Queue {
-
         @Test
         void aDeliveryIsStoredUnprocessedUntilTheConsumerRuns() throws Exception {
             Organization acme = organization();
@@ -389,7 +376,6 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
             CountDownLatch release = new CountDownLatch(1);
             ExecutorService pool = Executors.newFixedThreadPool(2);
             try {
-                // Another consumer has written the same message (Meta's retry of it) but not committed yet.
                 Future<?> other = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                     processor.processEntry(WebhookObject.PAGE, entry);
                     entityManager.flush();
@@ -415,7 +401,6 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
 
     @Nested
     class EditsAndUnsends {
-
         private String editPayload(String pageId, String mid, String text) {
             return "{\"object\":\"page\",\"entry\":[{\"id\":\"" + pageId + "\",\"messaging\":[{\"sender\":"
                     + "{\"id\":\"customer\"},\"message_edit\":{\"mid\":\"" + mid + "\",\"text\":\"" + text
@@ -516,7 +501,6 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
 
     @Nested
     class StatusReceipts {
-
         private static final long SENT_FIRST = 1_700_000_000_000L;
         private static final long SENT_LATER = SENT_FIRST + 3_600_000L;
 
@@ -555,7 +539,6 @@ class MetaWebhookProcessingIntegrationTests extends SharedPostgres {
             drain();
             assertEquals("SENT", status(acme.getId(), first));
 
-            // The read of the first reply arrives before the delivery that covers both.
             deliver(receiptPayload(acmePage, "read", SENT_FIRST));
             drain();
             String lateDelivery = receiptPayload(acmePage, "delivery", SENT_LATER);

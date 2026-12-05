@@ -15,16 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Meta's webhook callback. Meta calls it without a token, so both routes are public in SecurityConfig: the GET
- * is checked against the verify token, the POST against the event's signature. Nothing here reads tenant data.
- */
 @RestController
 @Tag(name = "Meta webhooks", description = "Meta's callback for Messenger and Instagram events")
 @RequestMapping("/api/meta/webhooks")
 @RequiredArgsConstructor
 class MetaWebhookController {
-
     private static final String SIGNATURE_HEADER = "X-Hub-Signature-256";
 
     private final WebhookIntakeService intake;

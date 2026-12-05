@@ -22,10 +22,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * Real PostgreSQL: the memberships migration is applied by Flyway, and the many-to-many link
- * between users and organizations is checked end to end. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -33,7 +29,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MembershipRepositoryIntegrationTests extends SharedPostgres {
-
     @Autowired
     OrganizationRepository organizations;
 

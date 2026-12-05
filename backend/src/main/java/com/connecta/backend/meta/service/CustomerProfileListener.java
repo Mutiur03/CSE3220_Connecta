@@ -15,18 +15,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Observer: after a message is committed, looks the customer up on Meta when the profile is due (no name, never
- * looked up, or the stored picture is older than the TTL) and saves name and picture. After a history import it
- * does the same for a bounded number of customers never looked up, and so does the startup catch-up (any organization). It runs on a small bounded executor so the
- * webhook answer never waits for Meta, holds no database connection during the HTTP call, and never throws: a
- * failed lookup keeps the stored values and is retried by the next inbound message.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class CustomerProfileListener {
-
     private final ParticipantProfileService profiles;
     private final CustomerProfileClientFactory clients;
     private final ProfileLookupProperties lookup;
@@ -42,7 +34,6 @@ public class CustomerProfileListener {
         }
     }
 
-    /** One task for the whole import, capped by {@code import-refresh-limit}, so Meta is never stormed. */
     @Async(ProfileLookupConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onHistoryImported(HistoryImportedEvent event) {
@@ -54,7 +45,6 @@ public class CustomerProfileListener {
         }
     }
 
-    /** Startup catch-up: customers connected before pictures existed, bounded by the same limit in total. */
     @Async(ProfileLookupConfig.EXECUTOR)
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {

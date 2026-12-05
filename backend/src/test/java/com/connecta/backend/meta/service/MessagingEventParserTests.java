@@ -19,7 +19,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class MessagingEventParserTests {
-
     private final MessagingEventParser parser = new MessagingEventParser();
     private final ObjectMapper json = new ObjectMapper();
 
@@ -29,7 +28,6 @@ class MessagingEventParserTests {
 
     @Nested
     class Inbound {
-
         @Test
         void aTextMessageFromTheCustomerIsNormalized() {
             List<NormalizedMessage> messages = parser.parse(WebhookObject.PAGE, entry(
@@ -59,7 +57,6 @@ class MessagingEventParserTests {
 
     @Nested
     class Attachments {
-
         private NormalizedMessage withAttachments(String attachmentsJson) {
             return parser.parse(WebhookObject.PAGE, entry("{\"sender\":{\"id\":\"customer-1\"},"
                     + "\"message\":{\"mid\":\"m.9\",\"attachments\":[" + attachmentsJson + "]}}")).get(0);
@@ -214,7 +211,6 @@ class MessagingEventParserTests {
 
     @Nested
     class DisappearingPhotos {
-
         @Test
         void anEphemeralEchoIsALabelWithNoAttachment() {
             NormalizedMessage message = parser.parse(WebhookObject.INSTAGRAM, entry(
@@ -241,7 +237,6 @@ class MessagingEventParserTests {
 
     @Nested
     class Outbound {
-
         @Test
         void anEchoIsOutboundAndNamesTheCustomerAsPeer() {
             List<NormalizedMessage> messages = parser.parse(WebhookObject.PAGE, entry(
@@ -269,7 +264,6 @@ class MessagingEventParserTests {
 
     @Nested
     class Skipped {
-
         @Test
         void aMessageWithoutAnIdIsSkipped() {
             assertTrue(parser.parse(WebhookObject.PAGE, entry(
@@ -290,7 +284,6 @@ class MessagingEventParserTests {
 
     @Nested
     class Changes {
-
         @Test
         void aMessageEditBecomesAnEditWithTheNewText() {
             JsonNode edit = entry("{\"sender\":{\"id\":\"customer-1\"},\"timestamp\":1700000000000,"
@@ -330,7 +323,6 @@ class MessagingEventParserTests {
 
     @Nested
     class Receipts {
-
         private static final Instant WATERMARK = Instant.ofEpochMilli(1700000000000L);
 
         @Test

@@ -48,10 +48,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** Built by hand so the real TenantAccessService and ActiveCaller run under the rules being tested. */
 @ExtendWith(MockitoExtension.class)
 class StockMovementServiceTests {
-
     @Mock
     ProductRepository products;
 
@@ -127,7 +125,6 @@ class StockMovementServiceTests {
 
     @Nested
     class Record {
-
         @Test
         void receiveAddsStockLocksTheProductAndRecordsTheMovement() {
             callerIsAMember();
@@ -223,7 +220,6 @@ class StockMovementServiceTests {
 
     @Nested
     class ListForProduct {
-
         @Test
         void aMemberSeesOnePageOfTheProductsMovements() {
             callerIsAMember();
@@ -259,7 +255,6 @@ class StockMovementServiceTests {
 
     @Nested
     class ListForOrganization {
-
         @Test
         void withoutAProductIdItListsTheWholeOrganizationNewestFirst() {
             callerIsAMember();
@@ -301,7 +296,6 @@ class StockMovementServiceTests {
 
     @Nested
     class Get {
-
         @Test
         void aMemberReadsOneMovement() {
             callerIsAMember();

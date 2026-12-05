@@ -12,19 +12,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * The safety net behind the outbound broker: the stored reply is the truth, the queue only a fast path. Every
- * interval, on one instance at a time, it (1) moves SENDING replies held longer than {@code sending-timeout} to
- * UNCERTAIN, never back to QUEUED, because a consumer that died mid-call may have reached Meta, and (2) publishes
- * again each QUEUED reply that is due and still unpicked: a publish that failed (broker down), a queue that lost its
- * messages, a crash between commit and publish, a retry whose wait is over, or a reply that was skipped behind an
- * earlier one. A duplicate message is harmless, because the consumer claims atomically.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class OutboundMessageSweeper {
-
     static final String LOCK = "job:outbound-message-sweeper";
 
     private final OutboundMessageQueue queue;
@@ -46,7 +37,6 @@ public class OutboundMessageSweeper {
         }
     }
 
-    /** Marks SENDING replies held too long as UNCERTAIN. Returns how many. */
     public int expireStuck() {
         int expired = queue.expireStuck(clock.instant().minus(properties.sendingTimeout()), properties.batchSize());
         if (expired > 0) {
@@ -55,7 +45,6 @@ public class OutboundMessageSweeper {
         return expired;
     }
 
-    /** Publishes again the due QUEUED replies nobody picked up, oldest first. Returns how many the broker took. */
     public int republishStale() {
         Instant now = clock.instant();
         List<OutboundMessageQueue.QueuedReply> stale = queue.staleQueued(now.minus(properties.republishAfter()),

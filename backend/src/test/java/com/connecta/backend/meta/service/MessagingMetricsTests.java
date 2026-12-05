@@ -12,7 +12,6 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class MessagingMetricsTests {
-
     private static final Set<String> BOUNDED_VALUES = Set.of("messenger", "instagram", "sent", "window_closed",
             "throttled", "token_rejected", "failed", "unknown", "completed", "paused", "synced", "skipped",
             "backed_off", "full", "sync", "missing", "in_progress", "permission", "refreshed", "invalid", "error",

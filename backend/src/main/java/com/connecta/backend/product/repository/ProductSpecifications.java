@@ -5,12 +5,7 @@ import com.connecta.backend.product.domain.StockStatus;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Specification pattern: each list filter is a small reusable predicate, combined with AND.
- * The stock rules mirror {@link StockStatus#of}; the repository tests check they agree.
- */
 public final class ProductSpecifications {
-
     private static final char LIKE_ESCAPE = '\\';
 
     private ProductSpecifications() {
@@ -24,7 +19,6 @@ public final class ProductSpecifications {
         return (root, query, cb) -> cb.equal(root.get("category").get("id"), categoryId);
     }
 
-    /** Name or SKU contains the text, ignoring case. LIKE wildcards in the text match literally. */
     public static Specification<Product> nameOrSkuContains(String text) {
         String pattern = "%" + escapeLike(text.toLowerCase()) + "%";
         return (root, query, cb) -> cb.or(

@@ -10,7 +10,6 @@ import { ApiError } from "./api";
 const ORG = "11111111-2222-3333-4444-555555555555";
 const range = { from: "2026-11-01", to: "2026-11-28", zone: "Asia/Dhaka" };
 
-// The examples from docs/analytics-metrics.md, typed, so a drift from the contract fails to compile.
 const conversations: ConversationAnalytics = {
   ...range,
   started: 142,

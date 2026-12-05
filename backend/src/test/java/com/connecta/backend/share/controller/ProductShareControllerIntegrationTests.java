@@ -38,12 +38,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Sharing a product with the service mocked: 201 body, 401, ADMIN and AGENT allowed, 400, 404s and 422. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class ProductShareControllerIntegrationTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final UUID productId = UUID.randomUUID();

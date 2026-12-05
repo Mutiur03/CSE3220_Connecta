@@ -10,7 +10,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class AttachmentChannelClientFactoryTests {
-
     private static AttachmentChannelClient client(Channel channel) {
         AttachmentChannelClient client = mock(AttachmentChannelClient.class);
         when(client.channel()).thenReturn(channel);

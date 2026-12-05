@@ -1,6 +1,5 @@
 import type { OrgActionState } from "./org-actions";
 
-/** The first field error in the order the action returned them, if any. */
 export function firstFieldError(
   errors: OrgActionState["errors"],
 ): string | undefined {
@@ -9,7 +8,6 @@ export function firstFieldError(
   );
 }
 
-/** What a form's alert line says: the action's own failure. Field errors show on their field. */
 export function alertText(state: OrgActionState): string | undefined {
   return state.message;
 }

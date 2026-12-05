@@ -1,12 +1,7 @@
-# Replaces src/main/resources/application.yml in tests (same name, first on the classpath).
-# Tests never touch a database or run migrations (the Testcontainers test overrides this).
-# app.jwt.secret is generated per run by RandomJwtSecret.
 spring:
   autoconfigure:
     exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration
 
-  # Tests never connect to a broker: the webhook consumer stays stopped, and a publish fails fast and is logged.
-  # The Testcontainers broker test overrides this.
   rabbitmq:
     host: localhost
     port: 1
@@ -18,7 +13,6 @@ spring:
 
 management:
   health:
-    # No broker in tests: the broker indicator would turn /actuator/health red (as in the real application.yml).
     rabbit:
       enabled: false
   endpoints:
@@ -26,7 +20,6 @@ management:
       exposure:
         include: health,info,metrics,prometheus
 
-# API docs are off by default (SWAGGER_ENABLED); the security tests check they are reachable when on.
 springdoc:
   api-docs:
     enabled: true
@@ -36,7 +29,6 @@ springdoc:
 app:
   metrics:
     scrape-token: test-scrape-token
-  # Incoming media is never downloaded in tests: no real host is allowed, and the sweep waits an hour.
   attachments:
     mirror-allowed-host-suffixes: media.test.invalid
     mirror-sweep-delay: 1h
@@ -52,11 +44,9 @@ app:
     ttl: 1h
   frontend:
     url: http://localhost:3000
-  # No SMTP host: the no-op mailer is used and nothing is sent.
   mail:
     from: connecta@test.local
     frontend-url: http://localhost:3000
-  # Meta: fake app values and a fixed test key (base64 of 32 bytes). Tests stub the Graph API, so nothing is called.
   meta:
     history-import:
       enabled: false
@@ -75,12 +65,10 @@ app:
       app-secret: test-instagram-app-secret
     webhook:
       verify-token: test-webhook-verify-token
-      # Tests drive the webhook consumer, sweeper and retention by hand; their schedules wait an hour.
       sweep:
         interval: 1h
       retention:
         interval: 1h
-  # Tests drive the outbound consumer and sweeper by hand; the sweep waits an hour.
   outbound:
     sweep:
       interval: 1h

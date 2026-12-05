@@ -44,7 +44,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 class InstagramConnectServiceTests {
-
     private static final Instant EXPIRES_AT = TestClock.NOW.plusSeconds(5_184_000);
 
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
@@ -95,7 +94,6 @@ class InstagramConnectServiceTests {
 
     @Nested
     class Start {
-
         @Test
         void anAdminGetsTheInstagramLoginUrlWithTheCallbackAsRedirect() {
             adminIsAMember();
@@ -126,7 +124,6 @@ class InstagramConnectServiceTests {
 
     @Nested
     class Complete {
-
         @Test
         void storesTheAccountWithItsTokenEncryptedAndTheAdminWhoConnectedIt() {
             String state = states.issue(acme.getId(), admin.getId(), TestClock.NOW);
@@ -270,7 +267,6 @@ class InstagramConnectServiceTests {
 
     @Nested
     class Connections {
-
         @Test
         void listsOnlyTheInstagramAccountsOfTheOrganization() {
             adminIsAMember();
@@ -284,7 +280,6 @@ class InstagramConnectServiceTests {
 
     @Nested
     class Cancelled {
-
         @Test
         void aCancelledLoginIsDeniedAndInstagramIsNotCalled() {
             adminIsAMember();
@@ -297,7 +292,6 @@ class InstagramConnectServiceTests {
 
     @Nested
     class Disconnect {
-
         private final UUID connectionId = UUID.randomUUID();
 
         private MetaConnectedAccount storedAccount() {

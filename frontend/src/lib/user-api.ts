@@ -1,7 +1,6 @@
 import { request } from "./api";
 import type { Page } from "./org-api";
 
-/** One account in the system owner's user list. */
 export type AdminUser = {
   id: string;
   email: string;
@@ -10,7 +9,6 @@ export type AdminUser = {
   roles: string[];
 };
 
-/** Every user account. Only the system owner may call this. */
 export const listUsers = (accessToken: string, page: number, size: number) =>
   request<Page<AdminUser>>(`/api/admin/users?page=${page}&size=${size}`, {
     accessToken,

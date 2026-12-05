@@ -12,12 +12,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class OutboundQueuesTests {
-
     private final OutboundQueues queues = new OutboundQueues(new OutboundQueueProperties(4, 0, null, null, null, 0));
 
     @Nested
     class Routing {
-
         @Test
         void aConversationAlwaysMapsToTheSameShardSoItsRepliesLeaveInOrder() {
             UUID conversation = UUID.randomUUID();
@@ -59,7 +57,6 @@ class OutboundQueuesTests {
 
     @Nested
     class Names {
-
         @Test
         void oneQueuePerShardNamedByIndex() {
             assertEquals(List.of("outbound.messages.0", "outbound.messages.1", "outbound.messages.2",
@@ -76,7 +73,6 @@ class OutboundQueuesTests {
 
     @Nested
     class Defaults {
-
         @Test
         void aBlankSettingFallsBackToASafeDefault() {
             OutboundQueueProperties defaults = OutboundQueueProperties.defaults();

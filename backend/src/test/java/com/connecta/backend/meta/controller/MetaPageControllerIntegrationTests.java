@@ -52,23 +52,16 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * The connected-Pages endpoints against real PostgreSQL (Flyway runs the migrations). Meta's API is mocked, so no
- * request leaves the test. Covers 401, the 403 from the URL rule and from the service, the cross-tenant 404, the
- * list without tokens, connecting a granted Page (token stored encrypted), and the 422 for a Page outside the grant.
- * Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.open-in-view=false",
-        // A test-only key, set here so this test does not depend on the shared test properties.
+
         "app.meta.token-encryption-key=dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE="})
 @AutoConfigureMockMvc
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MetaPageControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
     private static final String USER_TOKEN = "user-token";
 
@@ -128,7 +121,6 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
         return TestTokens.bearer(jwtProperties, user);
     }
 
-    /** An organization with an ADMIN (global ADMIN) and an AGENT (global AGENT), and a stored Meta grant. */
     private record Seeded(Organization acme, User admin, User agent) {
     }
 
@@ -150,7 +142,6 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Connect {
-
         @Test
         void anAdminConnectsAGrantedPageAndItsTokenIsStoredEncrypted() throws Exception {
             Seeded s = seedAcmeWithGrant();
@@ -233,7 +224,6 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListPages {
-
         @Test
         void anAdminListsConnectedPagesWithoutTokens() throws Exception {
             Seeded s = seedAcmeWithGrant();
@@ -324,7 +314,6 @@ class MetaPageControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Disconnect {
-
         private MetaConnectedPage connectedPage(Organization organization, User by) {
             MetaConnectedPage page = new MetaConnectedPage(organization, "p-" + UUID.randomUUID());
             page.replace("Page One", cipher.encrypt("page-token-1"), by, TestClock.NOW);

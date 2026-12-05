@@ -1,10 +1,6 @@
 import type { FailureReason, Message, MessageStatus } from "./inbox-api";
 import type { RealtimeEvent } from "./realtime";
 
-/**
- * How far a send has gone. FAILED and UNCERTAIN end a send, like DELIVERED and READ end a good one. An event never
- * moves a message to a lower rank, so applying the same events over a list fetched earlier or later gives a right answer.
- */
 const RANK: Record<MessageStatus, number> = {
   QUEUED: 0,
   SENDING: 1,
@@ -15,7 +11,6 @@ const RANK: Record<MessageStatus, number> = {
   UNCERTAIN: 5,
 };
 
-/** A receipt moves only messages that have not passed its point yet, the same rule the backend applies. */
 const RECEIPT_MOVES: Partial<Record<MessageStatus, readonly MessageStatus[]>> =
   {
     DELIVERED: ["SENT"],
@@ -52,10 +47,9 @@ function moveOne(messages: Message[], event: RealtimeEvent): Message[] {
   );
 }
 
-/** A reply we sent that the fetched list does not hold yet goes in as the newest message. */
 function addOne(messages: Message[], event: RealtimeEvent): Message[] {
   const added = event.message;
-  if (!added || added.direction !== "OUTBOUND") return messages;
+  if (!added) return messages;
   return messages.some((m) => m.id === added.id)
     ? messages
     : [added, ...messages];
@@ -67,7 +61,6 @@ function applyOne(messages: Message[], event: RealtimeEvent): Message[] {
   return messages;
 }
 
-/** The thread (newest first) with what arrived over the socket since: new replies and status moves, in order. */
 export const applyThreadEvents = (
   messages: Message[],
   events: readonly RealtimeEvent[],

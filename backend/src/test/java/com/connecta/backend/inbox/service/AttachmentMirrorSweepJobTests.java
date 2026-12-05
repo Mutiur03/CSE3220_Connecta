@@ -13,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class AttachmentMirrorSweepJobTests {
-
     private final InMemoryLocks locks = new InMemoryLocks();
 
     private final List<Runnable> queued = new ArrayList<>();

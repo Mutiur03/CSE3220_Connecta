@@ -19,13 +19,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** A product sold or listed by one organization. The category is optional. */
 @Entity
 @Table(name = "products")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Product {
-
     public static final int NAME_MAX_LENGTH = 150;
     public static final int DESCRIPTION_MAX_LENGTH = 1000;
     public static final int SKU_MAX_LENGTH = 64;
@@ -54,7 +52,6 @@ public class Product {
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
-    /** Changed only by {@link #applyMovement}, so every change has a recorded stock movement. */
     @Column(name = "stock_quantity", nullable = false)
     private int stockQuantity;
 
@@ -82,7 +79,6 @@ public class Product {
         this.reorderLevel = reorderLevel;
     }
 
-    /** Trims a SKU; blank or null means no SKU. */
     public static String normalizeSku(String sku) {
         return sku == null || sku.isBlank() ? null : sku.trim();
     }
@@ -91,15 +87,10 @@ public class Product {
         return StockStatus.of(stockQuantity, reorderLevel);
     }
 
-    /** Moves the product to a category, or removes it from its category when null. */
     public void changeCategory(ProductCategory newCategory) {
         this.category = newCategory;
     }
 
-    /**
-     * Applies one stock movement and returns the change it made (negative for an ISSUE). The only place
-     * stock changes. The caller must hold the row lock (ProductRepository.findForUpdateByIdAndOrganizationId).
-     */
     public int applyMovement(StockMovementType type, int quantity) {
         if (quantity < type.minimumQuantity()) {
             throw new InvalidStockQuantityException(type + " needs a quantity of at least " + type.minimumQuantity());
