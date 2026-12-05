@@ -28,11 +28,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-/**
- * The recent-message sync on real PostgreSQL (Flyway runs, including last_synced_at): a message present at Meta
- * but missing locally is stored by a sync, a second run stores nothing, and one failing account does not stop
- * another. The Meta boundary is stubbed. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -40,7 +35,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MetaSyncIntegrationTests extends SharedPostgres {
-
     @MockitoBean
     ConversationHistoryClientFactory clients;
 

@@ -46,7 +46,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 
 class HistoryImportServiceTests {
-
     private final InMemoryLocks locks = new InMemoryLocks();
 
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
@@ -113,7 +112,6 @@ class HistoryImportServiceTests {
 
     @Nested
     class Importing {
-
         @Test
         void storesEveryMessageOldestFirstThroughTheInboxAndCountsThem() {
             history(conversation("c1", "Rina", false, "m1", "m2"), conversation("c2", "Karim", false, "m3"));
@@ -224,7 +222,6 @@ class HistoryImportServiceTests {
 
     @Nested
     class Limits {
-
         @Test
         void stopsAtTheConversationCapAndReportsTruncated() {
             history(conversation("c1", null, false, "m1"), conversation("c2", null, false, "m2"),
@@ -302,7 +299,6 @@ class HistoryImportServiceTests {
 
     @Nested
     class Announcing {
-
         @Test
         void publishesOneSummaryEventNotOnePerMessage() {
             history(conversation("c1", null, false, "m1", "m2", "m3"));
@@ -326,7 +322,6 @@ class HistoryImportServiceTests {
 
     @Nested
     class Failing {
-
         @Test
         void aMetaFailureMidWayKeepsWhatWasStoredAndLeavesTheAccountUnmarked() {
             when(client.conversations(eq("page-1"), eq("page-token"), any())).thenReturn(failingAfterOne());
@@ -469,7 +464,6 @@ class HistoryImportServiceTests {
     }
     @Nested
     class SyncingRecent {
-
         private final HistoryBounds small = new HistoryBounds(1, 2, 2);
 
         @Test
@@ -539,7 +533,6 @@ class HistoryImportServiceTests {
 
     @Nested
     class RateLimits {
-
         private final HistoryBounds small = new HistoryBounds(5, 2, 10);
 
         @Test
@@ -597,7 +590,6 @@ class HistoryImportServiceTests {
 
     @Nested
     class Meters {
-
         private double imports(String kind, String result) {
             return MeterCounts.of(meters, "meta.history.import", "kind", kind, "result", result);
         }
@@ -646,7 +638,6 @@ class HistoryImportServiceTests {
 
     @Nested
     class AcrossInstances {
-
         @Test
         void aSecondInstanceRefusesAnAccountThatTheFirstIsImporting() {
             HistoryImportService first = service(limits(50, 1000));

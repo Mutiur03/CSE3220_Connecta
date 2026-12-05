@@ -30,7 +30,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class GraphInstagramOAuthClientTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final Clock CLOCK = TestClock.FIXED;
     private static final String SHORT_URL = "https://api.instagram.com/oauth/access_token";
@@ -52,7 +51,6 @@ class GraphInstagramOAuthClientTests {
 
     @Nested
     class AuthorizationUrl {
-
         @Test
         void pointsAtInstagramLoginWithTheInstagramAppAndBusinessScopes() {
             String url = client.authorizationUrl("signed-state", "https://api.example.com/api/meta/instagram/callback");
@@ -66,7 +64,6 @@ class GraphInstagramOAuthClientTests {
 
     @Nested
     class ShortLivedToken {
-
         @Test
         void readsAFlatResponse() {
             server.expect(requestTo(SHORT_URL)).andExpect(method(HttpMethod.POST))
@@ -96,7 +93,6 @@ class GraphInstagramOAuthClientTests {
 
     @Nested
     class LongLivedTokenAndAccount {
-
         @Test
         void extendsTheTokenThroughIgExchange() {
             server.expect(requestTo(startsWithUrl(LONG_URL)))
@@ -139,7 +135,6 @@ class GraphInstagramOAuthClientTests {
 
     @Nested
     class RefreshToken {
-
         private static final String REFRESH_URL = "https://graph.instagram.com/refresh_access_token";
 
         @Test
@@ -189,7 +184,6 @@ class GraphInstagramOAuthClientTests {
 
     @Nested
     class WebhookSubscription {
-
         private static final String SUBSCRIBED_APPS_URL = "https://graph.instagram.com/v27.0/17841/subscribed_apps";
 
         @Test
@@ -275,7 +269,6 @@ class GraphInstagramOAuthClientTests {
 
     @Nested
     class NoTokenInExceptions {
-
         @Test
         void aTransportFailureOnEveryCallLeaksNoTokenOrSecret() {
             server.expect(ExpectedCount.manyTimes(), request -> { }).andRespond(request -> {

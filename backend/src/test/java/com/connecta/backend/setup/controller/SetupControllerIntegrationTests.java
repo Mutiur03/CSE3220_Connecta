@@ -31,10 +31,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/**
- * The first-run setup against real PostgreSQL (Flyway runs the migrations). Both endpoints are public by
- * design; the guarantee under test is that POST works exactly once. Skipped without Docker.
- */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
@@ -44,7 +40,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class SetupControllerIntegrationTests {
-
     private static final String STATUS = "/api/setup/status";
     private static final String SETUP = "/api/setup";
     private static final String OWNER_BODY =
@@ -86,7 +81,6 @@ class SetupControllerIntegrationTests {
 
     @Nested
     class Status {
-
         @Test
         void aFreshSystemNeedsSetupAndNoTokenIsRequired() throws Exception {
             mvc.perform(get(STATUS))
@@ -112,7 +106,6 @@ class SetupControllerIntegrationTests {
 
     @Nested
     class CompleteSetup {
-
         @Test
         void createsTheOwnerWithoutPasswordDataAndRecordsTheSetup() throws Exception {
             mvc.perform(json(post(SETUP), OWNER_BODY))
@@ -165,7 +158,6 @@ class SetupControllerIntegrationTests {
 
     @Nested
     class SignupAfterSetup {
-
         private static final String REGISTER = "/api/auth/register";
         private static final String JANE =
                 "{\"email\":\"jane@example.com\",\"password\":\"correct-password\",\"fullName\":\"Jane\"}";

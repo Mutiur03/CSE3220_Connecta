@@ -50,7 +50,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class OutboundMessageConsumerTests {
-
     private static final OutboundQueueProperties PROPERTIES = OutboundQueueProperties.defaults();
     private static final String URL = "https://api.example.com/api/files/signed";
 
@@ -90,7 +89,6 @@ class OutboundMessageConsumerTests {
 
     @BeforeEach
     void setUp() {
-        // Jitter fixed at its midpoint (a random 0.5), so a connect wait is exactly the scheduled one.
         RandomGenerator midpoint = () -> Long.MIN_VALUE;
         consumer = new OutboundMessageConsumer(queue, channels, attachmentChannels, eligibility, files,
                 new OutboundRetryPolicy(PROPERTIES, midpoint), new OutboundDeliveryMetrics(meters), TestClock.FIXED);
@@ -102,7 +100,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class Metrics {
-
         private Timer delivery(String outcome) {
             return meters.find(OutboundDeliveryMetrics.DELIVERY).tag(OutboundDeliveryMetrics.OUTCOME_TAG, outcome)
                     .timer();
@@ -189,7 +186,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class Success {
-
         @Test
         void aTextReplyIsSentOnceAndMarkedSentWithMetasId() {
             claimed(text);
@@ -243,7 +239,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class ClaimLost {
-
         @Test
         void aReplyThatIsNotQueuedNotDueOrBehindAnEarlierOneIsSkippedWithoutAMetaCall() {
             when(queue.claim(messageId, TestClock.NOW)).thenReturn(Optional.empty());
@@ -256,7 +251,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class ResultThatCannotBeStored {
-
         @Test
         void aReplyMetAcceptedButWhoseResultCannotBeStoredBecomesUncertainAtOnce() {
             claimed(text);
@@ -297,7 +291,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class CertainFailureThatIsRetried {
-
         @Test
         void aThrottleGoesBackToQueuedDueAfterMetasRegainTime() {
             claimed(text);
@@ -397,7 +390,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class PermanentFailure {
-
         @Test
         void aClosedWindowFoundWhenTheQueueSendsFailsTheReplyWithoutCallingMeta() {
             when(queue.claim(messageId, TestClock.NOW)).thenReturn(Optional.of(text));
@@ -464,7 +456,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class UnknownOutcome {
-
         @Test
         void aTimeoutAfterTheRequestLeftIsUncertainAndNeverRetriedAndTheFileIsKept() {
             claimed(photo);
@@ -508,7 +499,6 @@ class OutboundMessageConsumerTests {
 
     @Nested
     class BrokerEntryPoint {
-
         @Test
         void aMessageThatIsNotAnIdIsDroppedWithoutAnError() {
             assertDoesNotThrow(() -> consumer.onMessage("not-a-uuid"));

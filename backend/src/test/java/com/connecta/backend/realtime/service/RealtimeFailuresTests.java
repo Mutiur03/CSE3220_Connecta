@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
 class RealtimeFailuresTests {
-
     @Test
     void mapsEachKnownFailureToItsCode() {
         assertThat(RealtimeFailures.codeOf(new InvalidCommandException("x"))).isEqualTo(RealtimeErrorCode.INVALID);

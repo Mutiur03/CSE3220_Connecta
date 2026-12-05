@@ -39,7 +39,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class MetaAuthorizationServiceTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String BASE = "https://api.example.com";
     private static final String REDIRECT = BASE + MetaAuthorizationService.CALLBACK_PATH;
@@ -81,7 +80,6 @@ class MetaAuthorizationServiceTests {
 
     @Nested
     class Start {
-
         @Test
         void anAdminGetsTheMetaLoginUrlWithTheCallbackAsRedirect() {
             when(callers.load("sub")).thenReturn(admin);
@@ -125,7 +123,6 @@ class MetaAuthorizationServiceTests {
 
     @Nested
     class Complete {
-
         @Test
         void storesTheLongLivedTokenEncryptedForTheOrganization() {
             String state = states.issue(acme.getId(), admin.getId(), NOW);
@@ -205,7 +202,6 @@ class MetaAuthorizationServiceTests {
 
     @Nested
     class Status {
-
         @Test
         void anOrganizationThatNeverConnectedHasNoGrant() {
             when(callers.load("sub")).thenReturn(admin);
@@ -219,7 +215,6 @@ class MetaAuthorizationServiceTests {
 
     @Nested
     class Cancelled {
-
         @Test
         void aCancelledLoginIsDeniedAndMetaIsNotCalled() {
             when(callers.load(admin.getId().toString())).thenReturn(admin);

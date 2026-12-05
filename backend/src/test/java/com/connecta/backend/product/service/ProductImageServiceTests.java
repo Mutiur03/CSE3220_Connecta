@@ -43,10 +43,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** Built by hand so the real TenantAccessService and its role order run under the rules being tested. */
 @ExtendWith(MockitoExtension.class)
 class ProductImageServiceTests {
-
     private static final int MAX_SIZE = 100;
     private static final int MAX_PER_PRODUCT = 2;
 
@@ -117,7 +115,6 @@ class ProductImageServiceTests {
 
     @Nested
     class Upload {
-
         @BeforeEach
         void admin() {
             callerIs(Roles.ADMIN);
@@ -239,7 +236,6 @@ class ProductImageServiceTests {
 
     @Nested
     class FirstImagePaths {
-
         @Test
         void keepsTheFirstImageOfEachProductFromOneQuery() {
             callerIs(Roles.AGENT);
@@ -274,7 +270,6 @@ class ProductImageServiceTests {
 
     @Nested
     class ListImages {
-
         @Test
         void aMemberSeesTheImagesInOrder() {
             callerIs(Roles.AGENT);
@@ -306,7 +301,6 @@ class ProductImageServiceTests {
 
     @Nested
     class Content {
-
         @Test
         void aMemberReadsTheBytesWithTheStoredContentType() {
             callerIs(Roles.AGENT);
@@ -348,7 +342,6 @@ class ProductImageServiceTests {
 
     @Nested
     class Delete {
-
         @Test
         void anAdminDeletesTheObjectAndTheRow() {
             callerIs(Roles.ADMIN);

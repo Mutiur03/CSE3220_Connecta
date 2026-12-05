@@ -31,7 +31,6 @@ import org.springframework.test.web.client.RequestMatcher;
 import org.springframework.web.client.RestClient;
 
 class GraphMetaOAuthClientTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final Clock CLOCK = TestClock.FIXED;
     private static final String TOKEN_URL = "https://graph.facebook.com/v27.0/oauth/access_token";
@@ -50,7 +49,6 @@ class GraphMetaOAuthClientTests {
 
     @Nested
     class AuthorizationUrl {
-
         @Test
         void pointsAtTheLoginDialogWithTheAppConfigAndState() {
             String url = client.authorizationUrl("signed-state", "https://api.example.com/api/meta/oauth/callback");
@@ -65,7 +63,6 @@ class GraphMetaOAuthClientTests {
 
     @Nested
     class TokenExchange {
-
         @Test
         void exchangeCodeReadsTheShortLivedToken() {
             graph.expect(requestTo(startsWith(TOKEN_URL)))
@@ -114,7 +111,6 @@ class GraphMetaOAuthClientTests {
 
     @Nested
     class PagesAndSubscriptions {
-
         private static final String PAGES_URL = "https://graph.facebook.com/v27.0/me/accounts";
 
         @Test
@@ -293,7 +289,6 @@ class GraphMetaOAuthClientTests {
 
     @Nested
     class NoCredentialInUrlsOrExceptions {
-
         private static final String SECRET = "test-app-secret";
 
         @Test
@@ -331,7 +326,6 @@ class GraphMetaOAuthClientTests {
         }
     }
 
-    /** The request URI carries no credential parameter (the token is in the Authorization header). */
     private static RequestMatcher noCredentialInUri() {
         return request -> {
             String uri = request.getURI().toString();

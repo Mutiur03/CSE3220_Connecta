@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class MessageReconcilerTests {
-
     private static final String META_PHOTO = "https://cdn.example/p.jpg";
     private static final String META_FILE = "https://cdn.example/f.pdf";
     private static final String OUR_COPY = "https://connecta.example/api/files/x";
@@ -90,7 +89,6 @@ class MessageReconcilerTests {
 
     @Nested
     class Body {
-
         @Test
         void aLabelIsCorrectedWhenMetaNowKnowsTheMedia() {
             Message message = stored("[Attachment]");
@@ -126,7 +124,6 @@ class MessageReconcilerTests {
 
     @Nested
     class DisappearingPhoto {
-
         @Test
         void theNoteIsNeverDowngradedOrRefilled() {
             Message message = stored("[Disappearing photo]");
@@ -141,7 +138,6 @@ class MessageReconcilerTests {
 
     @Nested
     class Attachments {
-
         @Test
         void attachmentsTheMessageLacksAreAddedAsMetaMediaForTheMirror() {
             Message message = stored("[Photo]");
@@ -208,7 +204,6 @@ class MessageReconcilerTests {
 
     @Nested
     class SharedPosts {
-
         private static final String POST = "https://www.instagram.com/p/abc/";
 
         private NormalizedMessage sharedPost() {
@@ -247,7 +242,6 @@ class MessageReconcilerTests {
 
     @Nested
     class Unchanged {
-
         @Test
         void aMessageThatMatchesMetaWritesNothing() {
             Message message = stored("[Photo]");

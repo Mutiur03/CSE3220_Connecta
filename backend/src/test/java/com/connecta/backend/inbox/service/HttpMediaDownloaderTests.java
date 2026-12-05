@@ -24,9 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The SSRF guards and limits of the downloader, with a fake name lookup and a fake HTTP answer per URL. */
 class HttpMediaDownloaderTests {
-
     private static final String MEDIA = "https://scontent.xx.fbcdn.net/v/photo.jpg?oh=secret";
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3};
     private static final long MAX_BYTES = 16;
@@ -99,7 +97,6 @@ class HttpMediaDownloaderTests {
 
     @Nested
     class Scheme {
-
         @ParameterizedTest
         @ValueSource(strings = {"http://scontent.xx.fbcdn.net/a.jpg", "ftp://scontent.xx.fbcdn.net/a.jpg",
                 "file:///etc/passwd", "scontent.xx.fbcdn.net/a.jpg"})
@@ -117,7 +114,6 @@ class HttpMediaDownloaderTests {
 
     @Nested
     class HostAllowList {
-
         @ParameterizedTest
         @ValueSource(strings = {"https://example.com/a.jpg", "https://evilfbcdn.net/a.jpg",
                 "https://fbcdn.net.evil.com/a.jpg", "https://157.240.1.1/a.jpg",
@@ -143,7 +139,6 @@ class HttpMediaDownloaderTests {
 
     @Nested
     class PrivateAddresses {
-
         @ParameterizedTest
         @ValueSource(strings = {"127.0.0.1", "10.0.0.5", "172.16.3.4", "192.168.1.1", "169.254.169.254",
                 "0.0.0.0", "100.64.0.1", "224.0.0.1", "255.255.255.255", "::1", "::", "fe80::1", "fd00::1",
@@ -164,7 +159,6 @@ class HttpMediaDownloaderTests {
 
     @Nested
     class Redirects {
-
         @Test
         void aRedirectToAnotherAllowedHostIsFollowed() {
             answers.put("https://lookaside.fbsbx.com/media?id=1", redirect(MEDIA));
@@ -224,7 +218,6 @@ class HttpMediaDownloaderTests {
 
     @Nested
     class Limits {
-
         @Test
         void aDeclaredLengthOverTheCapIsRefusedWithoutReading() {
             TrackingStream body = new TrackingStream(new byte[(int) MAX_BYTES + 1]);
@@ -271,9 +264,7 @@ class HttpMediaDownloaderTests {
         }
     }
 
-    /** Counts the bytes read, so the cap is proven to stop reading. */
     private static final class TrackingStream extends InputStream {
-
         private final ByteArrayInputStream source;
         private long read;
         private boolean closed;

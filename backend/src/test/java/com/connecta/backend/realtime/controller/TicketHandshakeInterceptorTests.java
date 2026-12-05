@@ -21,7 +21,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.socket.WebSocketHandler;
 
 class TicketHandshakeInterceptorTests {
-
     private final RealtimeTicketService tickets = mock(RealtimeTicketService.class);
     private final TicketHandshakeInterceptor interceptor = new TicketHandshakeInterceptor(tickets);
     private final WebSocketHandler handler = mock(WebSocketHandler.class);
@@ -36,7 +35,6 @@ class TicketHandshakeInterceptorTests {
 
     @Nested
     class BeforeHandshake {
-
         @Test
         void aValidTicketBindsTheGrantToTheSession() {
             RealtimeGrant grant = new RealtimeGrant(UUID.randomUUID(), UUID.randomUUID(), Instant.now());

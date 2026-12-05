@@ -22,8 +22,6 @@ import org.springframework.scheduling.TaskScheduler;
 
 @ExtendWith(MockitoExtension.class)
 class OutboundRetrySchedulerTests {
-
-    /** The scheduler's own clock, deliberately far from the injected one: the wait must be a duration, not a date. */
     private static final Instant WALL = Instant.parse("2031-01-01T00:00:00Z");
 
     @Mock

@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
 class MessageStatusServiceTests {
-
     private static final Instant WATERMARK = TestClock.NOW;
     private static final Instant UNTIL = WATERMARK.plus(MessageStatusService.WATERMARK_TOLERANCE);
 
@@ -62,7 +61,6 @@ class MessageStatusServiceTests {
 
     @Nested
     class Watermarks {
-
         @Test
         void aDeliveryMovesSentRepliesUpToTheWatermarkAndAnnouncesTheConversation() {
             when(messages.advanceOutbound(acme.getId(), thread.getId(), Set.of(MessageStatus.SENT),
@@ -87,7 +85,6 @@ class MessageStatusServiceTests {
 
         @Test
         void aDeliveryAfterAReadOnlyAsksForSentRowsAndAnnouncesNothingWhenNoneChanged() {
-            // Out of order: the READ already moved the rows, so no SENT row is left for the late DELIVERED.
             when(messages.advanceOutbound(any(), any(), any(), any(), any())).thenReturn(0);
 
             service.apply(acme.getId(), messenger(MessageStatus.DELIVERED));
@@ -100,7 +97,6 @@ class MessageStatusServiceTests {
 
     @Nested
     class InstagramSeen {
-
         @BeforeEach
         void instagramThread() {
             when(conversations.findByOrganizationIdAndChannelAndExternalThreadId(acme.getId(), Channel.INSTAGRAM,
@@ -145,7 +141,6 @@ class MessageStatusServiceTests {
 
     @Nested
     class TenantScope {
-
         @Test
         void aReceiptForAConversationTheOrganizationDoesNotHaveChangesNothing() {
             UUID otherOrganization = UUID.randomUUID();

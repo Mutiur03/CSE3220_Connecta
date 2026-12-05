@@ -21,12 +21,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class OutboundFailureTests {
-
     private static final IOException CAUSE = new IOException("boom");
 
     @Nested
     class Retryable {
-
         @Test
         void aThrottleIsRetriedAndKeepsWhatMetaSaysAboutTheWait() {
             OutboundFailure failure = OutboundFailure.of(new ChannelThrottledException(Duration.ofMinutes(3), CAUSE));
@@ -52,7 +50,6 @@ class OutboundFailureTests {
 
     @Nested
     class Final {
-
         @Test
         void aClosedWindowFailsWithThatReason() {
             OutboundFailure failure = OutboundFailure.of(new MessagingWindowClosedException());
@@ -85,7 +82,6 @@ class OutboundFailureTests {
 
     @Nested
     class Uncertain {
-
         @Test
         void aTimeoutAfterTheRequestLeftIsUncertain() {
             assertEquals(Outcome.UNCERTAIN, OutboundFailure.of(new ChannelDeliveryUnknownException(CAUSE)).outcome());

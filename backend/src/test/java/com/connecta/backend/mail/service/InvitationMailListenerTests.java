@@ -18,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class InvitationMailListenerTests {
-
     private static final InvitationCreatedEvent EVENT = new InvitationCreatedEvent(UUID.randomUUID(),
             UUID.randomUUID(), "Acme", "Jane Admin", "newbie@example.com", "AGENT", "tok-123");
 

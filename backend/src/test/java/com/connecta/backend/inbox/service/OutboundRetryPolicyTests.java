@@ -12,21 +12,18 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class OutboundRetryPolicyTests {
-
     private static final OutboundQueueProperties DEFAULTS = OutboundQueueProperties.defaults();
 
-    /** nextDouble() of 0.5: the middle of the jitter range, so no jitter at all. */
     private static final RandomGenerator MIDDLE = () -> Long.MIN_VALUE;
-    /** nextDouble() of 0: the bottom of the jitter range. */
+
     private static final RandomGenerator LOWEST = () -> 0L;
-    /** nextDouble() just under 1: the top of the jitter range. */
+
     private static final RandomGenerator HIGHEST = () -> -1L;
 
     private final OutboundRetryPolicy policy = new OutboundRetryPolicy(DEFAULTS, MIDDLE);
 
     @Nested
     class Unreachable {
-
         @Test
         void followsOneTwoFourEightSixteenThirtyThenSixtySeconds() {
             List<Long> seconds = java.util.stream.IntStream.rangeClosed(1, 9)
@@ -72,7 +69,6 @@ class OutboundRetryPolicyTests {
 
     @Nested
     class Throttle {
-
         @Test
         void waitsWhatMetaSaysWhenItSaysSo() {
             assertEquals(Optional.of(Duration.ofMinutes(3)),
@@ -102,7 +98,6 @@ class OutboundRetryPolicyTests {
 
     @Nested
     class Settings {
-
         @Test
         void aBadConnectSettingFallsBackToTheDefaultsInsteadOfDisablingRetries() {
             OutboundQueueProperties bad = new OutboundQueueProperties(0, 0, null, null, null, 0,

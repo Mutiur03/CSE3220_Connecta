@@ -51,7 +51,6 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
 @ExtendWith(MockitoExtension.class)
 class ConversationDetailServiceTests {
-
     @Mock
     ApplicationEventPublisher events;
 
@@ -104,7 +103,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class Health {
-
         private ChannelHealth health() {
             callerHolds(Roles.AGENT);
             threadExists();
@@ -161,7 +159,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class Get {
-
         @Test
         void anAgentGetsTheConversationWithItsCustomers() {
             callerHolds(Roles.AGENT);
@@ -229,7 +226,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class UpdateStatus {
-
         @Test
         void closesTheConversation() {
             callerHolds(Roles.AGENT);
@@ -301,7 +297,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class UpdateReadState {
-
         @Test
         void marksTheConversationRead() {
             callerHolds(Roles.AGENT);
@@ -343,7 +338,6 @@ class ConversationDetailServiceTests {
 
     @Nested
     class Find {
-
         @Test
         void returnsTheConversationOfAMember() {
             callerHolds(Roles.AGENT);

@@ -9,9 +9,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** The committed dashboard must load in Grafana: valid JSON, a uid, and every panel has a query. */
 class GrafanaDashboardTests {
-
     private static final Path DASHBOARD = Path.of("..", "ops", "grafana", "connecta-dashboard.json");
 
     @Test

@@ -10,7 +10,6 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class MetaSyncPropertiesTests {
-
     private static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
 
     @Test

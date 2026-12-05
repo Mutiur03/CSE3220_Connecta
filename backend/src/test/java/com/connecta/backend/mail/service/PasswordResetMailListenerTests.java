@@ -17,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class PasswordResetMailListenerTests {
-
     private static final PasswordResetRequestedEvent EVENT =
             new PasswordResetRequestedEvent(UUID.randomUUID(), "jane@example.com", "Jane", "tok-123");
 

@@ -32,10 +32,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * Real PostgreSQL and the full security chain: a member is let in, a non-member gets the same 404 as an
- * unknown organization, a lower role gets 403, and no token gets 401. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -44,7 +40,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class TenantExceptionHandlerIntegrationTests extends SharedPostgres {
-
     private static final String MEMBER_PATH = "/api/test/organizations/%s/member";
     private static final String ADMIN_PATH = "/api/test/organizations/%s/admin";
 
@@ -85,7 +80,6 @@ class TenantExceptionHandlerIntegrationTests extends SharedPostgres {
 
     @Nested
     class MemberAccess {
-
         @Test
         void memberIsAllowedOnAPathThatNeedsMembershipOnly() throws Exception {
             User user = newUser();
@@ -125,7 +119,6 @@ class TenantExceptionHandlerIntegrationTests extends SharedPostgres {
                     .andExpect(status().isNotFound())
                     .andReturn().getResponse().getContentAsString();
 
-            // The only difference allowed is the echoed request path (ProblemDetail.instance) that holds the id.
             assertEquals(unknown.replace(unknownId.toString(), "ID"),
                     otherTenant.replace(someoneElses.getId().toString(), "ID"));
         }
@@ -133,7 +126,6 @@ class TenantExceptionHandlerIntegrationTests extends SharedPostgres {
 
     @Nested
     class RoleFailures {
-
         @Test
         void lowerRoleGets403() throws Exception {
             User user = newUser();

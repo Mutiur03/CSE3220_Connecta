@@ -9,7 +9,6 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class AvailabilityIntervalTests {
-
     private static final Instant START = Instant.parse("2026-11-15T10:00:00Z");
 
     private final Organization organization = new Organization("Acme", "acme");

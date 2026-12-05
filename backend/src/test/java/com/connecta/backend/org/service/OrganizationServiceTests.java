@@ -48,7 +48,6 @@ import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceTests {
-
     private static final String NAME = "Acme Support";
     private static final String SLUG = "acme-support";
 
@@ -86,7 +85,6 @@ class OrganizationServiceTests {
         return organization;
     }
 
-    /** The caller's membership of the organization, with the given role. */
     private Membership membershipAs(String roleName) {
         return new Membership(organization(), caller, new Role(roleName));
     }
@@ -97,7 +95,6 @@ class OrganizationServiceTests {
 
     @Nested
     class Create {
-
         @Test
         void savesTheOrganizationAndMakesTheCallerAdmin() {
             Role admin = new Role(Roles.ADMIN);
@@ -163,7 +160,6 @@ class OrganizationServiceTests {
 
     @Nested
     class ListAll {
-
         @Test
         void returnsTheRequestedPageOfSummariesSortedByName() {
             OrganizationSummary summary = org.mockito.Mockito.mock(OrganizationSummary.class);
@@ -190,7 +186,6 @@ class OrganizationServiceTests {
 
     @Nested
     class ListForCaller {
-
         @Test
         void returnsTheRequestedPageSortedByNameWithTheCallerRole() {
             Page<Membership> found = new PageImpl<>(List.of(membershipAs(Roles.AGENT)), PageRequest.of(0, 2), 3);
@@ -235,7 +230,6 @@ class OrganizationServiceTests {
 
     @Nested
     class Get {
-
         @Test
         void aMemberGetsTheOrganizationWhateverTheirRole() {
             when(tenants.requireMembership(organizationId, caller.getId()))
@@ -266,7 +260,6 @@ class OrganizationServiceTests {
 
     @Nested
     class Rename {
-
         @Test
         void anAdminRenamesTheOrganization() {
             when(tenants.requireRole(organizationId, caller.getId(), Roles.ADMIN))
@@ -310,7 +303,6 @@ class OrganizationServiceTests {
 
     @Nested
     class Delete {
-
         @Test
         void anAdminDeletesTheOrganizationAndTheCallersMembership() {
             Organization target = organization();

@@ -25,7 +25,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 @ExtendWith(MockitoExtension.class)
 class SessionActivityFilterTests {
-
     private static final UUID USER = UUID.randomUUID();
     private static final UUID SESSION = UUID.randomUUID();
 

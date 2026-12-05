@@ -35,10 +35,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/**
- * GET /api/admin/organizations against real PostgreSQL: OWNER only. The OWNER is a system role, so the
- * caller needs no membership anywhere. Skipped without Docker.
- */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
@@ -48,7 +44,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AdminOrganizationControllerIntegrationTests {
-
     private static final String PATH = "/api/admin/organizations";
     private static final String AUTH = "Authorization";
 

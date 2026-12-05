@@ -2,9 +2,7 @@ package com.connecta.backend.meta.service;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
-/** Test helper: the count of a counter, 0 when it was never created. */
 final class MeterCounts {
-
     private MeterCounts() {
     }
 

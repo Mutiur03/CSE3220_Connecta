@@ -41,10 +41,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** Built by hand so the real TenantAccessService and its role order run under the rules being tested. */
 @ExtendWith(MockitoExtension.class)
 class AgentAvailabilityServiceTests {
-
     @Mock
     AgentAvailabilityRepository availabilities;
 
@@ -110,7 +108,6 @@ class AgentAvailabilityServiceTests {
 
     @Nested
     class SetAssignable {
-
         @Test
         void theFirstSwitchCreatesTheRowNotYetAssigned() {
             callerIs(Roles.ADMIN);
@@ -192,7 +189,6 @@ class AgentAvailabilityServiceTests {
 
     @Nested
     class ListForOrganization {
-
         @Test
         void membersWithoutARowAreNotAssignable() {
             callerIs(Roles.ADMIN);

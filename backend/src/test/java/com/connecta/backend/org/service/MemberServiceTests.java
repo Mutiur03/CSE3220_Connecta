@@ -38,10 +38,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** Built by hand so the real TenantAccessService and its role order run under the rules being tested. */
 @ExtendWith(MockitoExtension.class)
 class MemberServiceTests {
-
     @Mock
     MembershipRepository memberships;
 
@@ -79,14 +77,12 @@ class MemberServiceTests {
         return membership;
     }
 
-    /** The caller holds this role in the organization. */
     private Membership callerIs(String roleName) {
         Membership mine = membership(caller, roleName);
         when(memberships.findByOrganizationIdAndUserId(organizationId, caller.getId())).thenReturn(Optional.of(mine));
         return mine;
     }
 
-    /** A member with this role, found by its membership id inside the organization. */
     private Membership memberWith(String roleName) {
         Membership target = membership(TestUsers.user(roleName.toLowerCase() + "@example.com", roleName), roleName);
         when(memberships.findByIdAndOrganizationId(target.getId(), organizationId)).thenReturn(Optional.of(target));
@@ -100,7 +96,6 @@ class MemberServiceTests {
 
     @Nested
     class ListMembers {
-
         @Test
         void aMemberSeesNameEmailRoleAndJoinDateOfEachMember() {
             callerIs(Roles.AGENT);
@@ -149,7 +144,6 @@ class MemberServiceTests {
 
     @Nested
     class ChangeRole {
-
         @Test
         void anAdminPromotesAnAgentToAdmin() {
             callerIs(Roles.ADMIN);
@@ -242,7 +236,6 @@ class MemberServiceTests {
 
     @Nested
     class Remove {
-
         @Test
         void anAgentLeavesTheOrganizationThemselves() {
             Membership mine = callerIs(Roles.AGENT);

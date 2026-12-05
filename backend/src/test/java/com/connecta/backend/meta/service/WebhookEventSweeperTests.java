@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class WebhookEventSweeperTests {
-
     private static final MetaWebhookWorkerProperties PROPERTIES = MetaWebhookWorkerProperties.defaults();
 
     private final UUID first = UUID.randomUUID();
@@ -37,7 +36,6 @@ class WebhookEventSweeperTests {
 
     @Nested
     class Republishing {
-
         @Test
         void looksForPendingEventsUntouchedForTheBackoffUpToOneBatch() {
             sweeper.republishStale();
@@ -76,7 +74,6 @@ class WebhookEventSweeperTests {
 
     @Nested
     class Scheduling {
-
         @Test
         void aRunOnAnotherInstanceHoldingTheLockPublishesNothing() {
             locks.holdElsewhere(WebhookEventSweeper.LOCK);

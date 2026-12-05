@@ -16,7 +16,6 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 
 class JwtConfigTests {
-
     static final String SECRET = "unit-test-secret-unit-test-secret-0123456789";
 
     private final JwtConfig config = new JwtConfig();
@@ -49,7 +48,6 @@ class JwtConfigTests {
 
     @Test
     void tokenThatExpiredHalfAMinuteAgoIsRejected() {
-        // Spring's default 60 s leeway would still accept this one.
         Instant issued = TestClock.NOW.minus(Duration.ofMinutes(15)).minus(Duration.ofSeconds(30));
         String justExpired = tokenIssuedAt(Clock.fixed(issued, ZoneOffset.UTC));
 

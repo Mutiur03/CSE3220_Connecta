@@ -39,7 +39,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class WebhookEventProcessorTests {
-
     private static final String PAGE_PAYLOAD = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
             + "{\"sender\":{\"id\":\"customer-1\"},\"timestamp\":1700000000000,\"message\":{\"mid\":\"m.1\",\"text\":\"Hi\"}}]}]}";
     private static final java.time.Instant SENT_AT = java.time.Instant.ofEpochMilli(1700000000000L);
@@ -90,7 +89,6 @@ class WebhookEventProcessorTests {
         return org;
     }
 
-    /** Runs every entry of the payload through the processor, as the worker does. */
     private void process(WebhookObject object, String payload) {
         for (JsonNode entry : new ObjectMapper().readTree(payload).path("entry")) {
             processor.processEntry(object, entry);
@@ -121,7 +119,6 @@ class WebhookEventProcessorTests {
 
     @Nested
     class ViewOncePhotos {
-
         @Test
         void anEchoIsRecordedEvenWhenItsAccountIsNotConnected() {
             process(WebhookObject.INSTAGRAM, ECHO);
@@ -198,7 +195,6 @@ class WebhookEventProcessorTests {
 
     @Nested
     class Routing {
-
         @Test
         void aMessageIsDeliveredToTheOrganizationThatConnectedThePage() {
             when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage));
@@ -279,7 +275,6 @@ class WebhookEventProcessorTests {
 
     @Nested
     class Deduplication {
-
         @Test
         void aRedeliveredMessageIsNotDeliveredAgain() {
             when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage));
@@ -325,7 +320,6 @@ class WebhookEventProcessorTests {
 
     @Nested
     class WebhookHealth {
-
         @Test
         void everyRoutedConnectionRecordsWhenTheWebhookArrived() {
             when(pages.findAllByPageId("page-1")).thenReturn(List.of(acmePage, otherPage));
@@ -370,7 +364,6 @@ class WebhookEventProcessorTests {
 
     @Nested
     class EditsAndUnsends {
-
         private static final String EDIT = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\",\"messaging\":["
                 + "{\"sender\":{\"id\":\"customer-1\"},\"timestamp\":1700000000000,"
                 + "\"message_edit\":{\"mid\":\"m.1\",\"text\":\"Hi there\",\"num_edit\":1}}]}]}";

@@ -46,7 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class OutgoingMessageRecorderTests {
-
     @Mock
     ConversationRepository conversations;
 
@@ -89,7 +88,6 @@ class OutgoingMessageRecorderTests {
 
     @Nested
     class Replay {
-
         private static final String CLIENT_ID = "0b2f5c1e-1111-4222-8333-944455556666";
 
         private Message storedBy(User sender, Conversation in) {
@@ -150,7 +148,6 @@ class OutgoingMessageRecorderTests {
 
     @Nested
     class RecordQueued {
-
         @Test
         void storesTheReplyAsQueuedAndDueAtOnceWithoutAMetaId() {
             MessageResponse response = recorder.recordQueued(subject, organizationId, conversationId, "hello",

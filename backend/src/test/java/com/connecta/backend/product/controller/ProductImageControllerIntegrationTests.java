@@ -40,10 +40,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-/**
- * The product image endpoints against real PostgreSQL (Flyway runs the migrations) and the in-memory image store.
- * Each endpoint has an allowed and a denied role, plus 401 and the cross-tenant 404.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -54,7 +50,6 @@ import org.springframework.test.web.servlet.MvcResult;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductImageControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -131,7 +126,6 @@ class ProductImageControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Upload {
-
         @Test
         void anAdminUploadsAnImageAndGetsItsLocationAndMetadata() throws Exception {
             User admin = newUser();
@@ -250,7 +244,6 @@ class ProductImageControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class ListAndContent {
-
         @Test
         void aMemberListsTheImagesInUploadOrder() throws Exception {
             User admin = newUser();
@@ -330,7 +323,6 @@ class ProductImageControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class DeleteImage {
-
         @Test
         void anAdminDeletesAnImageAndItsBytesAreGone() throws Exception {
             User admin = newUser();

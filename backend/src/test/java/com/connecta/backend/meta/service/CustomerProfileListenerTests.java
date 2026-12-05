@@ -27,7 +27,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerProfileListenerTests {
-
     private static final String PIC = "https://cdn.example/p.jpg";
 
     private final UUID orgId = UUID.randomUUID();
@@ -53,7 +52,6 @@ class CustomerProfileListenerTests {
 
     @Nested
     class OnMessageReceived {
-
         @Test
         void storesNameAndPictureMetaReturns() {
             when(profiles.findNeedingRefresh(orgId, conversationId)).thenReturn(Optional.of(customer));
@@ -106,7 +104,6 @@ class CustomerProfileListenerTests {
 
     @Nested
     class OnHistoryImported {
-
         private final HistoryImportedEvent imported = new HistoryImportedEvent(orgId);
 
         @Test
@@ -146,7 +143,6 @@ class CustomerProfileListenerTests {
 
     @Nested
     class OnApplicationReady {
-
         @Test
         void refreshesAtMostTheConfiguredLimitAcrossOrganizations() {
             ProfileTarget other = new ProfileTarget(UUID.randomUUID(), UUID.randomUUID(), Channel.MESSENGER,

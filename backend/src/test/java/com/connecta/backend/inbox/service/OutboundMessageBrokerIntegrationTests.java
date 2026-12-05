@@ -58,28 +58,17 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-/**
- * The outbound queue against a real RabbitMQ and PostgreSQL, with Meta replaced by a stub: a reply sent through the
- * service is queued, published after the commit, consumed and marked SENT; replies of one conversation leave in the
- * order they were queued, also when the broker delivers a later one first, which then goes out by itself when the
- * one in front is SENT, FAILED or UNCERTAIN; a throttle delays the send and does not fail it; a connection that could
- * not be opened is retried when it falls due and the burst behind it follows in order, within seconds; an unknown
- * outcome is sent once and never again; a reply whose publish never happened (a crash between commit and publish) is
- * found by the sweeper, which is switched off here except where a test calls it. The clock is moved by hand.
- * Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.open-in-view=false",
-        // The sweeper only runs when a test calls it, so a test that passes without it shows it is not needed.
+
         "app.outbound.sweep.interval=1h",
         "app.outbound.connect-backoff=200ms,400ms",
         "app.outbound.connect-jitter=0.1"})
 @Import({StubChannelClients.class, OutboundMessageBrokerIntegrationTests.HandClock.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
-
     private static final Duration WAIT = Duration.ofSeconds(30);
     private static final int REPLIES_IN_A_ROW = 12;
 
@@ -91,10 +80,8 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
         }
     }
 
-    /** The clock of this context: starts at the fixed test instant and only moves when a test advances it. */
     @TestConfiguration(proxyBeanMethods = false)
     static class HandClock {
-
         static final MutableClock CLOCK = new MutableClock(TestClock.NOW);
 
         @Bean
@@ -215,11 +202,6 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
         ids.forEach(id -> assertEquals(MessageStatus.SENT, stored(id).getStatus()));
     }
 
-    /**
-     * The later reply reaches the consumer first and is skipped (and dropped from the broker); then the first reply
-     * is handled and ends with {@code failure} (none means a normal send). The later one must go out by itself, with
-     * the sweeper off, exactly when the first one settled.
-     */
     private void aSkippedReplyIsReleasedWhenTheOneInFrontSettles(RuntimeException failure, MessageStatus settled) {
         Instant base = HandClock.CLOCK.instant().minusSeconds(600);
         String firstBody = "first " + thread.getId();
@@ -260,11 +242,6 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
                 new ChannelDeliveryUnknownException(new IOException("read timed out")), MessageStatus.UNCERTAIN);
     }
 
-    /**
-     * Found while measuring: Meta's answer could not be stored (its id was already on another row), which left the
-     * reply SENDING for the sweeper's two minutes with every reply behind it waiting. Now it is UNCERTAIN at once,
-     * never sent again, and the reply behind it goes out, with the sweeper switched off.
-     */
     @Test
     void aReplyWhoseResultCannotBeStoredBecomesUncertainAtOnceAndDoesNotHoldBackTheNextOne() {
         Instant base = HandClock.CLOCK.instant().minusSeconds(600);
@@ -288,12 +265,6 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
         assertEquals(1, sentTexts(List.of(clashBody)).size(), "never sent again");
     }
 
-    /**
-     * The measured incident: Meta could not be reached for the first reply of a burst, and everything behind it sat
-     * QUEUED for about a minute, because the retry waited for the sweeper (backoff, then republish-after, then the
-     * next sweep). Now the retry is published when it falls due and each reply releases the next, with the sweeper
-     * switched off for this class, so the whole burst is out within seconds and in order.
-     */
     @Test
     void aBurstBehindAReplyThatCouldNotConnectIsSentInOrderWithinSecondsWithoutTheSweeper() {
         Instant base = HandClock.CLOCK.instant().minusSeconds(600);
@@ -319,12 +290,7 @@ class OutboundMessageBrokerIntegrationTests extends SharedPostgres {
         ids.stream().skip(1).forEach(id -> assertEquals(1, stored(id).getAttempts()));
     }
 
-    /**
-     * Moves the hand clock forward fast while a test runs, so a retry that the scheduler publishes after a short real
-     * wait is also due on the clock the claim reads. Time only ever moves forward.
-     */
     private static final class ClockRunning implements AutoCloseable {
-
         private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
 
         static ClockRunning start() {

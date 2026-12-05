@@ -50,16 +50,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The conversation detail endpoints with the services mocked: status codes, bodies, validation, 401 and
- * the problem details each exception maps to. ADMIN and AGENT members are allowed; a non-member (which is
- * also how another tenant reads) is 404.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class ConversationDetailControllerIntegrationTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final String base = "/api/organizations/" + orgId + "/conversations/" + conversationId;
@@ -93,7 +87,6 @@ class ConversationDetailControllerIntegrationTests {
 
     @Nested
     class GetDetail {
-
         @Test
         void anAgentGetsTheConversation() throws Exception {
             when(conversations.get(agent.getId().toString(), orgId, conversationId))
@@ -149,7 +142,6 @@ class ConversationDetailControllerIntegrationTests {
 
     @Nested
     class Messages {
-
         @Test
         void returnsOnePageWithTheDefaultPaging() throws Exception {
             MessageResponse message = new MessageResponse(UUID.randomUUID(), MessageDirection.INBOUND,
@@ -273,7 +265,6 @@ class ConversationDetailControllerIntegrationTests {
 
     @Nested
     class UpdateStatus {
-
         private MockHttpServletRequestBuilder update(User user, String body) {
             return patch(base).header(HttpHeaders.AUTHORIZATION, bearer(user))
                     .contentType(MediaType.APPLICATION_JSON).content(body);
@@ -337,7 +328,6 @@ class ConversationDetailControllerIntegrationTests {
 
     @Nested
     class ReadState {
-
         private MockHttpServletRequestBuilder mark(User user, String body) {
             return put(base + "/read-state").header(HttpHeaders.AUTHORIZATION, bearer(user))
                     .contentType(MediaType.APPLICATION_JSON).content(body);

@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class UserTests {
-
     @Test
     void emailIsTrimmedAndLowerCased() {
         User user = new User("  Jane.Doe@Example.COM ", "hash", "Jane Doe");

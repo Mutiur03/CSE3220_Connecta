@@ -40,10 +40,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** Built by hand so the real TenantAccessService and its role order run under the rules being tested. */
 @ExtendWith(MockitoExtension.class)
 class ProductCategoryServiceTests {
-
     @Mock
     ProductCategoryRepository categories;
 
@@ -74,7 +72,6 @@ class ProductCategoryServiceTests {
         return org;
     }
 
-    /** The caller holds this role in the organization. Without this call the caller is a non-member. */
     private void callerHolds(String roleName) {
         Membership mine = new Membership(organization, caller, new Role(roleName));
         TestUsers.set(mine, "id", UUID.randomUUID());
@@ -93,7 +90,6 @@ class ProductCategoryServiceTests {
 
     @Nested
     class ListCategories {
-
         @Test
         void aMemberGetsOnePageOfCategories() {
             callerHolds(Roles.AGENT);
@@ -115,7 +111,6 @@ class ProductCategoryServiceTests {
 
     @Nested
     class Get {
-
         @Test
         void aMemberGetsOneCategory() {
             callerHolds(Roles.AGENT);
@@ -144,7 +139,6 @@ class ProductCategoryServiceTests {
 
     @Nested
     class Create {
-
         @Test
         void anAdminCreatesACategoryTrimmingTheName() {
             callerHolds(Roles.ADMIN);
@@ -196,7 +190,6 @@ class ProductCategoryServiceTests {
 
     @Nested
     class Update {
-
         @Test
         void anAdminRenamesACategory() {
             callerHolds(Roles.ADMIN);
@@ -265,7 +258,6 @@ class ProductCategoryServiceTests {
 
     @Nested
     class Delete {
-
         @Test
         void anAdminDeletesACategory() {
             callerHolds(Roles.ADMIN);

@@ -35,10 +35,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Real PostgreSQL: the stock_movements table, the organization filter of the history queries, the newest-first
- * order, and the row lock taken by the product lookup. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -46,8 +42,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class StockMovementRepositoryIntegrationTests extends SharedPostgres {
-
-    /** SQLSTATE raised when NOWAIT finds the row locked by another transaction. */
     private static final String LOCK_NOT_AVAILABLE = "55P03";
 
     @Autowired
@@ -92,7 +86,6 @@ class StockMovementRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class History {
-
         @Test
         void anOrganizationSeesOnlyItsOwnMovements() {
             Organization acme = newOrganization();
@@ -152,7 +145,6 @@ class StockMovementRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class LockedProductLookup {
-
         @Test
         void returnsTheProductOnlyForItsOwnOrganization() {
             Organization acme = newOrganization();
@@ -182,7 +174,6 @@ class StockMovementRepositoryIntegrationTests extends SharedPostgres {
             selectForUpdateNoWait(hats.getId()).close();
         }
 
-        /** A second connection asks for the same row without waiting; it succeeds only when nothing holds it. */
         private Connection selectForUpdateNoWait(UUID productId) throws SQLException {
             Connection other = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
                     POSTGRES.getPassword());

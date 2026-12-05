@@ -48,15 +48,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 
-/**
- * Sending a file with the service mocked: 202 with the queued message and the attachment, ADMIN and AGENT allowed, 401,
- * a non-member and another tenant 404, and the problem detail of every refusal (400, 413, 415, 422).
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class OutgoingAttachmentControllerIntegrationTests {
-
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
 
     private final UUID orgId = UUID.randomUUID();

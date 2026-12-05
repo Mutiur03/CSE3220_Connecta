@@ -18,14 +18,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/**
- * Replaces Meta in a Spring test: one recording client per channel behind a primary {@link ChannelClientFactory}
- * and {@link AttachmentChannelClientFactory}. It records every send (text or attachment) and whether a database
- * transaction was active during it. Every attachment kind is accepted. Call {@link #reset()} first.
- */
 @TestConfiguration(proxyBeanMethods = false)
 public class StubChannelClients {
-
     private final List<Channel> sentOn = new ArrayList<>();
     private final List<Boolean> transactionActive = new ArrayList<>();
     private final List<String> attachmentUrls = new ArrayList<>();
@@ -59,17 +53,14 @@ public class StubChannelClients {
         nextExternalId = null;
     }
 
-    /** The next send throws this instead of answering, as Meta's refusal or a lost answer would. */
     public synchronized void failNextWith(RuntimeException failure) {
         nextFailure = failure;
     }
 
-    /** The next send of exactly this text throws the failure, whatever else is sent meanwhile. */
     public synchronized void failSendOf(String text, RuntimeException failure) {
         failuresByText.put(text, failure);
     }
 
-    /** The next successful send answers with this Meta message id instead of a fresh one. */
     public synchronized void answerNextSendWithId(String externalId) {
         nextExternalId = externalId;
     }
@@ -78,23 +69,19 @@ public class StubChannelClients {
         return sentOn.size();
     }
 
-    /** Whether each send ran inside a database transaction, oldest first. */
     public synchronized List<Boolean> transactionDuringSends() {
         return List.copyOf(transactionActive);
     }
 
-    /** The text of each text message sent, oldest first. */
     public synchronized List<String> texts() {
         return List.copyOf(texts);
     }
 
-    /** The file URL of each attachment sent, oldest first. */
     public synchronized List<String> attachmentUrls() {
         return List.copyOf(attachmentUrls);
     }
 
     private final class RecordingClient implements ChannelClient, AttachmentChannelClient {
-
         private final Channel channel;
 
         RecordingClient(Channel channel) {
@@ -108,7 +95,6 @@ public class StubChannelClients {
 
         @Override
         public void requireSendable(Conversation conversation) {
-            // The stub is always connected.
         }
 
         @Override

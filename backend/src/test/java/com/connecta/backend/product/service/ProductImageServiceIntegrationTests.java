@@ -38,10 +38,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-/**
- * Two uploads racing for the last image slot of one product, on real PostgreSQL. The first upload holds the product
- * row lock while its object is being stored; the second must wait for that lock, then see the committed image.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -50,7 +46,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductImageServiceIntegrationTests extends SharedPostgres {
-
     private static final long TIMEOUT_SECONDS = 10;
     private static final long PARKED_WINDOW_SECONDS = 2;
 
@@ -101,8 +96,7 @@ class ProductImageServiceIntegrationTests extends SharedPostgres {
             Future<String> first = pool.submit(() -> upload(subject, org.getId(), shoes.getId()));
             assertTrue(storing.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "first upload never reached storage");
             Future<String> second = pool.submit(() -> upload(subject, org.getId(), shoes.getId()));
-            // With the lock the second upload is parked until the first commits, so it cannot finish in this window.
-            // Without the lock it counts zero images and finishes at once while the first is still storing.
+
             boolean finishedWhileFirstStores = finishesWithin(second, PARKED_WINDOW_SECONDS);
             release.countDown();
             assertFalse(finishedWhileFirstStores, "second upload ran while the first still held the product lock");
@@ -116,7 +110,6 @@ class ProductImageServiceIntegrationTests extends SharedPostgres {
         }
     }
 
-    /** True when the task ends within the window; a task still running at the end of it is parked on the lock. */
     private boolean finishesWithin(Future<String> task, long seconds) throws InterruptedException {
         try {
             task.get(seconds, TimeUnit.SECONDS);
@@ -128,7 +121,6 @@ class ProductImageServiceIntegrationTests extends SharedPostgres {
         }
     }
 
-    /** Returns "stored" or "limit" so the test can compare outcomes without catching exceptions on the pool. */
     private String upload(String subject, UUID organizationId, UUID productId) {
         try {
             service.upload(subject, organizationId, productId, "image/png", ProductImageSamples.PNG);

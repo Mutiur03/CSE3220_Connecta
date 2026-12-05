@@ -26,7 +26,6 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
 @ExtendWith(MockitoExtension.class)
 class TenantAccessServiceTests {
-
     private static final UUID ORGANIZATION = UUID.randomUUID();
     private static final UUID USER = UUID.randomUUID();
 
@@ -57,7 +56,6 @@ class TenantAccessServiceTests {
 
     @Nested
     class RequireMembership {
-
         @Test
         void returnsTheMembershipOfAMember() {
             Membership held = membership(Roles.AGENT);
@@ -85,7 +83,6 @@ class TenantAccessServiceTests {
 
     @Nested
     class RequireRole {
-
         @Test
         void allowsTheExactRequiredRole() {
             memberOf(Roles.ADMIN);
@@ -118,7 +115,6 @@ class TenantAccessServiceTests {
 
     @Nested
     class HasAtLeast {
-
         @ParameterizedTest(name = "{0} at least {1} = {2}")
         @CsvSource({
             "OWNER, OWNER, true",

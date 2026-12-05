@@ -18,13 +18,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class WebhookEventQueueTests {
-
     private final MetaWebhookEventRepository events = mock(MetaWebhookEventRepository.class);
     private final WebhookEventQueue queue = new WebhookEventQueue(events);
 
     @Nested
     class Claim {
-
         private final UUID id = UUID.randomUUID();
         private final Instant retryBefore = TestClock.NOW.minusSeconds(60);
 
@@ -50,7 +48,6 @@ class WebhookEventQueueTests {
 
     @Nested
     class Sweep {
-
         @Test
         void listsPendingEventsUntouchedSinceTheCutoff() {
             UUID id = UUID.randomUUID();
@@ -63,7 +60,6 @@ class WebhookEventQueueTests {
 
     @Nested
     class Purge {
-
         @Test
         void removesExpiredProcessedAndFailedEventsAndCountsBoth() {
             Instant processedBefore = TestClock.NOW.minusSeconds(100);
@@ -77,7 +73,6 @@ class WebhookEventQueueTests {
 
     @Nested
     class Finish {
-
         @Test
         void aProcessedEventIsMarkedProcessed() {
             UUID id = UUID.randomUUID();

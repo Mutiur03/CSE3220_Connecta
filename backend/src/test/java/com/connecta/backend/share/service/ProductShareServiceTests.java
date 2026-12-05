@@ -40,7 +40,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ProductShareServiceTests {
-
     private static final String SUBJECT = UUID.randomUUID().toString();
     private static final String TEXT = "Desk Lamp";
     private final UUID orgId = UUID.randomUUID();
@@ -89,7 +88,6 @@ class ProductShareServiceTests {
 
     @Nested
     class Sending {
-
         @Test
         void sendsTheImageThenTheText() {
             when(channel.supports(AttachmentKind.IMAGE)).thenReturn(true);
@@ -124,7 +122,6 @@ class ProductShareServiceTests {
 
     @Nested
     class ImageFailure {
-
         @Test
         void aRefusedImageStillSendsTheText() {
             when(channel.supports(AttachmentKind.IMAGE)).thenReturn(true);
@@ -139,7 +136,6 @@ class ProductShareServiceTests {
 
     @Nested
     class TextFailure {
-
         @Test
         void aRefusedTextPropagates() {
             when(channel.supports(AttachmentKind.IMAGE)).thenReturn(false);
@@ -152,7 +148,6 @@ class ProductShareServiceTests {
 
     @Nested
     class Scoping {
-
         @Test
         void aForeignProductSendsNothing() {
             when(products.get(SUBJECT, orgId, productId)).thenThrow(new ProductNotFoundException());

@@ -35,7 +35,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class SetupServiceTests {
-
     private static final RegisterRequest REQUEST = new RegisterRequest(" Boss@Example.com ", "correct-password", "Boss");
 
     @Mock
@@ -60,7 +59,6 @@ class SetupServiceTests {
 
     @Nested
     class Status {
-
         @Test
         void setupIsRequiredUntilAnOwnerExists() {
             when(users.ownerExists()).thenReturn(false);
@@ -78,7 +76,6 @@ class SetupServiceTests {
 
     @Nested
     class CompleteSetup {
-
         @Test
         void createsTheOwnerWithAHashedPasswordAndClaimsTheSetupRow() {
             when(users.ownerExists()).thenReturn(false);

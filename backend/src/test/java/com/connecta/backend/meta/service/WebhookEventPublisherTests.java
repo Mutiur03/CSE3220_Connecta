@@ -18,7 +18,6 @@ import org.springframework.amqp.rabbit.core.RabbitOperations;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 class WebhookEventPublisherTests {
-
     private final UUID eventId = UUID.randomUUID();
     private RabbitTemplate rabbit;
     private RabbitOperations operations;
@@ -31,7 +30,6 @@ class WebhookEventPublisherTests {
         publisher = new WebhookEventPublisher(rabbit);
     }
 
-    /** Runs the callback given to {@code invoke} against the mocked channel operations, as the template would. */
     @SuppressWarnings("unchecked")
     private void invokeRunsTheCallback() {
         when(rabbit.invoke(any(RabbitOperations.OperationsCallback.class))).thenAnswer(call -> {
@@ -42,7 +40,6 @@ class WebhookEventPublisherTests {
 
     @Nested
     class Publish {
-
         @Test
         void sendsOnlyTheEventIdToTheQueueAndWaitsForTheBrokerConfirm() {
             invokeRunsTheCallback();
@@ -64,7 +61,6 @@ class WebhookEventPublisherTests {
 
     @Nested
     class AfterCommit {
-
         @Test
         void aStoredEventIsPublishedWithItsId() {
             invokeRunsTheCallback();

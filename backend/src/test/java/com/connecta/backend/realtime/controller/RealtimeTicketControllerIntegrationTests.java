@@ -26,12 +26,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** The ticket endpoint: any member (ADMIN or AGENT) gets 201; no token is 401; a non-member is 404. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class RealtimeTicketControllerIntegrationTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final String url = "/api/organizations/" + orgId + "/realtime/tickets";
     private final User agent = TestUsers.user("agent@example.com", Roles.AGENT);

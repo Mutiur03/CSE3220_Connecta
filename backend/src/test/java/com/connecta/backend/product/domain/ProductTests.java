@@ -11,12 +11,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ProductTests {
-
     private static final Organization ORG = new Organization("Org", "org");
 
     @Nested
     class Construction {
-
         @Test
         void trimsTheNameAndAllowsNoCategory() {
             Product product = new Product(ORG, null, "  Running shoe ", "Light");
@@ -38,7 +36,6 @@ class ProductTests {
 
     @Nested
     class ChangeCategory {
-
         @Test
         void movesToAnotherCategoryAndCanBeUncategorized() {
             ProductCategory shoes = new ProductCategory(ORG, "Shoes", null);
@@ -55,7 +52,6 @@ class ProductTests {
 
     @Nested
     class Update {
-
         @Test
         void replacesNameAndDescriptionAndTrimsTheName() {
             Product product = new Product(ORG, null, "Shoe", null);
@@ -89,7 +85,6 @@ class ProductTests {
 
     @Nested
     class InventoryFields {
-
         @Test
         void theShortConstructorStartsWithNoSkuZeroPriceAndNoStock() {
             Product product = new Product(ORG, null, "Shoe", null);
@@ -121,7 +116,6 @@ class ProductTests {
 
     @Nested
     class ApplyMovement {
-
         private Product withStock(int stock) {
             Product product = new Product(ORG, null, "Shoe", null);
             TestUsers.set(product, "stockQuantity", stock);

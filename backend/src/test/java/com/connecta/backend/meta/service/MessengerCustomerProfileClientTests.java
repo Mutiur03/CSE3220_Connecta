@@ -34,7 +34,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class MessengerCustomerProfileClientTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String URL = "https://graph.facebook.com/v27.0/psid-1?fields=name,profile_pic";
 
@@ -72,7 +71,6 @@ class MessengerCustomerProfileClientTests {
 
     @Nested
     class Fetching {
-
         @BeforeEach
         void linkedPage() {
             when(pages.findByIdAndOrganizationId(pageRowId, organizationId)).thenReturn(Optional.of(page));
@@ -172,7 +170,6 @@ class MessengerCustomerProfileClientTests {
 
     @Nested
     class FindingThePage {
-
         @Test
         void aLinkedPageOfAnotherOrganizationIsNotConnected() {
             when(pages.findByIdAndOrganizationId(pageRowId, organizationId)).thenReturn(Optional.empty());

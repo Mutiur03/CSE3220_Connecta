@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class WebhookEventRetentionJobTests {
-
     private static final MetaWebhookWorkerProperties PROPERTIES = MetaWebhookWorkerProperties.defaults();
 
     private final InMemoryLocks locks = new InMemoryLocks();
@@ -31,7 +30,6 @@ class WebhookEventRetentionJobTests {
 
     @Nested
     class Purging {
-
         @Test
         void deletesProcessedEventsAfterTheirRetentionAndFailedOnesAfterTheirs() {
             when(queue.purge(any(), any())).thenReturn(4);
@@ -50,7 +48,6 @@ class WebhookEventRetentionJobTests {
 
     @Nested
     class Scheduling {
-
         @Test
         void aRunOnAnotherInstanceHoldingTheLockDeletesNothing() {
             locks.holdElsewhere(WebhookEventRetentionJob.LOCK);

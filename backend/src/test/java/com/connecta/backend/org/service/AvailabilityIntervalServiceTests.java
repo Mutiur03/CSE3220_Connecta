@@ -29,7 +29,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class AvailabilityIntervalServiceTests {
-
     private static final Instant EARLIER = TestClock.NOW.minusSeconds(3600);
 
     @Mock
@@ -58,7 +57,6 @@ class AvailabilityIntervalServiceTests {
 
     @Nested
     class Open {
-
         @Test
         void startsAnIntervalAtTheClockInstant() {
             openIntervalExists(null);
@@ -84,7 +82,6 @@ class AvailabilityIntervalServiceTests {
 
     @Nested
     class Close {
-
         @Test
         void endsTheOpenIntervalAtTheGivenInstant() {
             AvailabilityInterval open = new AvailabilityInterval(member, EARLIER);
@@ -108,7 +105,6 @@ class AvailabilityIntervalServiceTests {
 
     @Nested
     class CloseAllForUser {
-
         @Test
         void endsEveryOpenIntervalOfTheUser() {
             UUID userId = UUID.randomUUID();
@@ -135,7 +131,6 @@ class AvailabilityIntervalServiceTests {
 
     @Nested
     class CloseAllStale {
-
         @Test
         void endsEveryOpenIntervalAtItsLastSighting() {
             service.closeAllStale();
@@ -146,7 +141,6 @@ class AvailabilityIntervalServiceTests {
 
     @Nested
     class Heartbeat {
-
         @Test
         void stampsTheGivenMembersWithTheCurrentTimeInOneCall() {
             List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID());

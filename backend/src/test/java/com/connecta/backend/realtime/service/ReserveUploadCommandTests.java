@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class ReserveUploadCommandTests {
-
     private final ConversationDetailService conversations = mock(ConversationDetailService.class);
     private final PendingUploads uploads = new PendingUploads(Clock.systemUTC());
     private final RealtimeGrant grant = new RealtimeGrant(UUID.randomUUID(), UUID.randomUUID(), Instant.now());

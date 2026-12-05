@@ -27,12 +27,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-/**
- * The hybrid queue against a real RabbitMQ and PostgreSQL: a published event id reaches the consumer and the stored
- * event is processed, and the sweeper publishes again an event whose message never reached the broker. The events
- * name a Page no organization connected, so processing routes nothing and only the event state changes. Skipped
- * without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -40,7 +34,6 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class WebhookEventBrokerIntegrationTests extends SharedPostgres {
-
     private static final Duration WAIT = Duration.ofSeconds(30);
     private static final String UNROUTED = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-nobody-connected\"}]}";
 

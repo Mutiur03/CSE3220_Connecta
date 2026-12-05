@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class DailyAvailabilityTests {
-
     private static final LocalDate FROM = LocalDate.parse("2026-11-10");
     private static final Instant NOW = Instant.parse("2026-11-15T12:00:00Z");
     private static final long HOUR = 3600;
@@ -21,7 +20,6 @@ class DailyAvailabilityTests {
 
     @Nested
     class Closed {
-
         @Test
         void insideOneDayCountsItsDuration() {
             assertArrayEquals(new long[] {0, 2 * HOUR, 0},
@@ -61,7 +59,6 @@ class DailyAvailabilityTests {
 
     @Nested
     class Open {
-
         @Test
         void countsUpToNowAndNeverTheFuture() {
             assertArrayEquals(new long[] {0, 0, 0, 0, 2 * HOUR, 12 * HOUR, 0},

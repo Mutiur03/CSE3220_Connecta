@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class OAuthStateSignerTests {
-
     private static final Instant NOW = Instant.parse("2026-11-22T12:00:00Z");
     private static final UUID ORG = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID USER = UUID.fromString("22222222-2222-2222-2222-222222222222");
@@ -20,7 +19,6 @@ class OAuthStateSignerTests {
 
     @Nested
     class Verify {
-
         @Test
         void aFreshStateNamesTheOrganizationAndAdminItWasIssuedFor() {
             String state = signer.issue(ORG, USER, NOW);
@@ -64,7 +62,6 @@ class OAuthStateSignerTests {
 
     @Nested
     class Issue {
-
         @Test
         void expiresAfterTheTimeToLive() {
             assertEquals(Duration.ofMinutes(10), OAuthStateSigner.STATE_TTL);
@@ -84,7 +81,6 @@ class OAuthStateSignerTests {
 
     @Nested
     class OrganizationOf {
-
         @Test
         void readsTheOrganizationANamedStateNamesWithoutCheckingItsSignature() {
             UUID org = UUID.randomUUID();

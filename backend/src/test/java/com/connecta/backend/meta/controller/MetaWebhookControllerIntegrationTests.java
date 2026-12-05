@@ -26,11 +26,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * Meta's webhook endpoints against real PostgreSQL. The subscription check (GET) and the signed delivery (POST) are
- * both public, so the tests cover the checks themselves: wrong token, missing or bad signature, malformed body,
- * and that only verified events are stored. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -39,7 +34,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MetaWebhookControllerIntegrationTests extends SharedPostgres {
-
     private static final String PATH = "/api/meta/webhooks";
     private static final String SIGNATURE = "X-Hub-Signature-256";
     private static final String PAGE_BODY = "{\"object\":\"page\",\"entry\":[{\"id\":\"42\"}]}";
@@ -68,7 +62,6 @@ class MetaWebhookControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Subscribe {
-
         @Test
         void returnsTheChallengeWhenTheVerifyTokenMatches() throws Exception {
             mvc.perform(get(PATH).param("hub.mode", "subscribe")
@@ -96,7 +89,6 @@ class MetaWebhookControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Deliver {
-
         @Test
         void aSignedPageEventIsStoredAsReceived() throws Exception {
             long before = events.count();

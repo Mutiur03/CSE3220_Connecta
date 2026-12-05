@@ -27,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class DisappearingPhotoServiceTests {
-
     private MessageRepository messages;
     private MessageAttachmentRepository attachments;
     private StoredFileService files;

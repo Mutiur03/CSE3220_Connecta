@@ -55,11 +55,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/**
- * The history import and its startup catch-up on real PostgreSQL (Flyway runs, including the history_imported_at
- * column). The Meta boundary is stubbed, so nothing leaves the test. Each test uses its own organization.
- * Skipped without Docker.
- */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
@@ -70,7 +65,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 @RecordApplicationEvents
 class HistoryImportIntegrationTests {
-
     private static final long RACE_WAIT_SECONDS = 20;
 
     @Container
@@ -86,7 +80,6 @@ class HistoryImportIntegrationTests {
     @MockitoBean
     ConversationHistoryClientFactory clients;
 
-    /** Media copies fail as a network error would, so attachments stay pending with their Meta source. */
     @MockitoBean
     MediaDownloader downloader;
 
@@ -397,7 +390,7 @@ class HistoryImportIntegrationTests {
         stubHistory(conversation);
         CountDownLatch written = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        // The webhook has stored the first message (and its customer and conversation) but not committed yet.
+
         CompletableFuture<Void> webhook = CompletableFuture.runAsync(() ->
                 new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                     inbox.receive(page, raced);

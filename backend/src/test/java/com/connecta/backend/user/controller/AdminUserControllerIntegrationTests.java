@@ -36,9 +36,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.socket.WebSocketSession;
 
-/**
- * /api/admin/users against real PostgreSQL: OWNER only. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -47,7 +44,6 @@ import org.springframework.web.socket.WebSocketSession;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AdminUserControllerIntegrationTests extends SharedPostgres {
-
     private static final String PATH = "/api/admin/users";
     private static final String AUTH = "Authorization";
 

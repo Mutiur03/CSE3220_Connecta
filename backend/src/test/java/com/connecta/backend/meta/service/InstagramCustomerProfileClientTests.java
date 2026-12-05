@@ -33,7 +33,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class InstagramCustomerProfileClientTests {
-
     private static final String KEY = "dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE=";
     private static final String URL = "https://graph.instagram.com/v27.0/igsid-1?fields=name,username,profile_pic";
 
@@ -75,7 +74,6 @@ class InstagramCustomerProfileClientTests {
 
     @Nested
     class Fetching {
-
         @BeforeEach
         void linkedAccount() {
             when(accounts.findByIdAndOrganizationId(accountRowId, organizationId)).thenReturn(Optional.of(account));
@@ -160,7 +158,6 @@ class InstagramCustomerProfileClientTests {
 
     @Nested
     class FindingTheAccount {
-
         @Test
         void aLinkedAccountOfAnotherOrganizationIsNotConnected() {
             when(accounts.findByIdAndOrganizationId(accountRowId, organizationId)).thenReturn(Optional.empty());

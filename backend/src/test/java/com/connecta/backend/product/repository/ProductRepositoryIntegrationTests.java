@@ -28,10 +28,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * Real PostgreSQL: the product table, its optional category link and the same-organization
- * foreign key are enforced by the database. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -39,7 +35,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductRepositoryIntegrationTests extends SharedPostgres {
-
     @Autowired
     OrganizationRepository organizations;
 
@@ -52,7 +47,6 @@ class ProductRepositoryIntegrationTests extends SharedPostgres {
     @Autowired
     JdbcTemplate jdbc;
 
-    /** Stock has no public mutator yet (stock movements come later), so tests set the column directly. */
     private Product withStock(Product product, int stock) {
         jdbc.update("UPDATE products SET stock_quantity = ? WHERE id = ?", stock, product.getId());
         return product;
@@ -76,7 +70,6 @@ class ProductRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class CategoryLink {
-
         @Test
         void aProductCanBeUncategorized() {
             Organization org = newOrganization();
@@ -115,7 +108,6 @@ class ProductRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class TenantScope {
-
         @Test
         void lookupByIdReturnsNothingForAnotherOrganization() {
             Organization mine = newOrganization();
@@ -156,7 +148,6 @@ class ProductRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class Constraints {
-
         @Test
         void nameIsUniqueWithinOneOrganizationOnly() {
             Organization mine = newOrganization();
@@ -181,7 +172,6 @@ class ProductRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class InventoryColumns {
-
         @Test
         void aSkuIsUniqueInOneOrganizationIgnoringCaseButNotAcrossOrganizations() {
             Organization mine = newOrganization();
@@ -238,7 +228,6 @@ class ProductRepositoryIntegrationTests extends SharedPostgres {
 
     @Nested
     class Filters {
-
         @Test
         void textMatchesNameOrSkuIgnoringCase() {
             Organization org = newOrganization();

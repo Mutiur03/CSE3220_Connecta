@@ -52,10 +52,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
-/** Built by hand so the real TenantAccessService and its role order run under the rules being tested. */
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTests {
-
     @Mock
     ProductRepository products;
 
@@ -95,7 +93,6 @@ class ProductServiceTests {
         return org;
     }
 
-    /** The caller holds this role in the organization. */
     private void callerIs(String roleName) {
         Membership membership = new Membership(organization, caller, new Role(roleName));
         TestUsers.set(membership, "id", UUID.randomUUID());
@@ -127,7 +124,6 @@ class ProductServiceTests {
 
     @Nested
     class ListProducts {
-
         private final ProductFilter noFilter = new ProductFilter(null, null, null);
 
         @Test
@@ -194,7 +190,6 @@ class ProductServiceTests {
 
     @Nested
     class GetProduct {
-
         @Test
         void aMemberGetsOneProduct() {
             callerIs(Roles.AGENT);
@@ -227,7 +222,6 @@ class ProductServiceTests {
 
     @Nested
     class CreateProduct {
-
         @Test
         void anAdminCreatesAProductWithoutACategory() {
             callerIs(Roles.ADMIN);
@@ -343,7 +337,6 @@ class ProductServiceTests {
 
     @Nested
     class UpdateProduct {
-
         @Test
         void anAdminRenamesAndMovesAProduct() {
             callerIs(Roles.ADMIN);
@@ -469,7 +462,6 @@ class ProductServiceTests {
 
     @Nested
     class DeleteProduct {
-
         @Test
         void anAdminDeletesAProduct() {
             callerIs(Roles.ADMIN);

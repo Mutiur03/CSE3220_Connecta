@@ -29,13 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/**
- * The callbacks answer with a redirect to the web app, never JSON. Standalone MockMvc: no database or context.
- * Success goes to the Integrations page; each failure goes there with a metaError code, or to /organizations when
- * the state names no organization.
- */
 class MetaCallbackExceptionHandlerTests {
-
     private static final String BASE = "http://localhost:3000";
     private static final String CALLBACK = MetaAuthorizationService.CALLBACK_PATH;
     private static final String SECRET = "app-secret";
@@ -51,7 +45,6 @@ class MetaCallbackExceptionHandlerTests {
     private final UUID organizationId = UUID.randomUUID();
     private final User admin = TestUsers.user("admin@example.com");
 
-    /** A state that names the organization, signed as the app would. */
     private String stateFor() {
         return signer.issue(organizationId, admin.getId(), TestClock.NOW);
     }
@@ -66,7 +59,6 @@ class MetaCallbackExceptionHandlerTests {
 
     @Nested
     class Success {
-
         @Test
         void aConnectedAdminIsSentBackToTheIntegrationsPage() throws Exception {
             Organization acme = new Organization("Acme", "acme");
@@ -82,7 +74,6 @@ class MetaCallbackExceptionHandlerTests {
 
     @Nested
     class Failures {
-
         @Test
         void aNotConfiguredServerReturnsWithAnErrorCode() throws Exception {
             when(service.completeAuthorization(anyString(), anyString())).thenThrow(new MetaNotConfiguredException());

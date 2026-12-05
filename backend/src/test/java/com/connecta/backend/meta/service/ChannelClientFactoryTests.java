@@ -10,7 +10,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ChannelClientFactoryTests {
-
     private static ChannelClient client(Channel channel) {
         ChannelClient client = mock(ChannelClient.class);
         when(client.channel()).thenReturn(channel);

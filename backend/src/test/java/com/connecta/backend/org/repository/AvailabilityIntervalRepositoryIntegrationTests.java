@@ -23,7 +23,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Real PostgreSQL: the one-open-interval index, the open lookups and tenant scoping. Skipped without Docker. */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -31,7 +30,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class AvailabilityIntervalRepositoryIntegrationTests extends SharedPostgres {
-
     private static final Instant START = Instant.parse("2026-11-15T10:00:00Z");
 
     @Autowired

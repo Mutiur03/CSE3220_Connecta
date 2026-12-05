@@ -32,7 +32,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class InboxRealtimeListenerTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final UUID messageId = UUID.randomUUID();
@@ -54,7 +53,6 @@ class InboxRealtimeListenerTests {
 
     @Nested
     class OnMessageReceived {
-
         @Test
         void broadcastsTheEnvelopeToTheEventsOrganization() {
             when(messages.find(orgId, messageId)).thenReturn(Optional.of(message));
@@ -97,7 +95,6 @@ class InboxRealtimeListenerTests {
 
     @Nested
     class OnHistoryImported {
-
         @Test
         void broadcastsOneRefreshToTheOrganization() {
             listener().onHistoryImported(new com.connecta.backend.inbox.service.HistoryImportedEvent(orgId));
@@ -118,7 +115,6 @@ class InboxRealtimeListenerTests {
 
     @Nested
     class OnMessageStatusChanged {
-
         @Test
         void aMessageMoveCarriesTheMessageAndItsNewStatus() {
             listener().onMessageStatusChanged(
@@ -164,7 +160,6 @@ class InboxRealtimeListenerTests {
 
     @Nested
     class OnAttachmentMirrored {
-
         @Test
         void tellsOpenThreadsOfTheConversationToReloadWithTheExistingRefreshType() {
             listener().onAttachmentMirrored(
@@ -188,7 +183,6 @@ class InboxRealtimeListenerTests {
 
     @Nested
     class OnConversationUpdated {
-
         @Test
         void tellsTheOrganizationsInboxesWhichConversationChanged() {
             listener().onConversationUpdated(
@@ -212,7 +206,6 @@ class InboxRealtimeListenerTests {
 
     @Nested
     class OnAssignmentChanged {
-
         private final UUID membershipId = UUID.randomUUID();
 
         @Test

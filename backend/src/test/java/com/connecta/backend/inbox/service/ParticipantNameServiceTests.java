@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class ParticipantNameServiceTests {
-
     private final ParticipantRepository participants = mock(ParticipantRepository.class);
     private final ParticipantNameService service = new ParticipantNameService(participants);
     private final UUID organizationId = UUID.randomUUID();

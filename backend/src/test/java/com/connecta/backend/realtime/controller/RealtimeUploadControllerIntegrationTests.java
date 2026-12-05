@@ -16,12 +16,10 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
-/** The upload slot endpoint: public, the slot id is the credential; a slot takes one file, anything else is 404. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class RealtimeUploadControllerIntegrationTests {
-
     private final MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[] {1, 2});
 
     @Autowired

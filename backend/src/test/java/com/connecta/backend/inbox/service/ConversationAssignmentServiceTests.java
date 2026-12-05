@@ -53,7 +53,6 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 
 @ExtendWith(MockitoExtension.class)
 class ConversationAssignmentServiceTests {
-
     @Mock
     ConversationRepository conversations;
 
@@ -121,7 +120,6 @@ class ConversationAssignmentServiceTests {
 
     @Nested
     class Assign {
-
         @Test
         void assignsAnUnassignedConversationAndSavesManualHistory() {
             callerHolds(Roles.ADMIN);
@@ -248,7 +246,6 @@ class ConversationAssignmentServiceTests {
 
     @Nested
     class ListHistory {
-
         @Test
         void returnsAPageNewestFirstScopedByOrganization() {
             callerHolds(Roles.ADMIN);

@@ -41,11 +41,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * GET /api/organizations/{id}/conversations against real PostgreSQL (Flyway runs the migrations): body shape,
- * both channels in one list, filters, paging validation, allowed roles (ADMIN, AGENT), 401, and the 404 for a
- * non-member and for another tenant's conversations. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -54,7 +49,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ConversationListControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
 
     @Autowired
@@ -112,7 +106,6 @@ class ConversationListControllerIntegrationTests extends SharedPostgres {
         return memberships.saveAndFlush(new Membership(organization, user, role(roleName)));
     }
 
-    /** A conversation with one customer and one inbound message, last active at the given time. */
     private Conversation conversation(Organization organization, Channel channel, String customer, String text,
             Instant at) {
         Participant participant = participants.saveAndFlush(
@@ -127,7 +120,6 @@ class ConversationListControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Listing {
-
         @Test
         void theSummaryCarriesTheStoredPictureAndNullWhenThereIsNone() throws Exception {
             User agent = newUser();
@@ -262,7 +254,6 @@ class ConversationListControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Assignees {
-
         private Conversation assign(Conversation conversation, Membership member) {
             conversation.assignTo(member, null, AssignmentSource.MANUAL);
             return conversations.saveAndFlush(conversation);
@@ -367,7 +358,6 @@ class ConversationListControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Rejections {
-
         @Test
         void anUnknownChannelIsBadRequest() throws Exception {
             User agent = newUser();
@@ -446,7 +436,6 @@ class ConversationListControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class UnreadCount {
-
         @Test
         void countsOnlyUnreadConversationsOfThatOrganization() throws Exception {
             User agent = newUser();

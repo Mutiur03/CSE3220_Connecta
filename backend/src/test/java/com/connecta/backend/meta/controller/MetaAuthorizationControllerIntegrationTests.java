@@ -46,22 +46,16 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * The Meta connection endpoints against real PostgreSQL (Flyway runs the migrations). Meta's own API is replaced
- * by a mock, so no request leaves the test. Covers the role rules (401, 403, cross-tenant 404), the stored token
- * being encrypted, and the callback's state checks. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.open-in-view=false",
-        // A test-only key, set here so this test does not depend on the shared test properties.
+
         "app.meta.token-encryption-key=dGVzdC1vbmx5LW1ldGEtdG9rZW4ta2V5LTAwMDAwMDE="})
 @AutoConfigureMockMvc
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class MetaAuthorizationControllerIntegrationTests extends SharedPostgres {
-
     private static final String AUTH = "Authorization";
     private static final String DIALOG_URL = "https://www.facebook.com/v27.0/dialog/oauth?state=x";
 
@@ -118,7 +112,6 @@ class MetaAuthorizationControllerIntegrationTests extends SharedPostgres {
         return TestTokens.bearer(jwtProperties, user);
     }
 
-    /** An organization with an ADMIN member (global ADMIN) and an AGENT member (global AGENT). */
     private record Seeded(Organization acme, User admin, User agent) {
     }
 
@@ -133,7 +126,6 @@ class MetaAuthorizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Start {
-
         @Test
         void anAdminGetsTheMetaLoginUrl() throws Exception {
             Seeded s = seedAcme();
@@ -192,7 +184,6 @@ class MetaAuthorizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Status {
-
         @Test
         void anOrganizationThatNeverConnectedReportsNotConnected() throws Exception {
             Seeded s = seedAcme();
@@ -213,7 +204,6 @@ class MetaAuthorizationControllerIntegrationTests extends SharedPostgres {
 
     @Nested
     class Callback {
-
         private static final String CALLBACK = MetaAuthorizationService.CALLBACK_PATH;
         private static final String FRONTEND = "http://localhost:3000";
 

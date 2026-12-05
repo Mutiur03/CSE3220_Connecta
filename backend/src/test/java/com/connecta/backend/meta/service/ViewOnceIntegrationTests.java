@@ -21,11 +21,6 @@ import org.springframework.test.context.ContextConfiguration;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * View-once photos end to end on real PostgreSQL with the switch on (Flyway creates meta_view_once_marks): the echo
- * before the photo, and the photo before the echo. In both orders the stored message is the note and no attachment
- * row remains. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -34,7 +29,6 @@ import tools.jackson.databind.ObjectMapper;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ViewOnceIntegrationTests extends SharedPostgres {
-
     @Autowired
     WebhookEventProcessor processor;
 

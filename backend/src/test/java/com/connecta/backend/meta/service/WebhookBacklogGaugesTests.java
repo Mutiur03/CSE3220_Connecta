@@ -14,7 +14,6 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class WebhookBacklogGaugesTests {
-
     private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
 
     private final MetaWebhookEventRepository events = mock(MetaWebhookEventRepository.class);

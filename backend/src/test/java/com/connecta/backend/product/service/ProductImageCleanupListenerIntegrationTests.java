@@ -33,10 +33,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * The stored object of a deleted product is removed only once the delete has committed. Real PostgreSQL, so a
- * rollback is a real rollback.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -44,7 +40,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProductImageCleanupListenerIntegrationTests extends SharedPostgres {
-
     @MockitoBean
     ProductImageStorage storage;
 

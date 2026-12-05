@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @MockRepositories
 @AutoConfigureMockMvc
 class SecurityConfigIntegrationTests {
-
     private static final String ALLOWED_ORIGIN = "http://localhost:3000";
 
     @Autowired
@@ -34,7 +33,6 @@ class SecurityConfigIntegrationTests {
 
     @Nested
     class Access {
-
         @Test
         void healthIsPublic() throws Exception {
             mvc.perform(get("/actuator/health"))
@@ -62,7 +60,6 @@ class SecurityConfigIntegrationTests {
 
     @Nested
     class BearerAuthentication {
-
         private static final String PROTECTED = "/api/test/protected";
         private final User user = TestUsers.user("jane@example.com", Roles.AGENT);
 
@@ -127,7 +124,6 @@ class SecurityConfigIntegrationTests {
 
     @Nested
     class RoleAuthorization {
-
         private String as(String... roles) {
             return TestTokens.bearer(jwtProperties, TestUsers.user("jane@example.com", roles));
         }
@@ -195,7 +191,6 @@ class SecurityConfigIntegrationTests {
 
     @Nested
     class ActuatorMetrics {
-
         private String as(String role) {
             return TestTokens.bearer(jwtProperties, TestUsers.user("jane@example.com", role));
         }
@@ -216,7 +211,6 @@ class SecurityConfigIntegrationTests {
 
         @Test
         void prometheusAcceptsTheScrapeTokenButMetricsDoNot() throws Exception {
-            // Tests have no Prometheus registry, so an allowed request ends in 404, not in the 401/403 of security.
             mvc.perform(get("/actuator/prometheus").header("X-Scrape-Token", "test-scrape-token"))
                     .andExpect(status().isNotFound());
             mvc.perform(get("/actuator/prometheus").header("X-Scrape-Token", "wrong"))
@@ -228,7 +222,6 @@ class SecurityConfigIntegrationTests {
 
     @Nested
     class Cors {
-
         @Test
         void allowedOriginGetsCorsHeaders() throws Exception {
             mvc.perform(get("/actuator/health").header("Origin", ALLOWED_ORIGIN))

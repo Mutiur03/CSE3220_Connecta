@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class PendingUploadsTests {
-
     private static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
 
     private final UUID org = UUID.randomUUID();
@@ -29,7 +28,6 @@ class PendingUploadsTests {
             MessageStatus.QUEUED, null, "[Photo]", NOW, user, "Agent", List.of());
     private final List<AttachmentUpload> sends = new ArrayList<>();
 
-    /** A clock the test moves forward. */
     private Instant now = NOW;
     private final Clock clock = new Clock() {
         @Override
@@ -60,7 +58,6 @@ class PendingUploadsTests {
 
     @Nested
     class SendOnce {
-
         @Test
         void sendsTheUploadedFileOnceAndAnswersARepeatWithTheSameReply() {
             PendingUploads uploads = at(NOW);
@@ -114,7 +111,6 @@ class PendingUploadsTests {
 
     @Nested
     class Slots {
-
         @Test
         void takesOneFileOnly() {
             PendingUploads uploads = at(NOW);

@@ -12,12 +12,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ConversationTests {
-
     private final Organization org = new Organization("Acme", "acme");
 
     @Nested
     class AssignTo {
-
         @Test
         void recordsTheFirstAssignmentFromNobody() {
             Conversation conversation = new Conversation(org, Channel.INSTAGRAM, "t-1");

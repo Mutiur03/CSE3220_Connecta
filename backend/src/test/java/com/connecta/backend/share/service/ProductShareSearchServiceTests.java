@@ -37,7 +37,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ProductShareSearchServiceTests {
-
     @Mock
     ConversationDetailService conversations;
 
@@ -68,7 +67,6 @@ class ProductShareSearchServiceTests {
 
     @Nested
     class Search {
-
         @Test
         void filtersByTextInTheConversationsOrganizationAndAttachesFirstImages() {
             ProductResponse shoes = product("Shoes", "SH-1");

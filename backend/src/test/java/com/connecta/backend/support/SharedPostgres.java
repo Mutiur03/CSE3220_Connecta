@@ -6,15 +6,8 @@ import org.testcontainers.DockerClientFactory;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/**
- * Base class for database tests: one PostgreSQL container for the whole test JVM instead of one per class.
- * Tests share the database, so each one creates its own data (unique emails and slugs) and never assumes an
- * empty table. A test that needs a clean schema (Flyway clean/target) or lists every row of a table keeps its own container.
- * max_connections is raised because each cached Spring context holds its own connection pool.
- */
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class SharedPostgres {
-
     protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
             .withCommand("postgres", "-c", "max_connections=500");
 

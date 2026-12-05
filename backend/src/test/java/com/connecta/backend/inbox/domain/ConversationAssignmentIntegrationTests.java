@@ -26,10 +26,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Real PostgreSQL: the conversation assignee and conversation_assignments match the entities, history is
- * kept when a member leaves, and members of another organization cannot be assigned. Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -37,7 +33,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class ConversationAssignmentIntegrationTests extends SharedPostgres {
-
     private static final PageRequest NEWEST_FIRST = PageRequest.of(0, 20, Sort.by("createdAt").descending());
 
     @Autowired

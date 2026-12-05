@@ -46,13 +46,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 
-/**
- * The outbound queue's state on real PostgreSQL: the atomic claim (one winner even under concurrency, never a reply
- * that is not due, never ahead of an earlier unsent reply of its conversation), each forward-only transition, the
- * sweeper's queries, and the echo reconciling a SENDING or UNCERTAIN reply. Every reply here is dated in its own
- * year long before any other test's, so the sweeper queries (which look across the table) only see their own rows.
- * Skipped without Docker.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -60,7 +53,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Import(TestClock.class)
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OutboundMessageQueueIntegrationTests extends SharedPostgres {
-
     private static final long WAIT_SECONDS = 20;
     private static final int LIMIT = 1000;
 
@@ -123,7 +115,6 @@ class OutboundMessageQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class Claim {
-
         @Test
         void theFirstClaimWinsAndSecondGetsNothing() {
             Instant sentAt = at("2001-01-01T00:00:00Z");
@@ -188,7 +179,6 @@ class OutboundMessageQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class Ordering {
-
         @Test
         void aLaterReplyWaitsForTheEarlierOneOfTheSameConversationUntilItIsNoLongerUnsent() {
             Instant first = at("2002-01-01T00:00:00Z");
@@ -256,7 +246,6 @@ class OutboundMessageQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class Transitions {
-
         @Test
         void markSentStoresMetasIdOnceAndALaterCallChangesNothing() {
             Instant sentAt = at("2003-01-01T00:00:00Z");
@@ -333,7 +322,6 @@ class OutboundMessageQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class SweeperQueries {
-
         @Test
         void staleQueuedListsOnlyTheFirstUnsentReplyOfAConversationAndCarriesItsConversation() {
             Instant base = at("2004-01-01T00:00:00Z");
@@ -476,7 +464,6 @@ class OutboundMessageQueueIntegrationTests extends SharedPostgres {
 
     @Nested
     class EchoReconciliation {
-
         private NormalizedMessage echo(Conversation thread, String text, String mid) {
             return new NormalizedMessage(WebhookObject.PAGE, mid, thread.getExternalThreadId(),
                     NormalizedMessage.Direction.OUTBOUND, text, TestClock.NOW, List.of());

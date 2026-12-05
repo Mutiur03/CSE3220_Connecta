@@ -51,12 +51,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * Real PostgreSQL and the real proxies: the file is kept in stored_files (bytea), the reply is stored QUEUED with its
- * attachment row pointing at the stored file and Meta is not called, the signed URL kept on the row serves the file
- * without a token (as Meta fetches it when the queue sends). A second organization can neither read nor delete the
- * file. Skipped when Docker is absent.
- */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=",
         "spring.jpa.hibernate.ddl-auto=validate",
@@ -66,7 +60,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import({TestClock.class, StubChannelClients.class})
 @ContextConfiguration(initializers = RandomJwtSecret.class)
 class OutgoingAttachmentServiceIntegrationTests extends SharedPostgres {
-
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 7, 7};
 
     @Autowired

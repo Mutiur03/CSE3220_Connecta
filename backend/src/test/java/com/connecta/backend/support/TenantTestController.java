@@ -9,10 +9,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Test-only endpoints that run tenant checks for the caller. Never in production code. */
 @RestController
 public class TenantTestController {
-
     private final TenantAccessService tenants;
 
     public TenantTestController(TenantAccessService tenants) {

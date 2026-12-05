@@ -42,7 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 class OutgoingAttachmentServiceTests {
-
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2};
     private static final byte[] PDF = {'%', 'P', 'D', 'F', '-', '1', '.', '7'};
     private static final long MAX_BYTES = 16;
@@ -117,7 +116,6 @@ class OutgoingAttachmentServiceTests {
 
     @Nested
     class Send {
-
         @Test
         void checksStoresTheFileThenQueuesTheReplyWithItsAttachmentInThatOrder() {
             conversationFound();
@@ -174,7 +172,6 @@ class OutgoingAttachmentServiceTests {
 
     @Nested
     class Validation {
-
         @Test
         void anEmptyFileIsRejectedBeforeAnythingIsStored() {
             conversationFound();
@@ -235,7 +232,6 @@ class OutgoingAttachmentServiceTests {
 
     @Nested
     class Refusals {
-
         @Test
         void aRefusedReplyIsCheckedBeforeValidationAndStoresNothing() {
             conversationFound();
@@ -261,7 +257,6 @@ class OutgoingAttachmentServiceTests {
 
     @Nested
     class Cleanup {
-
         @Test
         void aMissingPublicAddressDeletesTheFileAndQueuesNothing() {
             conversationFound();

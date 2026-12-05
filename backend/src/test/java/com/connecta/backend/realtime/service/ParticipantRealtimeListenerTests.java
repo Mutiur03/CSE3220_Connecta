@@ -18,7 +18,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ParticipantRealtimeListenerTests {
-
     private final UUID orgId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
     private final ParticipantProfileUpdatedEvent event = new ParticipantProfileUpdatedEvent(orgId, conversationId);

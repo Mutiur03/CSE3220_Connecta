@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class OutboundDeliveryMetricsTests {
-
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final OutboundDeliveryMetrics metrics = new OutboundDeliveryMetrics(meters);
 

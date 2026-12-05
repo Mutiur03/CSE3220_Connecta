@@ -36,7 +36,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class PasswordResetServiceTests {
-
     static final Instant NOW = Instant.parse("2026-12-04T10:00:00Z");
     static final Duration TTL = Duration.ofHours(1);
     static final String NEW_PASSWORD = "brand-new-password";
@@ -67,7 +66,6 @@ class PasswordResetServiceTests {
 
     @Nested
     class Request {
-
         @Test
         void storesOnlyTheHashAndPublishesTheRawTokenForTheMail() {
             when(users.findByEmail("jane@example.com")).thenReturn(Optional.of(jane));
@@ -110,7 +108,6 @@ class PasswordResetServiceTests {
 
     @Nested
     class Reset {
-
         private PasswordResetToken token(String raw, Instant expiresAt) {
             PasswordResetToken token = new PasswordResetToken(jane, generator.hash(raw), expiresAt, NOW);
             TestUsers.set(token, "id", UUID.randomUUID());

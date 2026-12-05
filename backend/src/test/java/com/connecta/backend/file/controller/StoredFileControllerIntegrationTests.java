@@ -41,16 +41,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * Both reads with the real service, signer and security (repositories mocked). Member read: 401 without a token,
- * 404 for a non-member (also a removed one) and for another organization's file, 200 with safe headers, 206 for a
- * range of a 25 MB video. Signed read: no token needed, 404 for a missing, expired or tampered signature.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @MockRepositories
 class StoredFileControllerIntegrationTests {
-
     private static final byte[] PDF = {'%', 'P', 'D', 'F', '-', '1'};
     private static final int VIDEO_BYTES = 25 * 1024 * 1024;
 
@@ -98,7 +92,6 @@ class StoredFileControllerIntegrationTests {
 
     @Nested
     class MemberRead {
-
         @Test
         void withoutATokenIs401() throws Exception {
             mvc.perform(get(memberUrl)).andExpect(status().isUnauthorized());
@@ -171,7 +164,6 @@ class StoredFileControllerIntegrationTests {
 
     @Nested
     class SignedRead {
-
         private String signedUrl() {
             return "/api/files/" + fileId + "?" + signer.signedQuery(fileId);
         }

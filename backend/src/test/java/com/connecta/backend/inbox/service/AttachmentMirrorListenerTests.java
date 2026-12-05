@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class AttachmentMirrorListenerTests {
-
     private static final UUID ORG = UUID.randomUUID();
     private static final UUID MESSAGE = UUID.randomUUID();
 

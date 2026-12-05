@@ -35,7 +35,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @MockRepositories
 class SessionControllerIntegrationTests {
-
     static final UUID CURRENT = UUID.randomUUID();
     static final UUID OTHER = UUID.randomUUID();
 
@@ -60,7 +59,6 @@ class SessionControllerIntegrationTests {
 
     @Nested
     class ListSessions {
-
         @Test
         void listsSessionsAndMarksTheCurrentOne() throws Exception {
             when(sessions.activeSessions(any(), any())).thenReturn(
@@ -90,7 +88,6 @@ class SessionControllerIntegrationTests {
 
     @Nested
     class Revoke {
-
         @Test
         void revokesOneSessionOfTheCaller() throws Exception {
             mvc.perform(delete("/api/auth/sessions/" + OTHER).header(HttpHeaders.AUTHORIZATION, bearer()))
@@ -116,7 +113,6 @@ class SessionControllerIntegrationTests {
 
     @Nested
     class RevokeOthers {
-
         @Test
         void keepsTheSessionOfTheAccessToken() throws Exception {
             mvc.perform(delete("/api/auth/sessions").header(HttpHeaders.AUTHORIZATION, bearer()))

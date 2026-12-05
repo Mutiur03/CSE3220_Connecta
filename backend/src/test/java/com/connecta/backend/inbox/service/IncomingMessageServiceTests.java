@@ -47,7 +47,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
 class IncomingMessageServiceTests {
-
     private static final Instant SENT_AT = TestClock.NOW;
 
     private ParticipantRepository participants;
@@ -113,7 +112,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class FirstMessageFromACustomer {
-
         @Test
         void createsTheCustomerTheConversationAndTheLinkBetweenThem() {
             service.receive(acmePage, message(WebhookObject.PAGE, Direction.INBOUND, "m.1"));
@@ -168,7 +166,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class FollowUpMessage {
-
         @Test
         void reusesTheCustomerAndConversationInTheSameOrganization() {
             Participant customer = withId(new Participant(acme, Channel.MESSENGER, "customer-1", null));
@@ -227,7 +224,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class OutboundEcho {
-
         @Test
         void isStoredAsAnOutboundMessageWithoutAnAgent() {
             service.receive(acmePage, message(WebhookObject.PAGE, Direction.OUTBOUND, "m.5"));
@@ -243,7 +239,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class Attachments {
-
         private final NormalizedAttachment photo = new NormalizedAttachment(AttachmentKind.IMAGE,
                 "https://cdn.example/p.jpg", null, null);
         private final NormalizedAttachment file = new NormalizedAttachment(AttachmentKind.FILE,
@@ -314,7 +309,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class DuplicateMessage {
-
         @Test
         void aMessageTheOrganizationAlreadyHasIsNeitherSavedNorPublished() {
             when(messages.existsByOrganizationIdAndExternalMessageId(acme.getId(), "m.1")).thenReturn(true);
@@ -340,7 +334,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class TenantIsolation {
-
         @Test
         void theSameMessageIdInAnotherOrganizationIsStillStored() {
             when(messages.existsByOrganizationIdAndExternalMessageId(acme.getId(), "m.1")).thenReturn(true);
@@ -367,7 +360,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class ConnectedAccount {
-
         @Test
         void aNewMessengerConversationRecordsThePageTheWebhookArrivedOn() {
             service.receive(acmePage, message(WebhookObject.PAGE, Direction.INBOUND, "m.1"));
@@ -414,7 +406,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class ImportHistorical {
-
         private Message stored(Organization org, String mid) {
             Conversation thread = withId(new Conversation(org, Channel.MESSENGER, "customer-1"));
             return withId(Message.inbound(thread, null, mid, "[Attachment]", SENT_AT));
@@ -476,7 +467,6 @@ class IncomingMessageServiceTests {
 
     @Nested
     class UnconfirmedSends {
-
         private Conversation thread;
         private Message pending;
 

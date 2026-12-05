@@ -17,9 +17,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.TaskScheduler;
 
-/** The job's tick is called by hand, so no real time passes. */
 class PresenceHeartbeatJobTests {
-
     private static final Duration INTERVAL = Duration.ofSeconds(30);
 
     private final TaskScheduler scheduler = mock(TaskScheduler.class);
@@ -30,7 +28,6 @@ class PresenceHeartbeatJobTests {
 
     @Nested
     class Starting {
-
         @Test
         void schedulesTheTickAtTheConfiguredInterval() {
             job.start();
@@ -41,7 +38,6 @@ class PresenceHeartbeatJobTests {
 
     @Nested
     class Beating {
-
         @Test
         void stampsTheConnectedMembersInOneCall() {
             Set<UUID> online = Set.of(UUID.randomUUID(), UUID.randomUUID());

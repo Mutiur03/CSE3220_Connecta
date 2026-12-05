@@ -10,14 +10,12 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 class CommandArgsTests {
-
     private static CommandArgs args(String json) {
         return new CommandArgs(JsonMapper.builder().build().readTree(json));
     }
 
     @Nested
     class Ids {
-
         @Test
         void readsARequiredId() {
             UUID id = UUID.randomUUID();
@@ -41,7 +39,6 @@ class CommandArgsTests {
 
     @Nested
     class Values {
-
         @Test
         void readsEnumsAndRefusesUnknownOnes() {
             assertThat(args("{\"s\":\"CLOSED\"}").requiredEnum("s", ConversationStatus.class))
@@ -70,7 +67,6 @@ class CommandArgsTests {
 
     @Nested
     class Paging {
-
         @Test
         void defaultsToTheRestDefaults() {
             assertThat(args("{}").page()).isZero();
