@@ -23,7 +23,6 @@ import UsersPage from "./page";
 
 type Element = { type: unknown; props: { searchParams: Promise<object> } };
 
-/** Page renders a header plus an async Users component; run the latter directly. */
 async function renderUsers() {
   const main = UsersPage({ searchParams: Promise.resolve({}) }) as unknown as {
     props: { children: Element[] };

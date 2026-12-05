@@ -65,8 +65,6 @@ const initials = (name: string) =>
     .map((part) => part[0])
     .join("");
 
-// Decorative sample of the inbox: rail, conversation list, one open thread. Built from the same
-// tokens as the real screens, so it never drifts from the product.
 export default function InboxPreview() {
   return (
     <div

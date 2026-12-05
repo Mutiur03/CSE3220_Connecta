@@ -24,7 +24,6 @@ export const viewport: Viewport = { colorScheme: "light dark" };
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = parseTheme((await cookies()).get(THEME_KEY)?.value);
   return (
-    // suppressHydrationWarning: the theme toggle changes data-theme on the client.
     <html
       lang="en"
       data-theme={theme}

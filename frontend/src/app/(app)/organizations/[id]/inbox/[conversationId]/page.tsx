@@ -49,8 +49,6 @@ export default async function ConversationPage({
   const query = await searchParams;
   const history = parsePageParam(query.history);
   const { user, accessToken } = await loadSession(id);
-  // Only an admin may list the team and the history, so only then are those requests made; they run in
-  // parallel with the rest, and each section fails on its own.
   const admin = loadOrganization(id).then(
     (organization) => organization.callerRole === "ADMIN",
   );
@@ -138,7 +136,6 @@ export default async function ConversationPage({
           live={history === 0}
           sender={{ id: user.id, name: user.fullName }}
         >
-          {/* column-reverse starts the scroll at the newest message, with no script. */}
           <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain">
             <div className="mx-auto w-full max-w-[680px] px-4 py-6">
               <ThreadMessages

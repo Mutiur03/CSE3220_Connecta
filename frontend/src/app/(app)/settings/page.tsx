@@ -21,7 +21,7 @@ const initials = (name: string) =>
     .join("");
 
 export default async function SettingsPage() {
-  const user = await getCurrentUser(); // refreshes an expired access token before it is read
+  const user = await getCurrentUser();
   const accessToken = await getAccessToken("/settings");
   const sessions = await listSessions(accessToken).catch(() => null);
 

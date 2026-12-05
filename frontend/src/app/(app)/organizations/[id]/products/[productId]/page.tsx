@@ -27,8 +27,6 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export const metadata: Metadata = { title: "Product" };
 
-// Two columns from lg up, as a resource details page: the work (stock, history, images) in the
-// main column and the product's facts beside it. Below lg the facts come first, then the work.
 export default async function ProductDetailPage({
   params,
   searchParams,

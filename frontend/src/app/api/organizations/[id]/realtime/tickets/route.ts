@@ -8,8 +8,6 @@ type Ticket = { ticket: string; expiresInSeconds: number };
 
 const BACKEND_FAILURE = 502;
 
-// Gives the browser a single-use WebSocket ticket. The access token stays in its httpOnly cookie:
-// this route adds it server-side and returns only the ticket, never the token.
 export async function POST(
   request: NextRequest,
   { params }: { params: Params },

@@ -47,12 +47,9 @@ const initials = (name: string) =>
     .map((part) => part[0])
     .join("");
 
-// Decorative: a sample of the inbox, so the sign-in page shows what is behind it. Rows rise in
-// once on load, the only staggered motion in the app.
 export default function LoginPreview() {
   return (
     <aside className="hidden border-r border-line bg-app p-12 lg:flex">
-      {/* One centred column, so the content stays together on a very wide screen. */}
       <div className="mx-auto flex w-full max-w-lg flex-col justify-between gap-16">
         <Link href="/" className="self-start rounded-control">
           <BrandLogo className="h-24" />

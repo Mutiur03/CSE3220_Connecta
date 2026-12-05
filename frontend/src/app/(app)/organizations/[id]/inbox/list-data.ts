@@ -5,7 +5,6 @@ import { notFoundOnMissing } from "../data";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-/** The list pane's data for both inbox routes: the filters and list page come from the URL. */
 export async function loadInboxList(
   accessToken: string,
   orgId: string,
@@ -17,7 +16,6 @@ export async function loadInboxList(
     notFoundOnMissing(
       listConversations(accessToken, orgId, filters, page, ORG_PAGE_SIZE),
     ),
-    // The count is a hint: when it fails the page still renders, without it.
     countUnassigned(accessToken, orgId, filters).catch(() => null),
   ]);
   return { page, filters, conversations, unassignedCount };

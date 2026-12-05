@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 
-// One width and gutter for every organization page. The page files render their content only.
-// The inbox (marked data-inbox) is the exception: its panes run edge to edge, so the width and gutter drop.
 export default function OrganizationsLayout({
   children,
 }: {

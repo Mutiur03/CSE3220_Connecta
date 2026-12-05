@@ -7,7 +7,6 @@ type Params = Promise<{ id: string; fileId: string }>;
 
 const BACKEND_FAILURE = 502;
 
-// Headers of the backend's answer the browser needs to play, seek and save the file.
 const PASSED_HEADERS = [
   "content-type",
   "content-length",
@@ -18,10 +17,6 @@ const PASSED_HEADERS = [
   "x-content-type-options",
 ];
 
-// Streams one of the organization's stored files (customer media, sent attachments) from the
-// member-only backend route. An <img> or <video> cannot send the bearer token, so this route reads
-// the httpOnly access cookie and forwards it. Range passes through, so a video can seek without
-// downloading the whole file; a 206 answer and its Content-Range come back unchanged.
 export async function GET(
   request: NextRequest,
   { params }: { params: Params },
@@ -47,7 +42,6 @@ export async function GET(
     },
   );
   if (!upstream.ok) {
-    // 4xx answers (401, 404, 416) pass through so the caller sees the real reason. Server errors do not.
     const status = upstream.status >= 500 ? BACKEND_FAILURE : upstream.status;
     return new NextResponse(null, { status });
   }

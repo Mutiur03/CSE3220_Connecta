@@ -3,7 +3,6 @@
 import "./globals.css";
 import { Button } from "@/components/ui/button";
 
-// Replaces the root layout, so it brings its own document and the global styles.
 export default function GlobalError({
   retry,
 }: {

@@ -17,8 +17,6 @@ export const metadata: Metadata = {
     "Answer Instagram and Messenger messages from one shared inbox, with every conversation assigned to someone on your team.",
 };
 
-// The landing page runs on its own scale (12, 14, 17, 32 and the fluid headline), a step up from
-// the app's 13px base, because it is read once rather than worked in all day.
 const CONTAINER = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
 const SECTION = "scroll-mt-20 border-t border-line py-16 sm:py-24";
 const H2 =
@@ -93,7 +91,6 @@ export default function WelcomePage() {
         <div
           className={`${CONTAINER} flex h-16 items-center justify-between gap-4`}
         >
-          {/* Already on this page, so a plain anchor: a Link to "/" is a no-op and never scrolls. */}
           <a
             href="#top"
             className="flex items-center gap-2.5 rounded-control text-[1.0625rem] font-medium"

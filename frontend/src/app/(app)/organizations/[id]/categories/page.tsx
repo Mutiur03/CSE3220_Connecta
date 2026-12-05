@@ -73,7 +73,6 @@ export default async function CategoriesPage({
             customer asks.
           </p>
         </div>
-        {/* The empty state carries the only primary action when there is nothing to list. */}
         {canManage && !empty && <NewCategoryLink href={newHref} />}
       </header>
 
