@@ -117,6 +117,16 @@ class UserServiceTests {
 
             assertTrue(service.findEnabledById(id).isEmpty());
         }
+
+        @Test
+        void givesTheRoleNamesOfAnEnabledUserAndNoneOfAnUnknownOne() {
+            User user = new User(EMAIL, "hash", "Jane");
+            user.addRole(new com.connecta.backend.user.domain.Role("AGENT"));
+            when(users.findById(id)).thenReturn(Optional.of(user));
+
+            assertEquals(Optional.of(java.util.Set.of("AGENT")), service.enabledRoleNames(id));
+            assertTrue(service.enabledRoleNames(UUID.randomUUID()).isEmpty());
+        }
     }
 
     @Nested

@@ -29,6 +29,7 @@ public record RealtimeEnvelope(
     public static final String INBOX_REFRESH = "inbox.refresh";
     public static final String CONVERSATION_ASSIGNED = "conversation.assigned";
     public static final String MESSAGE_STATUS = "message.status";
+    public static final String CONVERSATION_UPDATED = "conversation.updated";
 
     /** A customer name was stored: only the conversation id is set, and clients refresh that conversation. */
     public static RealtimeEnvelope participantUpdated(UUID conversationId) {
@@ -47,6 +48,12 @@ public record RealtimeEnvelope(
     public static RealtimeEnvelope conversationAssigned(UUID conversationId, UUID assigneeMembershipId) {
         return new RealtimeEnvelope(CONVERSATION_ASSIGNED, conversationId, null, null, null, false, null,
                 assigneeMembershipId, null, null, null);
+    }
+
+    /** A conversation's status or read state changed: clients update its row and the unread count. */
+    public static RealtimeEnvelope conversationUpdated(UUID conversationId) {
+        return new RealtimeEnvelope(CONVERSATION_UPDATED, conversationId, null, null, null, false, null, null, null,
+                null, null);
     }
 
     /** Tells open inboxes to reload: many conversations changed at once (a history import). */

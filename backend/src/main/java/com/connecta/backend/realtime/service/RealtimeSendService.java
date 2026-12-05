@@ -1,19 +1,9 @@
 package com.connecta.backend.realtime.service;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
 import com.connecta.backend.auth.service.SessionService;
 import com.connecta.backend.inbox.dto.SendMessageRequest;
-import com.connecta.backend.inbox.service.ClientMessageIdReusedException;
-import com.connecta.backend.inbox.service.ConversationNotFoundException;
 import com.connecta.backend.inbox.service.OutgoingMessageService;
-import com.connecta.backend.inbox.service.SendRateLimitedException;
-import com.connecta.backend.meta.service.ChannelNotConnectedException;
-import com.connecta.backend.meta.service.ChannelTokenExpiredException;
-import com.connecta.backend.meta.service.ConversationNotLinkedException;
-import com.connecta.backend.meta.service.MessagingWindowClosedException;
-import com.connecta.backend.meta.service.TokenDecryptionException;
-import com.connecta.backend.org.service.NotAMemberException;
-import com.connecta.backend.realtime.dto.SendErrorCode;
+import com.connecta.backend.realtime.dto.RealtimeErrorCode;
 import com.connecta.backend.realtime.dto.SendReply;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -43,16 +33,16 @@ public class RealtimeSendService {
     public SendReply send(RealtimeGrant grant, Frame frame) {
         String clientId = frame.clientMessageId();
         if (clientId == null || !CLIENT_ID.matcher(clientId).matches()) {
-            return SendReply.error(null, SendErrorCode.INVALID, null, "A reply needs a client message id");
+            return SendReply.error(null, RealtimeErrorCode.INVALID, null, "A reply needs a client message id");
         }
         UUID conversationId = parse(frame.conversationId());
         String text = frame.text() == null ? "" : frame.text().strip();
         if (conversationId == null || text.isEmpty() || text.length() > SendMessageRequest.TEXT_MAX_LENGTH) {
-            return SendReply.error(clientId, SendErrorCode.INVALID, null, "Write a reply of 1 to "
+            return SendReply.error(clientId, RealtimeErrorCode.INVALID, null, "Write a reply of 1 to "
                     + SendMessageRequest.TEXT_MAX_LENGTH + " characters");
         }
         if (grant.sessionId() != null && !sessions.isLive(grant.sessionId())) {
-            return SendReply.error(clientId, SendErrorCode.FORBIDDEN, null, "Session ended, sign in again");
+            return SendReply.error(clientId, RealtimeErrorCode.FORBIDDEN, null, "Session ended, sign in again");
         }
         try {
             return SendReply.ack(clientId, outgoing.send(grant.userId().toString(), grant.organizationId(),
@@ -63,26 +53,15 @@ public class RealtimeSendService {
     }
 
     private static SendReply failure(String clientId, RuntimeException e) {
-        if (e instanceof SendRateLimitedException limited) {
-            return SendReply.error(clientId, SendErrorCode.RATE_LIMITED,
-                    Math.max(1, limited.retryAfter().toSeconds()), e.getMessage());
+        RealtimeErrorCode code = RealtimeFailures.codeOf(e);
+        if (code == RealtimeErrorCode.UNAVAILABLE) {
+            log.warn("Socket send failed: {}", e.getClass().getSimpleName());
         }
-        if (e instanceof NotAMemberException || e instanceof ConversationNotFoundException) {
-            return SendReply.error(clientId, SendErrorCode.NOT_FOUND, null, "Conversation not found");
-        }
-        if (e instanceof ClientMessageIdReusedException) {
-            return SendReply.error(clientId, SendErrorCode.CONFLICT, null, e.getMessage());
-        }
-        if (e instanceof AccountNotAvailableException) {
-            return SendReply.error(clientId, SendErrorCode.FORBIDDEN, null, "Account not available");
-        }
-        if (e instanceof ChannelNotConnectedException || e instanceof ConversationNotLinkedException
-                || e instanceof MessagingWindowClosedException || e instanceof ChannelTokenExpiredException
-                || e instanceof TokenDecryptionException) {
-            return SendReply.error(clientId, SendErrorCode.REFUSED, null, e.getMessage());
-        }
-        log.warn("Socket send failed: {}", e.getClass().getSimpleName());
-        return SendReply.error(clientId, SendErrorCode.UNAVAILABLE, null, "The reply could not be saved, try again");
+        String detail = code == RealtimeErrorCode.NOT_FOUND ? "Conversation not found"
+                : code == RealtimeErrorCode.UNAVAILABLE ? "The reply could not be saved, try again"
+                : code == RealtimeErrorCode.FORBIDDEN ? "Account not available"
+                : RealtimeFailures.detailOf(code, e);
+        return SendReply.error(clientId, code, RealtimeFailures.retryAfterSeconds(e), detail);
     }
 
     private static UUID parse(String value) {

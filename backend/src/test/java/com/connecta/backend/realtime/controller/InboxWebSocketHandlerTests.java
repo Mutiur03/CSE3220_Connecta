@@ -9,7 +9,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.connecta.backend.config.RealtimeProperties;
-import com.connecta.backend.realtime.dto.SendErrorCode;
+import com.connecta.backend.realtime.dto.CommandReply;
+import com.connecta.backend.realtime.dto.RealtimeErrorCode;
+import com.connecta.backend.realtime.service.RealtimeCommandService;
 import com.connecta.backend.realtime.dto.SendReply;
 import com.connecta.backend.realtime.service.RealtimeGrant;
 import com.connecta.backend.realtime.service.RealtimeSendService;
@@ -36,13 +38,14 @@ class InboxWebSocketHandlerTests {
 
     private final RealtimeSessionRegistry registry = mock(RealtimeSessionRegistry.class);
     private final RealtimeSendService sends = mock(RealtimeSendService.class);
+    private final RealtimeCommandService commands = mock(RealtimeCommandService.class);
     private final InboxWebSocketHandler handler = handlerWithCap(MAX_FRAME_BYTES);
 
     private InboxWebSocketHandler handlerWithCap(int maxFrameBytes) {
         return new InboxWebSocketHandler(registry,
                 new RealtimeProperties(Duration.ofSeconds(30), Duration.ofSeconds(90), Duration.ofSeconds(30), 5,
                         Duration.ofSeconds(5), 65536, 5, 20, Duration.ofMinutes(1), maxFrameBytes),
-                sends, JsonMapper.builder().build());
+                sends, commands, JsonMapper.builder().build());
     }
     private final WebSocketSession session = mock(WebSocketSession.class);
 
@@ -94,7 +97,7 @@ class InboxWebSocketHandlerTests {
             when(session.getId()).thenReturn("s1");
             when(session.getAttributes()).thenReturn(Map.of(TicketHandshakeInterceptor.ATTR_GRANT, grant));
             RealtimeSendService.Frame frame = new RealtimeSendService.Frame("cid-12345678", "c1", "hi");
-            when(sends.send(grant, frame)).thenReturn(SendReply.error("cid-12345678", SendErrorCode.RATE_LIMITED, 5L,
+            when(sends.send(grant, frame)).thenReturn(SendReply.error("cid-12345678", RealtimeErrorCode.RATE_LIMITED, 5L,
                     "slow down"));
 
             handlerWithCap(8192).handleTextMessage(session, new TextMessage(
@@ -107,6 +110,26 @@ class InboxWebSocketHandlerTests {
         }
 
         @Test
+        void aCommandFrameIsHandedToTheCommandServiceAndTheReplyGoesToThatSessionOnly() {
+            RealtimeGrant grant = new RealtimeGrant(UUID.randomUUID(), UUID.randomUUID(), Instant.now());
+            when(session.getId()).thenReturn("s1");
+            when(session.getAttributes()).thenReturn(Map.of(TicketHandshakeInterceptor.ATTR_GRANT, grant));
+            ArgumentCaptor<RealtimeCommandService.Frame> frame = ArgumentCaptor.forClass(RealtimeCommandService.Frame.class);
+            when(commands.run(org.mockito.ArgumentMatchers.eq(grant), frame.capture()))
+                    .thenReturn(CommandReply.result("r1", Map.of("count", 3)));
+
+            handlerWithCap(8192).handleTextMessage(session, new TextMessage(
+                    "{\"type\":\"command\",\"id\":\"r1\",\"name\":\"conversations.unread-count\",\"args\":{\"x\":1}}"));
+
+            assertThat(frame.getValue().id()).isEqualTo("r1");
+            assertThat(frame.getValue().name()).isEqualTo("conversations.unread-count");
+            assertThat(frame.getValue().args().node().path("x").asInt()).isEqualTo(1);
+            ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+            verify(registry).sendTo(org.mockito.ArgumentMatchers.eq("s1"), sent.capture());
+            assertThat(sent.getValue()).contains("\"type\":\"command.result\"", "\"id\":\"r1\"", "\"count\":3");
+        }
+
+        @Test
         void aJsonFrameOfAnotherTypeOrBrokenJsonIsIgnored() {
             when(session.getId()).thenReturn("s1");
 
@@ -115,7 +138,7 @@ class InboxWebSocketHandlerTests {
             wide.handleTextMessage(session, new TextMessage("{\"type\":\"send\""));
 
             verify(registry, never()).sendTo(any(), any());
-            org.mockito.Mockito.verifyNoInteractions(sends);
+            org.mockito.Mockito.verifyNoInteractions(sends, commands);
         }
 
         @Test

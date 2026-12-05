@@ -1,7 +1,10 @@
 package com.connecta.backend.realtime.controller;
 
 import com.connecta.backend.config.RealtimeProperties;
+import com.connecta.backend.realtime.dto.CommandReply;
 import com.connecta.backend.realtime.dto.SendReply;
+import com.connecta.backend.realtime.service.CommandArgs;
+import com.connecta.backend.realtime.service.RealtimeCommandService;
 import com.connecta.backend.realtime.service.RealtimeGrant;
 import com.connecta.backend.realtime.service.RealtimeSendService;
 import com.connecta.backend.realtime.service.RealtimeSessionRegistry;
@@ -19,9 +22,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Two client frames: {@code ping}, answered with {@code {"type":"pong"}}, and a reply send
+ * Three client frames: {@code ping}, answered with {@code {"type":"pong"}}; a reply send
  * {@code {"type":"send","clientMessageId":"...","conversationId":"...","text":"..."}}, answered to this session
- * only with {@code send.ack} or {@code send.error} (see {@link SendReply}). Both count as activity. A frame above
+ * only with {@code send.ack} or {@code send.error} (see {@link SendReply}); and a command
+ * {@code {"type":"command","id":"...","name":"...","args":{...}}}, answered to this session only with
+ * {@code command.result} or {@code command.error} (see {@link CommandReply}). All count as activity. A frame above
  * the size cap closes the session with 1009, and any other frame is ignored. Everything else the server pushes goes
  * through {@link RealtimeSessionRegistry}.
  */
@@ -33,10 +38,12 @@ public class InboxWebSocketHandler extends TextWebSocketHandler {
     static final String PING = "ping";
     static final String PONG = "{\"type\":\"pong\"}";
     static final String SEND = "send";
+    static final String COMMAND = "command";
 
     private final RealtimeSessionRegistry registry;
     private final RealtimeProperties properties;
     private final RealtimeSendService sends;
+    private final RealtimeCommandService commands;
     private final ObjectMapper json;
 
     @Override
@@ -59,28 +66,34 @@ public class InboxWebSocketHandler extends TextWebSocketHandler {
             registry.sendTo(session.getId(), PONG);
             return;
         }
-        parseSend(message.getPayload()).ifPresent(frame -> {
+        parse(message.getPayload()).ifPresent(node -> {
             RealtimeGrant grant = (RealtimeGrant) session.getAttributes().get(TicketHandshakeInterceptor.ATTR_GRANT);
-            registry.sendTo(session.getId(), toJson(sends.send(grant, frame)));
+            String type = node.path("type").asString(null);
+            if (SEND.equals(type)) {
+                registry.sendTo(session.getId(), json.writeValueAsString(sends.send(grant, sendFrame(node))));
+            } else if (COMMAND.equals(type)) {
+                registry.sendTo(session.getId(), json.writeValueAsString(commands.run(grant, commandFrame(node))));
+            }
         });
     }
 
-    /** The send frame, or empty for anything else (an unknown or malformed frame is ignored, as before). */
-    private Optional<RealtimeSendService.Frame> parseSend(String payload) {
+    /** The frame as a JSON object, or empty for anything else (an unknown or malformed frame is ignored). */
+    private Optional<JsonNode> parse(String payload) {
         try {
-            JsonNode node = json.readTree(payload);
-            if (!node.isObject() || !SEND.equals(node.path("type").asString(null))) {
-                return Optional.empty();
-            }
-            return Optional.of(new RealtimeSendService.Frame(node.path("clientMessageId").asString(null),
-                    node.path("conversationId").asString(null), node.path("text").asString(null)));
+            return Optional.of(json.readTree(payload)).filter(JsonNode::isObject);
         } catch (RuntimeException e) {
             return Optional.empty();
         }
     }
 
-    private String toJson(SendReply reply) {
-        return json.writeValueAsString(reply);
+    private static RealtimeSendService.Frame sendFrame(JsonNode node) {
+        return new RealtimeSendService.Frame(node.path("clientMessageId").asString(null),
+                node.path("conversationId").asString(null), node.path("text").asString(null));
+    }
+
+    private static RealtimeCommandService.Frame commandFrame(JsonNode node) {
+        return new RealtimeCommandService.Frame(node.path("id").asString(null), node.path("name").asString(null),
+                new CommandArgs(node.path("args")));
     }
 
     private void closeQuietly(WebSocketSession session) {

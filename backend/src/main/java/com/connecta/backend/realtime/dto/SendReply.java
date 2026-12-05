@@ -24,7 +24,7 @@ public record SendReply(
         return new SendReply(ACK, clientMessageId, message, null, null, null, null);
     }
 
-    public static SendReply error(String clientMessageId, SendErrorCode code, Long retryAfterSeconds, String detail) {
+    public static SendReply error(String clientMessageId, RealtimeErrorCode code, Long retryAfterSeconds, String detail) {
         return new SendReply(ERROR, clientMessageId, null, code.name(), code.retryable(), retryAfterSeconds, detail);
     }
 }

@@ -84,6 +84,12 @@ class InboxWebSocketIntegrationTests {
     @MockitoBean
     com.connecta.backend.inbox.service.OutgoingMessageService outgoing;
 
+    @Autowired
+    com.connecta.backend.user.repository.UserRepository userRepository;
+
+    @Autowired
+    com.connecta.backend.inbox.repository.ConversationRepository conversationRepository;
+
     private WebSocketSession connect(String ticket, String origin, BlockingQueue<String> inbox) throws Exception {
         return connect(ticket, origin, inbox, new CompletableFuture<>());
     }
@@ -242,6 +248,54 @@ class InboxWebSocketIntegrationTests {
         events.publishEvent(new com.connecta.backend.auth.service.SessionsRevokedEvent(user.getId(), signIn, null));
 
         assertThat(closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(4003);
+    }
+
+    private String command(String id, String name, String args) {
+        return "{\"type\":\"command\",\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"args\":" + args + "}";
+    }
+
+    @Test
+    void aMemberReadsTheUnreadCountOverTheSocket() throws Exception {
+        BlockingQueue<String> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session = connect(ticketFor(orgA), ORIGIN, inbox);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(conversationRepository.countByOrganizationIdAndUnreadTrue(orgA)).thenReturn(3L);
+
+        session.sendMessage(new TextMessage(command("r1", "conversations.unread-count", "{}")));
+
+        assertThat(inbox.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"command.result\"")
+                .contains("\"id\":\"r1\"").contains("\"count\":3");
+        session.close();
+    }
+
+    @Test
+    void anAgentIsRefusedAnAdminOnlyCommandByItsPreAuthorizeRule() throws Exception {
+        BlockingQueue<String> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session = connect(ticketFor(orgA), ORIGIN, inbox);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+
+        session.sendMessage(new TextMessage(command("r2", "conversation.assign",
+                "{\"conversationId\":\"" + UUID.randomUUID() + "\",\"membershipId\":null}")));
+
+        assertThat(inbox.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"command.error\"")
+                .contains("\"id\":\"r2\"").contains("\"code\":\"FORBIDDEN\"");
+        session.close();
+    }
+
+    @Test
+    void anotherOrganizationsConversationIsNotFoundOverTheSocket() throws Exception {
+        BlockingQueue<String> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session = connect(ticketFor(orgA), ORIGIN, inbox);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        UUID theirs = UUID.randomUUID();
+        when(conversationRepository.findByIdAndOrganizationId(theirs, orgA)).thenReturn(Optional.empty());
+
+        session.sendMessage(new TextMessage(command("r3", "conversation.get",
+                "{\"conversationId\":\"" + theirs + "\"}")));
+
+        assertThat(inbox.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"command.error\"")
+                .contains("\"code\":\"NOT_FOUND\"").doesNotContain(theirs.toString());
+        session.close();
     }
 
     @Test
