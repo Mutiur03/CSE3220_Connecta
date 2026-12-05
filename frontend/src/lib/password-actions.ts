@@ -20,14 +20,12 @@ import {
 const SETTINGS_PAGE = "/settings";
 const UNPROCESSABLE = 422;
 
-// The backend's 422 detail texts. Each belongs on one field, so it shows there and not in the alert.
 const WRONG_CURRENT = "The current password is incorrect";
 const UNCHANGED = "The new password must differ from the current one";
 
 const field = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "");
 
-/** Changes the signed-in user's password. The backend signs their other devices out. */
 export async function changePassword(
   _previous: OrgActionState,
   formData: FormData,
@@ -51,15 +49,10 @@ export async function changePassword(
     }
     return { message: actionErrorMessage(error) };
   }
-  // The devices list below the form lost every other session.
   revalidatePath(SETTINGS_PAGE);
   return { notice: "Password changed. Your other devices were signed out." };
 }
 
-/**
- * Asks for a reset link. The answer is the same whether or not the address has an account, so the
- * form cannot be used to find out who is registered.
- */
 export async function requestPasswordReset(
   _previous: OrgActionState,
   formData: FormData,
@@ -80,7 +73,6 @@ export async function requestPasswordReset(
 
 const LINK_INVALID = "This password reset link is invalid or has expired";
 
-/** Sets a new password from an emailed link, then sends the user to sign in. */
 export async function resetPassword(
   _previous: OrgActionState,
   formData: FormData,

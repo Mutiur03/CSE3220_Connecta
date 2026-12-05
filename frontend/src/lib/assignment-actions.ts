@@ -7,7 +7,6 @@ import type { OrgActionState } from "./org-actions";
 import { isUuid } from "./org-validation";
 import { getAccessToken } from "./session";
 
-/** An admin lets auto-assignment pick a member, or stops it. The team page and the assignee lists show it. */
 export async function setAssignableAction(
   orgId: string,
   membershipId: string,

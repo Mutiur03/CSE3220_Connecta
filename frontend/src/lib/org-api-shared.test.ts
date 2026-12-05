@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => vi.fn());
 
-// cache() is a passthrough outside a request, so this stand-in memoizes by argument the way it does
-// inside one.
 vi.mock("react", () => ({
   cache: <A extends string, R>(fn: (a: A) => R) => {
     const seen = new Map<A, R>();

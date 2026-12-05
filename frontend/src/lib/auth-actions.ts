@@ -28,7 +28,6 @@ import {
 export type LoginState = {
   errors?: LoginErrors;
   message?: string;
-  /** Echoed back so the email field keeps its value after a failed attempt. */
   email?: string;
 };
 
@@ -62,7 +61,6 @@ export async function login(
 export type SignupState = {
   errors?: SignupErrors;
   message?: string;
-  /** Echoed back so the fields keep their values after a failed attempt. */
   fullName?: string;
   email?: string;
 };
@@ -73,11 +71,6 @@ type CreateAccount = (
   fullName: string,
 ) => Promise<unknown>;
 
-/**
- * Creates an account with `create`, then signs the new user in, so one submit leads straight into
- * the app. `onConflict` answers a 409 and differs by flow: signup says the email is taken, setup
- * means the system already has an owner.
- */
 async function createAccountAndSignIn(
   formData: FormData,
   create: CreateAccount,
@@ -119,7 +112,6 @@ export async function signup(
   }));
 }
 
-/** Creates the system owner on a fresh system. Once an owner exists, setup is over: go to signup. */
 export async function setup(
   _previous: SignupState,
   formData: FormData,
@@ -135,7 +127,6 @@ export type NewUserInvitationState = {
   fullName?: string;
 };
 
-/** An invited person with no account: creates it from the invitation, signs in and opens their organizations. */
 export async function acceptInvitationAsNewUser(
   _previous: NewUserInvitationState,
   formData: FormData,
@@ -173,7 +164,6 @@ function invitationFailure(status: number): string {
 export async function logout() {
   const refreshToken = await getRefreshToken();
   if (refreshToken) {
-    // If the backend cannot be reached we still sign out locally.
     await apiLogout(refreshToken).catch(() => {});
   }
   await clearSessionCookies();

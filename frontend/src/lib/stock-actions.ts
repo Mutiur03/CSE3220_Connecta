@@ -18,10 +18,6 @@ const UNPROCESSABLE = 422;
 const field = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "").trim();
 
-/**
- * Records a RECEIVE, ISSUE or ADJUST movement. Any member may do it. Field problems show on their
- * field; an ISSUE beyond the stock on hand comes back as a 422 and shows on the quantity field too.
- */
 export async function recordStockMovement(
   orgId: string,
   productId: string,
@@ -32,7 +28,8 @@ export async function recordStockMovement(
   const quantity = field(formData, "quantity");
   const reason = field(formData, "reason");
   const values = { type, quantity, reason };
-  if (!isStockMovementType(type)) return { message: "Choose receive, issue or adjust.", values };
+  if (!isStockMovementType(type))
+    return { message: "Choose receive, issue or adjust.", values };
 
   const errors = {
     quantity: validateStockQuantity(type, quantity),

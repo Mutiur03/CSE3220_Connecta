@@ -17,19 +17,13 @@ import {
 const DASHBOARD = "/organizations";
 const SLUG_TAKEN = 409;
 
-/** The sidebar lists the caller's organizations: re-read it after one is created, left, joined or renamed. */
 const refreshSidebar = () => revalidatePath("/", "layout");
 
-/** What every organization form renders. Field errors and echoed values never carry a token. */
 export type OrgActionState = {
-  /** A failure to show in the form's alert line. */
   message?: string;
-  /** A success line, such as "Name saved.". */
   notice?: string;
   errors?: Partial<Record<string, string>>;
-  /** Echoed back after a failed attempt so the user does not retype the form. */
   values?: Partial<Record<string, string>>;
-  /** The raw invitation token, set once right after an invitation is created. */
   token?: string;
 };
 
@@ -42,7 +36,6 @@ const field = (formData: FormData, name: string) =>
 const hasErrors = (errors: Record<string, string | undefined>) =>
   Object.values(errors).some((error) => error !== undefined);
 
-/** Runs one backend call; a failure becomes a message for the form instead of an exception. */
 async function attempt<T>(call: () => Promise<T>): Promise<Outcome<T>> {
   try {
     return { ok: true, value: await call() };
@@ -76,7 +69,6 @@ export async function createOrganization(
     orgApi.createOrganization(accessToken, { name, slug }),
   );
   if (!result.ok && result.status === SLUG_TAKEN) {
-    // Another organization has this slug: keep the name, add a short suffix.
     const suffix = Math.random().toString(36).slice(2, 6);
     const unique = `${slug.slice(0, SLUG_MAX_LENGTH - 5)}-${suffix}`;
     result = await attempt(() =>
@@ -136,7 +128,6 @@ export async function changeMemberRole(
   return { notice: "Role updated." };
 }
 
-/** Removes a member, or leaves when `self` is true (then the caller goes back to the list). */
 export async function removeMember(
   orgId: string,
   membershipId: string,

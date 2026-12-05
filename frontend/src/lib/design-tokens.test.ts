@@ -2,9 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Guards the WCAG 2.1 AA contrast of the token pairs in globals.css, in both
-// the light and dark halves of each light-dark() token.
-
 const css = readFileSync(
   fileURLToPath(new URL("../app/globals.css", import.meta.url)),
   "utf8",
@@ -38,7 +35,6 @@ function contrast(a: string, b: string): number {
 const TEXT = 4.5;
 const NON_TEXT = 3;
 
-// [foreground token, background token, minimum ratio]
 const PAIRS: Array<[string, string, number]> = [
   ["primary", "app", TEXT],
   ["primary", "surface", TEXT],

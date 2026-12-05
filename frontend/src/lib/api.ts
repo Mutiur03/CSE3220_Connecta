@@ -1,6 +1,3 @@
-// Backend REST API base URL. Server code prefers API_URL (runtime, server-only, e.g. http://app:8080 in
-// Docker); the browser has no API_URL, so it falls back to NEXT_PUBLIC_API_URL (the public address).
-// Read per call, not at module load, so standalone images pick up runtime env.
 export function apiBaseUrl(): string {
   return (
     process.env.API_URL ??
@@ -19,13 +16,11 @@ export type User = {
 export type Tokens = {
   tokenType: string;
   accessToken: string;
-  /** Access token lifetime in seconds. */
   expiresIn: number;
   refreshToken: string;
   user: User;
 };
 
-/** A non-2xx answer from the backend (RFC 9457 problem details). */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -42,10 +37,8 @@ export async function request<T>(
   init: {
     method?: string;
     body?: unknown;
-    /** A multipart body. The browser sets its Content-Type and boundary. */
     form?: FormData;
     accessToken?: string;
-    /** Extra headers, such as the browser's User-Agent forwarded on sign-in. */
     headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
@@ -74,7 +67,6 @@ export async function request<T>(
       problem.detail ?? `Request failed (${res.status})`,
     );
   }
-  // 202 and 204 carry no body: parsing one would throw and look like an unreachable server.
   return NO_BODY_STATUSES.has(res.status) ? (undefined as T) : res.json();
 }
 
@@ -99,7 +91,6 @@ export type SetupStatus = { setupRequired: boolean };
 
 export const getSetupStatus = () => request<SetupStatus>("/api/setup/status");
 
-/** Creates the system owner. Only works once, on a fresh system. */
 export const setupOwner = (email: string, password: string, fullName: string) =>
   request<User>("/api/setup", {
     method: "POST",
@@ -111,7 +102,6 @@ export type InvitationPreview = {
   organizationName: string;
   role: string;
   inviterName: string;
-  /** True when the invited email already has an account, so the person signs in instead. */
   accountExists: boolean;
 };
 
@@ -121,7 +111,6 @@ export const previewInvitation = (token: string) =>
     body: { token },
   });
 
-/** Creates the account for an invited email and joins the organization; returns a session. */
 export const acceptInvitationAsNewUser = (
   token: string,
   fullName: string,

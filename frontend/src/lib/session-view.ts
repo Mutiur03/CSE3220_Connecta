@@ -1,4 +1,3 @@
-// Browsers first: Edge and Opera also say "Chrome", and Chrome also says "Safari".
 const BROWSERS: [RegExp, string][] = [
   [/Edg(?:e|A|iOS)?\//, "Edge"],
   [/OPR\/|Opera/, "Opera"],
@@ -7,7 +6,6 @@ const BROWSERS: [RegExp, string][] = [
   [/Safari\//, "Safari"],
 ];
 
-// iOS before macOS (iPhone agents say "like Mac OS X"), Android before Linux.
 const SYSTEMS: [RegExp, string][] = [
   [/iPhone|iPad|iPod/, "iOS"],
   [/Android/, "Android"],
@@ -22,7 +20,6 @@ const UNKNOWN_DEVICE = "Unknown device";
 const firstMatch = (table: [RegExp, string][], agent: string) =>
   table.find(([pattern]) => pattern.test(agent))?.[1];
 
-/** "Chrome on Windows" from a User-Agent. Falls back to what it can tell, then to "Unknown device". */
 export function deviceLabel(userAgent: string | null): string {
   if (!userAgent) return UNKNOWN_DEVICE;
   const browser = firstMatch(BROWSERS, userAgent);
@@ -33,7 +30,6 @@ export function deviceLabel(userAgent: string | null): string {
 
 export type DeviceKind = "phone" | "tablet" | "desktop" | "unknown";
 
-/** Which icon a device gets. Android tablets omit "Mobile" from their User-Agent. */
 export function deviceKind(userAgent: string | null): DeviceKind {
   if (!userAgent) return "unknown";
   if (/iPad|Tablet/.test(userAgent)) return "tablet";

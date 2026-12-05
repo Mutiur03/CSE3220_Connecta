@@ -1,4 +1,3 @@
-/** Inbox keyboard shortcuts from docs/design-brief.md. */
 export const INBOX_SHORTCUTS = [
   { key: "J", action: "next", label: "Next conversation" },
   { key: "K", action: "previous", label: "Previous conversation" },
@@ -17,7 +16,6 @@ type KeyLike = {
   altKey: boolean;
 };
 
-/** The action a key press asks for, or null. Presses with Ctrl, Cmd or Alt belong to the browser. */
 export function shortcutFor(event: KeyLike): InboxShortcutAction | null {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
   const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
@@ -28,15 +26,10 @@ export function shortcutFor(event: KeyLike): InboxShortcutAction | null {
 
 const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
-/** Single-letter shortcuts never fire while someone types in a field. */
 export const isTypingTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (TYPING_TAGS.has(target.tagName) || target.isContentEditable === true);
 
-/**
- * The row index J (+1) or K (-1) moves to. With no open row J starts at the top and K at the bottom; the ends
- * stay put rather than wrap, so a long press never jumps across the list.
- */
 export function neighbourIndex(
   count: number,
   current: number,

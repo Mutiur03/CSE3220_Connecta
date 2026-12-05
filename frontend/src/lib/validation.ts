@@ -1,6 +1,5 @@
 export type LoginErrors = { email?: string; password?: string };
 
-/** Client-side checks so obvious mistakes never reach the backend. The backend validates again. */
 export function validateLogin(email: string, password: string): LoginErrors {
   const errors: LoginErrors = {};
   if (!email) errors.email = "Enter your email address.";
@@ -10,7 +9,6 @@ export function validateLogin(email: string, password: string): LoginErrors {
   return errors;
 }
 
-// Limits mirror the backend's RegisterRequest.
 export const FULL_NAME_MAX = 150;
 export const EMAIL_MAX = 255;
 export const PASSWORD_MIN = 8;
@@ -19,7 +17,6 @@ export const PASSWORD_MAX = 72;
 export type NewAccountErrors = { fullName?: string; password?: string };
 export type SignupErrors = LoginErrors & NewAccountErrors;
 
-/** The name and password rules shared by signup, setup and accepting an invitation as a new user. */
 export function validateNewAccount(
   fullName: string,
   password: string,
@@ -54,7 +51,6 @@ export type PasswordChangeErrors = {
   confirmPassword?: string;
 };
 
-/** The rules for changing a password; the new one follows the same limits as signup. */
 export function validatePasswordChange(
   current: string,
   next: string,
@@ -87,7 +83,6 @@ export type ResetPasswordErrors = {
   confirmPassword?: string;
 };
 
-/** The new password follows the same limits as signup; the link replaces the "current password" check. */
 export function validateResetPassword(
   next: string,
   confirm: string,

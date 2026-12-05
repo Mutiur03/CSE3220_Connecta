@@ -20,7 +20,6 @@ const categoriesPath = (orgId: string) => `/organizations/${orgId}/categories`;
 const field = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "").trim();
 
-/** Reads the form, or returns the field errors to show on the form. */
 function readCategoryForm(formData: FormData) {
   const name = field(formData, "name");
   const description = field(formData, "description");
@@ -32,11 +31,17 @@ function readCategoryForm(formData: FormData) {
   const hasError = Object.values(errors).some((error) => error !== undefined);
   return hasError
     ? { ok: false as const, state: { errors, values } }
-    : { ok: true as const, input: { name, description: description || null }, values };
+    : {
+        ok: true as const,
+        input: { name, description: description || null },
+        values,
+      };
 }
 
-/** A failed save: a duplicate name belongs on the name field, anything else in the alert. */
-function saveFailure(error: unknown, values: Record<string, string>): OrgActionState {
+function saveFailure(
+  error: unknown,
+  values: Record<string, string>,
+): OrgActionState {
   if (error instanceof ApiError && error.status === CONFLICT)
     return { errors: { name: DUPLICATE_NAME }, values };
   return { message: actionErrorMessage(error), values };
@@ -71,7 +76,12 @@ export async function updateCategory(
 
   const accessToken = await getAccessToken(categoriesPath(orgId));
   try {
-    await categoryApi.updateCategory(accessToken, orgId, categoryId, form.input);
+    await categoryApi.updateCategory(
+      accessToken,
+      orgId,
+      categoryId,
+      form.input,
+    );
   } catch (error) {
     return saveFailure(error, form.values);
   }

@@ -1,6 +1,3 @@
-// Pure logic for the live inbox socket (backend protocol: README "Realtime"). No React here, so it
-// is testable with a fake socket and fake timers.
-
 import type { Message } from "./inbox-api";
 
 export type RealtimeEvent = {
@@ -15,34 +12,21 @@ export type RealtimeEvent = {
     | "conversation.updated"
     | "command.result"
     | "command.error";
-  /** Empty for inbox.refresh (many conversations changed: a history import). */
   conversationId: string;
-  /** Empty for participant.updated (a customer name was stored), conversation.assigned and inbox.refresh. */
   messageId: string;
   channel: string;
   direction: string;
   newConversation: boolean;
-  /** message.status only: the new status of one message, or of every message a receipt covers. */
   status?: string;
-  /** message.status only: why a FAILED message was refused. */
   failureReason?: string | null;
-  /** message.status only: a receipt (no messageId) covers every outbound message sent up to this ISO instant. */
   upTo?: string | null;
-  /** message.created, and send.ack: the message itself, so an open thread can show it without a reload. */
   message?: Message | null;
-  /** send.ack and send.error: the id the client gave the reply it sent. */
   clientMessageId?: string;
-  /** send.error only: why the send was refused (INVALID, NOT_FOUND, RATE_LIMITED, ...). */
   code?: string;
-  /** send.error only: whether sending the same reply again can work. */
   retryable?: boolean;
-  /** send.error only, RATE_LIMITED: seconds until a send is allowed again. */
   retryAfterSeconds?: number | null;
-  /** send.error and command.error: a short, safe explanation. */
   detail?: string;
-  /** command.result and command.error: the request id the client gave the command. */
   id?: string;
-  /** command.result only: what the command returned (null when nothing). */
   result?: unknown;
 };
 
@@ -56,18 +40,14 @@ export type SocketLike = {
 
 export const PING_INTERVAL_MS = 30_000;
 export const REFRESH_DEBOUNCE_MS = 250;
-/** A connection must stay open this long before the reconnect backoff starts over. */
 export const STABLE_OPEN_MS = 10_000;
-/** After this many consecutive 401s from the ticket route the client stops asking until the tab is shown again. */
 export const MAX_CONSECUTIVE_UNAUTHORIZED = 3;
 const BACKOFF_BASE_MS = 1_000;
 const BACKOFF_CAP_MS = 30_000;
 const REPLACED_BACKOFF_MS = 60_000;
-/** Close code the server uses when a newer session of the same user replaced this one. */
 const CLOSE_REPLACED = 4002;
 const PING_FRAME = "ping";
 
-/** http(s) API base to the ws(s) endpoint of the inbox socket. */
 export function realtimeUrl(apiBase: string, ticket: string): string {
   const url = new URL("/ws/inbox", apiBase);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -75,7 +55,6 @@ export function realtimeUrl(apiBase: string, ticket: string): string {
   return url.toString();
 }
 
-/** Exponential delay with jitter (50-100% of the step), capped. `random` is injectable for tests. */
 export function backoffDelay(
   attempt: number,
   closeCode?: number,
@@ -88,7 +67,6 @@ export function backoffDelay(
   return Math.round(step * (0.5 + random() * 0.5));
 }
 
-/** The event, or null for pong frames, malformed JSON and anything that is not a message event. */
 export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
   if (typeof raw !== "string") return null;
   let value: unknown;
@@ -189,7 +167,6 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
   };
 }
 
-/** An answer to this tab's own send or command: not news about the inbox. */
 export function isReply(event: { type: string }): boolean {
   return (
     event.type === "send.ack" ||
@@ -199,7 +176,6 @@ export function isReply(event: { type: string }): boolean {
   );
 }
 
-/** The pushed message when it has the fields the thread reads, else null (the thread then reloads instead). */
 function asMessage(value: unknown): Message | null {
   if (typeof value !== "object" || value === null) return null;
   const m = value as Record<string, unknown>;
@@ -211,17 +187,13 @@ function asMessage(value: unknown): Message | null {
     : null;
 }
 
-/** The list (no conversation) wants every event; a thread only its own conversation's. */
 export function isRelevant(event: RealtimeEvent, conversationId?: string) {
   if (event.type === "inbox.refresh") return true;
-  // A status move names the message and its new status: the open thread patches it in place, nothing reloads.
   if (event.type === "message.status") return false;
-  // The answer to a send goes to the sender's own queue only.
   if (isReply(event)) return false;
   return !conversationId || event.conversationId === conversationId;
 }
 
-/** Runs `fn` once after `ms` of quiet, however many times `call` was hit. */
 export function coalesce(fn: () => void, ms: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return {
@@ -239,10 +211,8 @@ export function coalesce(fn: () => void, ms: number) {
   };
 }
 
-/** Thrown by `fetchTicket` when the ticket route answered 401 (an expired session). */
 export class TicketUnauthorizedError extends Error {}
 
-/** A single-use socket ticket for the signed-in member; the Next route proxies the backend call. */
 export async function fetchRealtimeTicket(orgId: string): Promise<string> {
   const res = await fetch(`/api/organizations/${orgId}/realtime/tickets`, {
     method: "POST",
@@ -252,7 +222,6 @@ export async function fetchRealtimeTicket(orgId: string): Promise<string> {
   return (await res.json()).ticket as string;
 }
 
-/** Calls `onShown` each time the tab becomes visible; returns the unsubscribe. */
 function onTabShown(onShown: () => void): () => void {
   if (typeof document === "undefined") return () => {};
   const listener = () => {
@@ -263,28 +232,21 @@ function onTabShown(onShown: () => void): () => void {
 }
 
 export type RealtimeClientOptions = {
-  /** A fresh single-use ticket. Rejects when none can be had; throws `TicketUnauthorizedError` on 401. */
   fetchTicket: () => Promise<string>;
   createSocket: (url: string) => SocketLike;
   apiBase: string;
   onEvent: (event: RealtimeEvent) => void;
-  /** After any connection that follows an earlier one: events in between were not replayed. */
   onReconnect: () => void;
-  /** Every time a connection opens, the first one too: the moment a waiting send can go out. */
   onOpen?: () => void;
-  /** Called for each 401 up to the cap, so the page can renew the session. */
   onUnauthorized?: () => void;
-  /** Wakes a client that gave up after repeated 401s. Defaults to the tab becoming visible. */
   subscribeShown?: (onShown: () => void) => () => void;
   random?: () => number;
 };
 
-/** The function that stops a client; `send` writes a text frame, and is false when no connection is open. */
 export type RealtimeClientHandle = (() => void) & {
   send: (frame: string) => boolean;
 };
 
-/** Keeps one socket alive: ticket, connect, ping, reconnect with backoff. Returns a stop function with `send`. */
 export function startRealtimeClient(
   options: RealtimeClientOptions,
 ): RealtimeClientHandle {
@@ -318,7 +280,6 @@ export function startRealtimeClient(
     );
   };
 
-  /** A dead session: stop retrying and refreshing until the tab is shown again. */
   const giveUp = () => {
     unsubscribeShown ??= subscribeShown(() => {
       unsubscribeShown?.();

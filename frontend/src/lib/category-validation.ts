@@ -1,5 +1,3 @@
-// Client-side checks that mirror ProductCategory.NAME_MAX_LENGTH and DESCRIPTION_MAX_LENGTH on the
-// backend. The backend validates again.
 export const CATEGORY_NAME_MAX_LENGTH = 100;
 export const CATEGORY_DESCRIPTION_MAX_LENGTH = 500;
 

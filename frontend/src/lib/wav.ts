@@ -5,10 +5,6 @@ const MONO = 1;
 const INT16_MAX = 0x7fff;
 const INT16_MIN = 0x8000;
 
-/**
- * Mono 16-bit PCM samples (-1..1, clamped) in a 44-byte RIFF/WAVE header, all little-endian. Meta takes
- * WAV but not the WebM/Opus that browsers record, so a voice message is sent in this form.
- */
 export function encodeWav(
   samples: Float32Array,
   sampleRate: number,

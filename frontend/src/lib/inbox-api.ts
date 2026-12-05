@@ -12,27 +12,21 @@ export type Conversation = {
   id: string;
   channel: InboxChannel;
   status: ConversationStatus;
-  /** A customer wrote since a member last read it. */
   unread: boolean;
   participantName: string | null;
-  /** Meta picture link (https, signed, may expire) or null. */
   avatarUrl: string | null;
   lastMessagePreview: string | null;
-  /** ISO instant of the newest message. */
   lastMessageAt: string | null;
-  /** The member holding it, or null when unassigned. */
   assignee: ListAssignee | null;
 };
 
 export type ListAssignee = Assignee & { online: boolean };
 
-/** An older backend sends no `assignee`; read that as unassigned. */
 const withAssignee = (conversation: Conversation): Conversation => ({
   ...conversation,
   assignee: conversation.assignee ?? null,
 });
 
-/** One page of the list. The tab becomes the API's status filter (Open by default, none for All). */
 export function listConversations(
   accessToken: string,
   orgId: string,
@@ -54,7 +48,6 @@ export function listConversations(
   }));
 }
 
-/** How many conversations nobody holds, under the other filters. */
 export const countUnassigned = (
   accessToken: string,
   orgId: string,
@@ -75,7 +68,6 @@ export type Participant = {
   id: string;
   externalId: string;
   displayName: string | null;
-  /** Meta picture link (https, signed, may expire) or null. */
   avatarUrl: string | null;
 };
 
@@ -86,16 +78,12 @@ export type ConversationDetail = {
   status: ConversationStatus;
   unread: boolean;
   participants: Participant[];
-  /** The member handling it, or null when unassigned. */
   assignee: Assignee | null;
   lastMessageAt: string | null;
   createdAt: string;
   updatedAt: string;
-  /** Whether Meta lets the team reply now: within 24 hours, with the Human Agent tag, or not at all. */
   replyEligibility: ReplyEligibility;
-  /** ISO instant the current reply window ends; null when no reply is allowed. */
   replyWindowEndsAt: string | null;
-  /** Whether the connection behind the conversation works; OK also when it is unknown. */
   channelHealth: ChannelHealth;
 };
 
@@ -113,36 +101,25 @@ export type Message = {
   id: string;
   direction: "INBOUND" | "OUTBOUND";
   text: string | null;
-  /** ISO instant. */
   sentAt: string;
   senderId: string | null;
   senderName: string | null;
-  /** Meaningful for outbound only; absent (older backend) reads as SENT. */
   status?: MessageStatus;
-  /** Why a FAILED message was refused. */
   failureReason?: FailureReason | null;
-  /** Media the customer or agent sent. Empty for plain text. */
   attachments: Attachment[];
 };
 
-/** LINK is a shared Instagram post or story mention: `url` is the instagram.com page, `fileName` its title. */
 export type AttachmentKind = "IMAGE" | "VIDEO" | "AUDIO" | "FILE" | "LINK";
 
 export type Attachment = {
   id: string;
   kind: AttachmentKind;
-  /** Where the browser loads it: our member route for a file we hold, else Meta's link (signed, expires). */
   url: string;
   fileName: string | null;
   contentType: string | null;
-  /** False for Meta media we never copied that is past the copy window: its link has expired. */
   available: boolean;
 };
 
-/**
- * An attachment as the backend sends it: `fileId` for a file it holds (then `url` is null), else `url`. An older
- * backend sends no `available`; read that as available.
- */
 type AttachmentPayload = Omit<Attachment, "url" | "available"> & {
   url: string | null;
   fileId?: string | null;
@@ -153,14 +130,9 @@ type MessagePayload = Omit<Message, "attachments"> & {
   attachments?: AttachmentPayload[];
 };
 
-/**
- * The same-origin route that streams one of the organization's stored files with the session's token
- * (app/api/organizations/[id]/files/[fileId]/route.ts). Our files are never public.
- */
 export const fileUrl = (orgId: string, fileId: string) =>
   `/api/organizations/${encodeURIComponent(orgId)}/files/${encodeURIComponent(fileId)}`;
 
-/** An older backend sends no `attachments`; read that as none. Our own files go through the same-origin route. */
 export const withAttachments =
   (orgId: string) =>
   (message: MessagePayload): Message => ({
@@ -186,7 +158,6 @@ export const getConversation = (
     accessToken,
   });
 
-/** One page of messages, newest first. */
 export const listMessages = (
   accessToken: string,
   orgId: string,

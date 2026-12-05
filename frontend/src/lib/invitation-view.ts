@@ -7,7 +7,6 @@ const TONE_BY_STATUS: Record<string, InvitationBadgeTone> = {
   Expired: "neutral",
 };
 
-/** Badge colour for an invitation status label from invitationStatusLabel. */
 export function invitationBadgeTone(statusLabel: string): InvitationBadgeTone {
   return TONE_BY_STATUS[statusLabel] ?? "neutral";
 }

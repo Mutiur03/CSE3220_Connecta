@@ -1,12 +1,10 @@
 export type Emoji = { char: string; name: string };
 export type EmojiGroup = { label: string; emojis: readonly Emoji[] };
 
-/** Columns in the picker grid. Every group holds a multiple of it, so arrow keys move straight up and down. */
 export const EMOJI_COLUMNS = 8;
 
 const e = (char: string, name: string): Emoji => ({ char, name });
 
-/** A short set for customer chat, not the full Unicode list. */
 export const EMOJI_GROUPS: readonly EmojiGroup[] = [
   {
     label: "Smileys",

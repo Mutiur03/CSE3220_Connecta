@@ -1,6 +1,3 @@
-// The inbox's reads and changes after the first page load, run in the browser over the live socket (no server
-// action, no HTTP request through Next). Each wraps one backend socket command; see README "Realtime".
-
 import type { Message } from "./inbox-api";
 import type {
   Conversation,
@@ -21,17 +18,12 @@ import { commandErrorMessage, runCommand } from "./realtime-command";
 import { apiBaseUrl } from "./api";
 import { attachmentErrorMessage, attachmentProblem } from "./attachment-rules";
 
-/** The slot a file was put into, ready for a socket send to name; or why it could not be put. */
 export type UploadResult =
   | { uploadId: string; message?: undefined }
   | { uploadId?: undefined; message: string };
 
 const UPLOAD_FAILED = "The file did not upload. Try again.";
 
-/**
- * Puts one file where the next socket send can name it: the socket gives a slot for this conversation, then the
- * browser sends the bytes straight to the backend (a socket frame is too small for a file). Nothing is sent yet.
- */
 export async function uploadAttachment(
   orgId: string,
   conversationId: string,
@@ -67,11 +59,9 @@ export async function uploadAttachment(
   return { uploadId };
 }
 
-/** What the picker's search and preview hand back: the data, or a message for the dialog's alert. */
 export type ShareLookup<T> =
   { data: T; message?: undefined } | { data?: undefined; message: string };
 
-/** Runs a change and turns a refusal into the form state the existing forms show. */
 async function change(
   run: () => Promise<unknown>,
   notice?: string,
@@ -110,7 +100,6 @@ export const setReadState = (
     runCommand(orgId, "conversation.read-state", { conversationId, unread }),
   );
 
-/** Assigns, reassigns or (empty choice) unassigns; a form action for `useActionState`. */
 export async function assignConversation(
   orgId: string,
   conversationId: string,
@@ -132,14 +121,12 @@ export async function assignConversation(
   );
 }
 
-/** The unread count for the tab title, or null when it cannot be read (the title then stays as it was). */
 export const fetchUnreadCount = (orgId: string): Promise<number | null> =>
   runCommand<{ count: number }>(orgId, "conversations.unread-count").then(
     (result) => result.count,
     () => null,
   );
 
-/** The command's arguments for one list page: the tab becomes the status filter, as on the server page. */
 const listArgs = (filters: InboxFilters, page: number, size: number) => ({
   channel: filters.channel ?? null,
   q: filters.q ?? null,
@@ -216,7 +203,6 @@ export const previewProductShare = (
     }),
   );
 
-/** Sends the (possibly edited) text and the product's image. On failure the text is echoed back. */
 export async function sendProductShare(
   orgId: string,
   conversationId: string,
