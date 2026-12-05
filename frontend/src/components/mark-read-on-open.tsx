@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import { markConversationReadAction } from "@/lib/inbox-actions";
-import { READ_STATE_EVENT } from "@/lib/unread-title";
+import { setReadState } from "@/lib/inbox-commands";
 
 type Props = { orgId: string; conversationId: string; unread: boolean };
 
 /**
  * Renders nothing. While a conversation is open and reads as unread (on open, or when a new customer message
- * arrives during the visit), it marks it read. The server action revalidates the inbox, so the dot goes.
+ * arrives during the visit), it marks it read over the live socket. The server then tells every open inbox
+ * (conversation.updated), so the dot and the tab title count go.
  */
 export default function MarkReadOnOpen({
   orgId,
@@ -17,9 +17,7 @@ export default function MarkReadOnOpen({
 }: Props) {
   useEffect(() => {
     if (!unread) return;
-    void markConversationReadAction(orgId, conversationId).then(() =>
-      window.dispatchEvent(new Event(READ_STATE_EVENT)),
-    );
+    void setReadState(orgId, conversationId, false);
   }, [orgId, conversationId, unread]);
   return null;
 }

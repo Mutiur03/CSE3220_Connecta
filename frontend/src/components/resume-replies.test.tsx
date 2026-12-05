@@ -100,7 +100,7 @@ async function mount(
       live
       sender={{ id: "u", name: "Agent" }}
     >
-      <ReplyComposer action={action} attachAction={async () => ({})} />
+      <ReplyComposer attachAction={async () => ({})} />
     </OptimisticThread>
   );
   await act(async () =>

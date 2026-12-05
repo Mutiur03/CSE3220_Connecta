@@ -224,9 +224,13 @@ describe("OptimisticThread sending", () => {
     expect(refused).toHaveBeenCalledWith("Replies are closed");
   });
 
-  it("has no reply box on an older page of history", () => {
+  it("sends from an older page of history but shows the reply only on the newest page", () => {
     mount([], false);
-    expect(held.current).toBeNull();
+    act(() => {
+      replies().add("from the past");
+    });
+    expect(JSON.parse(hub.frames[0]).text).toBe("from the past");
+    expect(mounted!.container.textContent).not.toContain("from the past");
   });
 });
 

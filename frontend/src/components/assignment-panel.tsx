@@ -5,15 +5,12 @@ import type {
 import type { Page } from "@/lib/org-api";
 import { LocalTime } from "./local-time";
 import { historyLine } from "@/lib/assignment-view";
-import type { OrgActionState } from "@/lib/org-actions";
 import AssignConversationForm from "./assign-conversation-form";
 import { Alert } from "./ui/alert";
 
 type Props = {
-  action: (
-    previous: OrgActionState,
-    formData: FormData,
-  ) => Promise<OrgActionState>;
+  orgId: string;
+  conversationId: string;
   currentId: string | null;
   /** Null when the member list could not be loaded. */
   members: MemberAvailability[] | null;
@@ -23,7 +20,8 @@ type Props = {
 
 /** Admin only, in the details pane's Assignee row: change the assignee and read who held the conversation before. */
 export default function AssignmentPanel({
-  action,
+  orgId,
+  conversationId,
   currentId,
   members,
   history,
@@ -32,7 +30,8 @@ export default function AssignmentPanel({
     <section aria-label="Assignment" className="flex flex-col gap-3 pt-1">
       {members ? (
         <AssignConversationForm
-          action={action}
+          orgId={orgId}
+          conversationId={conversationId}
           members={members}
           currentId={currentId}
         />

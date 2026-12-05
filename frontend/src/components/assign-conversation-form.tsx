@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { MemberAvailability } from "@/lib/assignment-api";
+import { assignConversation } from "@/lib/inbox-commands";
 import { memberOptionLabel, UNASSIGNED } from "@/lib/assignment-view";
 import type { OrgActionState } from "@/lib/org-actions";
 import { alertText } from "@/lib/org-form-state";
@@ -9,10 +10,8 @@ import { Alert } from "./ui/alert";
 import { Select } from "./ui/select";
 
 type Props = {
-  action: (
-    previous: OrgActionState,
-    formData: FormData,
-  ) => Promise<OrgActionState>;
+  orgId: string;
+  conversationId: string;
   members: MemberAvailability[];
   /** The current assignee's membership id, or null. */
   currentId: string | null;
@@ -25,12 +24,18 @@ type Props = {
  * says "Saving…" then "Saved"; a failure shows an alert and the select falls back to the saved assignee.
  */
 export default function AssignConversationForm({
-  action,
+  orgId,
+  conversationId,
   members,
   currentId,
   idPrefix = "assignee",
 }: Props) {
-  const [state, formAction, pending] = useActionState(action, {});
+  // Saved over the live socket; the new assignee reaches every open inbox as a conversation.assigned event.
+  const [state, formAction, pending] = useActionState(
+    (previous: OrgActionState, formData: FormData) =>
+      assignConversation(orgId, conversationId, previous, formData),
+    {},
+  );
   const saved = currentId ?? UNASSIGNED;
   const alert = alertText(state);
   const error = state.errors?.membershipId;

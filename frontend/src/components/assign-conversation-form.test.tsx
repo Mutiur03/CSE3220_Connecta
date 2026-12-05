@@ -24,6 +24,17 @@ type Action = (
   formData: FormData,
 ) => Promise<OrgActionState>;
 
+// The socket command behind the form, replaced by each test's action.
+const commands = vi.hoisted(() => ({ assign: null as null | Action }));
+vi.mock("@/lib/inbox-commands", () => ({
+  assignConversation: (
+    _org: string,
+    _conversation: string,
+    previous: OrgActionState,
+    formData: FormData,
+  ) => commands.assign!(previous, formData),
+}));
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -38,16 +49,19 @@ afterEach(() => {
   container.remove();
 });
 
-const render = (action: Action, currentId: string | null) =>
-  act(async () =>
+const render = (action: Action, currentId: string | null) => {
+  commands.assign = action;
+  return act(async () =>
     root.render(
       <AssignConversationForm
-        action={action}
+        orgId="o"
+        conversationId="c"
         members={members}
         currentId={currentId}
       />,
     ),
   );
+};
 
 const mount = async (action: Action, currentId: string | null) => {
   container = document.createElement("div");
@@ -71,7 +85,8 @@ describe("AssignConversationForm", () => {
     await act(async () =>
       root.render(
         <AssignConversationForm
-          action={async () => ({})}
+          orgId="o"
+          conversationId="c"
           members={members}
           currentId={null}
           idPrefix="assignee-compact"

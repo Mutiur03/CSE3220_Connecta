@@ -11,7 +11,10 @@ export type RealtimeEvent = {
     | "message.status"
     | "inbox.refresh"
     | "send.ack"
-    | "send.error";
+    | "send.error"
+    | "conversation.updated"
+    | "command.result"
+    | "command.error";
   /** Empty for inbox.refresh (many conversations changed: a history import). */
   conversationId: string;
   /** Empty for participant.updated (a customer name was stored), conversation.assigned and inbox.refresh. */
@@ -35,8 +38,12 @@ export type RealtimeEvent = {
   retryable?: boolean;
   /** send.error only, RATE_LIMITED: seconds until a send is allowed again. */
   retryAfterSeconds?: number | null;
-  /** send.error only: a short, safe explanation. */
+  /** send.error and command.error: a short, safe explanation. */
   detail?: string;
+  /** command.result and command.error: the request id the client gave the command. */
+  id?: string;
+  /** command.result only: what the command returned (null when nothing). */
+  result?: unknown;
 };
 
 export type SocketLike = {
@@ -103,6 +110,23 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
     };
   }
   if (
+    (e.type === "command.result" || e.type === "command.error") &&
+    typeof e.id === "string"
+  ) {
+    return {
+      type: e.type,
+      conversationId: "",
+      messageId: "",
+      channel: "",
+      direction: "",
+      newConversation: false,
+      id: e.id,
+      result: e.result ?? null,
+      code: typeof e.code === "string" ? e.code : undefined,
+      detail: typeof e.detail === "string" ? e.detail : undefined,
+    };
+  }
+  if (
     (e.type === "send.ack" || e.type === "send.error") &&
     typeof e.clientMessageId === "string"
   ) {
@@ -123,7 +147,11 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
     };
   }
   if (typeof e.conversationId !== "string") return null;
-  if (e.type === "participant.updated" || e.type === "conversation.assigned") {
+  if (
+    e.type === "participant.updated" ||
+    e.type === "conversation.assigned" ||
+    e.type === "conversation.updated"
+  ) {
     return {
       type: e.type,
       conversationId: e.conversationId,
@@ -161,6 +189,16 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
   };
 }
 
+/** An answer to this tab's own send or command: not news about the inbox. */
+export function isReply(event: { type: string }): boolean {
+  return (
+    event.type === "send.ack" ||
+    event.type === "send.error" ||
+    event.type === "command.result" ||
+    event.type === "command.error"
+  );
+}
+
 /** The pushed message when it has the fields the thread reads, else null (the thread then reloads instead). */
 function asMessage(value: unknown): Message | null {
   if (typeof value !== "object" || value === null) return null;
@@ -179,7 +217,7 @@ export function isRelevant(event: RealtimeEvent, conversationId?: string) {
   // A status move names the message and its new status: the open thread patches it in place, nothing reloads.
   if (event.type === "message.status") return false;
   // The answer to a send goes to the sender's own queue only.
-  if (event.type === "send.ack" || event.type === "send.error") return false;
+  if (isReply(event)) return false;
   return !conversationId || event.conversationId === conversationId;
 }
 

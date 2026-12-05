@@ -9,7 +9,28 @@ import {
   removeMicrophone,
 } from "./use-voice-recorder.fakes";
 
-type Action = Parameters<typeof ReplyComposer>[0]["action"];
+type Action = Parameters<typeof ReplyComposer>[0]["attachAction"];
+
+// The thread around the composer: a text reply goes to its send queue, faked here by `thread.send`; a refusal
+// (a resolved `message`) comes back through the reply's onRefused, as the socket queue does.
+const thread = vi.hoisted(() => ({
+  send: null as
+    | null
+    | ((previous: object, data: FormData) => Promise<{ message?: string }>),
+}));
+vi.mock("./optimistic-thread", () => ({
+  usePendingReplies: () => ({
+    add: (text: string, onRefused?: (reason: string) => void) => {
+      const data = new FormData();
+      data.set("text", text);
+      void thread.send?.({}, data).then((state) => {
+        if (state?.message) onRefused?.(state.message);
+      });
+      return "pending-test";
+    },
+  }),
+  useThreadTarget: () => ({ orgId: "o", conversationId: "c" }),
+}));
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,13 +44,12 @@ afterEach(() => {
 });
 
 function mount(action: Action, attachAction: Action = async () => ({})) {
+  thread.send = action;
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
   mounted.push({ container, root });
-  act(() =>
-    root.render(<ReplyComposer action={action} attachAction={attachAction} />),
-  );
+  act(() => root.render(<ReplyComposer attachAction={attachAction} />));
   return {
     box: container.querySelector("textarea") as HTMLTextAreaElement,
     button: container.querySelector(
@@ -65,7 +85,6 @@ describe("ReplyComposer", () => {
     act(() =>
       root.render(
         <ReplyComposer
-          action={async () => ({})}
           attachAction={async () => ({})}
           recipient="Nadia Rahman on Messenger"
         />,
@@ -423,7 +442,7 @@ describe("ReplyComposer", () => {
       expect(box.value).toBe("hi");
       expect(removeButton(container)).toBeNull();
       expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-        "The file was sent, but the text was not. Try again.",
+        "Try again.",
       );
     });
 
@@ -583,13 +602,8 @@ describe("ReplyComposer", () => {
       act(() =>
         root.render(
           <ReplyComposer
-            action={async () => ({})}
             attachAction={async () => ({})}
-            productShare={{
-              search: async () => ({ message: "unused" }),
-              preview: async () => ({ message: "unused" }),
-              send: async () => ({}),
-            }}
+            productShare
             {...props}
           />,
         ),

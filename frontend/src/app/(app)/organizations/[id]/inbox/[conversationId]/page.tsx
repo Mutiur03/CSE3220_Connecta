@@ -12,33 +12,20 @@ import MarkReadOnOpen from "@/components/mark-read-on-open";
 import OptimisticThread, {
   ThreadMessages,
 } from "@/components/optimistic-thread";
-import OrgActionButton from "@/components/org-action-button";
+import ConversationActions from "@/components/conversation-actions";
 import RealtimeInboxRefresher from "@/components/realtime-inbox-refresher";
 import ReplyComposer from "@/components/reply-composer";
-import {
-  previewProductShareAction,
-  searchShareProductsAction,
-  sendProductShareAction,
-} from "@/lib/product-share-actions";
 import { Badge } from "@/components/ui/badge";
-import { assignConversationAction } from "@/lib/assignment-actions";
 import { assigneeBadgeLabel } from "@/lib/assignment-view";
 import { listAssignments, listAvailability } from "@/lib/assignment-api";
 import { MAX_PAGE_SIZE } from "@/lib/org-api";
 import { section } from "@/lib/inventory-view";
-import {
-  markConversationUnreadAction,
-  resendMessageAction,
-  sendAttachmentAction,
-  sendMessageAction,
-  setConversationStatusAction,
-} from "@/lib/inbox-actions";
+import { sendAttachmentAction } from "@/lib/inbox-actions";
 import { getConversation, listMessages } from "@/lib/inbox-api";
 import {
   INBOX_CHANNEL_LABELS,
   MESSAGES_PAGE_SIZE,
   inboxHref,
-  nextStatus,
   participantsLabel,
   threadHref,
 } from "@/lib/inbox-view";
@@ -112,7 +99,8 @@ export default async function ConversationPage({
           assignmentControl={
             team && (
               <AssignmentPanel
-                action={assignConversationAction.bind(null, id, conversationId)}
+                orgId={id}
+                conversationId={conversationId}
                 currentId={conversation.assignee?.membershipId ?? null}
                 members={team[0].ok ? team[0].value.content : null}
                 history={team[1].ok ? team[1].value : null}
@@ -178,30 +166,17 @@ export default async function ConversationPage({
         </div>
         {team?.[0].ok && (
           <CompactAssignment
-            action={assignConversationAction.bind(null, id, conversationId)}
+            orgId={id}
+            conversationId={conversationId}
             currentId={conversation.assignee?.membershipId ?? null}
             members={team[0].value.content}
           />
         )}
-        <OrgActionButton
-          action={markConversationUnreadAction.bind(null, id, conversationId)}
-          label="Mark unread"
-          pendingLabel="Marking…"
+        <ConversationActions
+          orgId={id}
+          conversationId={conversationId}
+          status={conversation.status}
         />
-        {/* data-shortcut lets the E key press this button. */}
-        <span data-shortcut="status" className="contents">
-          <OrgActionButton
-            key={conversation.status}
-            action={setConversationStatusAction.bind(
-              null,
-              id,
-              conversationId,
-              nextStatus(conversation.status),
-            )}
-            label={closed ? "Reopen" : "Close"}
-            pendingLabel={closed ? "Reopening…" : "Closing…"}
-          />
-        </span>
       </header>
 
       <OptimisticThread
@@ -217,7 +192,6 @@ export default async function ConversationPage({
           <div className="mx-auto w-full max-w-[680px] px-4 py-6">
             <ThreadMessages
               now={new Date()}
-              resend={resendMessageAction.bind(null, id, conversationId)}
               olderHref={hasOlder ? historyLink(history + 1) : undefined}
               newerHref={history > 0 ? historyLink(history - 1) : undefined}
               appName={INBOX_CHANNEL_LABELS[conversation.channel]}
@@ -233,21 +207,8 @@ export default async function ConversationPage({
           />
           <div className="mx-auto w-full max-w-[680px]">
             <ReplyComposer
-              action={sendMessageAction.bind(null, id, conversationId)}
               attachAction={sendAttachmentAction.bind(null, id, conversationId)}
-              productShare={{
-                search: searchShareProductsAction.bind(
-                  null,
-                  id,
-                  conversationId,
-                ),
-                preview: previewProductShareAction.bind(
-                  null,
-                  id,
-                  conversationId,
-                ),
-                send: sendProductShareAction.bind(null, id, conversationId),
-              }}
+              productShare
               eligibility={conversation.replyEligibility}
               windowEndsAt={conversation.replyWindowEndsAt}
               recipient={`${participantsLabel(conversation.participants)} on ${INBOX_CHANNEL_LABELS[conversation.channel]}`}

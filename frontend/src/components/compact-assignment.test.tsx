@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import AssignConversationForm from "./assign-conversation-form";
 import CompactAssignment from "./compact-assignment";
 
-const action = async () => ({});
-
 describe("CompactAssignment", () => {
   it("is hidden from xl up and uses its own ids", () => {
     const html = renderToStaticMarkup(
-      <CompactAssignment action={action} members={[]} currentId={null} />,
+      <CompactAssignment
+        orgId="o"
+        conversationId="c"
+        members={[]}
+        currentId={null}
+      />,
     );
     expect(html).toContain("xl:hidden");
     expect(html).toContain('id="assignee-compact"');
@@ -20,8 +23,18 @@ describe("CompactAssignment", () => {
   it("never shares an id with the pane form on the same page", () => {
     const html = renderToStaticMarkup(
       <>
-        <CompactAssignment action={action} members={[]} currentId={null} />
-        <AssignConversationForm action={action} members={[]} currentId={null} />
+        <CompactAssignment
+          orgId="o"
+          conversationId="c"
+          members={[]}
+          currentId={null}
+        />
+        <AssignConversationForm
+          orgId="o"
+          conversationId="c"
+          members={[]}
+          currentId={null}
+        />
       </>,
     );
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);

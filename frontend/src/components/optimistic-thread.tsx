@@ -41,17 +41,30 @@ type PendingReplies = {
 };
 
 type Thread = {
+  orgId: string;
+  conversationId: string;
   shown: Message[];
-  replies: PendingReplies | null;
-  /** Sends a message's text again as a new reply, through the same send queue; null when there is no live thread. */
-  resend: ComponentProps<typeof MessageList>["resend"] | null;
+  replies: PendingReplies;
+  /** Sends a message's text again as a new reply, through the same send queue. */
+  resend: NonNullable<ComponentProps<typeof MessageList>["resend"]>;
 };
 
 const ThreadContext = createContext<Thread | null>(null);
 
-/** Null outside a thread or on an older page of history, where a new reply does not belong. */
+/** Null outside a thread. */
 export const usePendingReplies = (): PendingReplies | null =>
   useContext(ThreadContext)?.replies ?? null;
+
+/** The organization and conversation of the thread around a component, or null outside one. */
+export function useThreadTarget() {
+  const thread = useContext(ThreadContext);
+  const orgId = thread?.orgId;
+  const conversationId = thread?.conversationId;
+  return useMemo(
+    () => (orgId && conversationId ? { orgId, conversationId } : null),
+    [orgId, conversationId],
+  );
+}
 
 type Sender = { id: string; name: string };
 
@@ -87,7 +100,7 @@ export default function OptimisticThread({
   orgId: string;
   conversationId: string;
   messages: Message[];
-  /** False on an older page of history, where a new reply does not belong. */
+  /** False on an older page of history: a reply is still sent, but only the newest page shows it on its way. */
   live: boolean;
   /** The agent sending, so a queued reply sits in their own group instead of "Sent outside Connecta". */
   sender: Sender;
@@ -211,11 +224,14 @@ export default function OptimisticThread({
     [pending, patched],
   );
   const shown = useMemo(
-    () => [
-      ...unmatched.map((reply) => queuedReply(reply, sender)).reverse(),
-      ...patched,
-    ],
-    [unmatched, patched, sender],
+    () =>
+      live
+        ? [
+            ...unmatched.map((reply) => queuedReply(reply, sender)).reverse(),
+            ...patched,
+          ]
+        : patched,
+    [live, unmatched, patched, sender],
   );
 
   // A reply the list never shows expires. No refetch here: the socket pushes the saved message and every status
@@ -238,21 +254,18 @@ export default function OptimisticThread({
     return () => window.removeEventListener("beforeunload", guard);
   }, [sending]);
 
-  const replies = useMemo(() => (live ? { add } : null), [live, add]);
+  const replies = useMemo(() => ({ add }), [add]);
   // The arguments after the text are the form action's own; a resend needs neither.
-  const resend = useMemo(
-    () =>
-      live
-        ? async (text: string): Promise<OrgActionState> => {
-            add(text);
-            return {};
-          }
-        : null,
-    [live, add],
+  const resend = useCallback(
+    async (text: string): Promise<OrgActionState> => {
+      add(text);
+      return {};
+    },
+    [add],
   );
   const value = useMemo(
-    () => ({ shown, replies, resend }),
-    [shown, replies, resend],
+    () => ({ orgId, conversationId, shown, replies, resend }),
+    [orgId, conversationId, shown, replies, resend],
   );
   return (
     <ThreadContext.Provider value={value}>{children}</ThreadContext.Provider>
@@ -261,14 +274,14 @@ export default function OptimisticThread({
 
 /** The thread as the provider holds it, with any reply that is still on its way. */
 export function ThreadMessages(
-  props: Omit<ComponentProps<typeof MessageList>, "messages">,
+  props: Omit<ComponentProps<typeof MessageList>, "messages" | "resend">,
 ) {
   const thread = useContext(ThreadContext);
-  // On a live thread a resend goes over the socket like any reply; the page's server action is the fallback.
+  // A resend goes over the socket like any reply.
   return (
     <MessageList
       {...props}
-      resend={thread?.resend ?? props.resend}
+      resend={thread?.resend}
       messages={thread?.shown ?? []}
     />
   );

@@ -3,10 +3,10 @@
 import {
   useActionState,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
-  type ComponentProps,
   type DragEvent,
   type KeyboardEvent,
 } from "react";
@@ -22,7 +22,12 @@ import { Alert } from "./ui/alert";
 import { MicrophoneIcon, PaperclipIcon, SendIcon } from "./icons";
 import { LocalTime } from "./local-time";
 import { Button } from "./ui/button";
-import { usePendingReplies } from "./optimistic-thread";
+import { usePendingReplies, useThreadTarget } from "./optimistic-thread";
+import {
+  previewProductShare,
+  searchShareProducts,
+  sendProductShare,
+} from "@/lib/inbox-commands";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
@@ -32,20 +37,12 @@ type Action = (
 ) => Promise<OrgActionState>;
 
 type Props = {
-  /**
-   * Sends the text (`text` field) through the server. Only the fallback for a page with no live thread: text from
-   * a thread goes over the live socket and never through here.
-   */
-  action: Action;
   /** Sends one file (`file` field) as its own message. */
   attachAction: Action;
   /** Who the reply goes to and where, e.g. "Nadia Rahman on Messenger"; shown as the placeholder. */
   recipient?: string;
-  /** The product picker's three server actions. Without it the composer has no share button. */
-  productShare?: Pick<
-    ComponentProps<typeof ProductShareDialog>,
-    "search" | "preview" | "send"
-  >;
+  /** Shows the product picker, which searches, previews and sends over the live socket. */
+  productShare?: boolean;
   /** Whether Meta allows a reply now. CLOSED and NO_CUSTOMER_MESSAGE switch the composer off. */
   eligibility?: ReplyEligibility;
   /** When a HUMAN_AGENT window ends (ISO instant). */
@@ -91,7 +88,6 @@ const KEY =
  * out is cleared; what did not is kept.
  */
 export default function ReplyComposer({
-  action,
   attachAction,
   recipient,
   productShare,
@@ -110,6 +106,30 @@ export default function ReplyComposer({
   const [announcement, setAnnouncement] = useState("");
   const [dragging, setDragging] = useState(false);
   const replies = usePendingReplies();
+  const target = useThreadTarget();
+  const share = useMemo(
+    () =>
+      productShare && target
+        ? {
+            search: (query: string) =>
+              searchShareProducts(target.orgId, target.conversationId, query),
+            preview: (productId: string) =>
+              previewProductShare(
+                target.orgId,
+                target.conversationId,
+                productId,
+              ),
+            send: (previous: OrgActionState, formData: FormData) =>
+              sendProductShare(
+                target.orgId,
+                target.conversationId,
+                previous,
+                formData,
+              ),
+          }
+        : null,
+    [productShare, target],
+  );
   // Why the last text reply was not sent (refused, or the server never answered); cleared by the next submit.
   const [sendError, setSendError] = useState<string>();
 
@@ -133,26 +153,13 @@ export default function ReplyComposer({
         const sent = await attachAction(previous, upload);
         if (failed(sent)) return sent;
         setFile(null);
-        if (!hasText) return sent;
-        if (replies) {
+        if (hasText) {
           queueText(sentText.trim());
           setText("");
-          return sent;
         }
-        const next = await action(previous, formData);
-        if (!failed(next)) {
-          setText("");
-          return next;
-        }
-        const reason = next.message ?? next.errors?.text ?? "";
-        return {
-          message: `The file was sent, but the text was not. ${reason}`.trim(),
-        };
+        return sent;
       }
-      // No live thread (an older page of history): the server action sends it. The box was emptied on submit.
-      const next = await action(previous, formData);
-      if (failed(next)) setText((current) => current || sentText);
-      return next;
+      return previous;
     },
     {},
   );
@@ -296,10 +303,6 @@ export default function ReplyComposer({
       action={formAction}
       onSubmit={(event) => {
         if (file) return;
-        if (!replies) {
-          setText("");
-          return;
-        }
         // Text from a thread never goes through a form action (a server round trip through Next): it is shown at
         // once and sent over the live socket.
         event.preventDefault();
@@ -425,7 +428,7 @@ export default function ReplyComposer({
                 onPick={insertEmoji}
                 onDismiss={() => boxRef.current?.focus()}
               />
-              {productShare && <ProductShareDialog {...productShare} />}
+              {share && <ProductShareDialog {...share} />}
             </fieldset>
             {voice.supported && (
               <button

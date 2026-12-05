@@ -1,5 +1,4 @@
-/** Fires on window when this tab marks a conversation read, so the title count drops at once. */
-export const READ_STATE_EVENT = "connecta:read-state-changed";
+import { isReply } from "./realtime";
 
 const MAX_SHOWN = 99;
 
@@ -12,7 +11,7 @@ export function affectsUnreadCount(event: {
   direction: string;
 }): boolean {
   if (event.type === "message.status") return false;
-  if (event.type === "send.ack" || event.type === "send.error") return false;
+  if (isReply(event)) return false;
   return !(event.type === "message.created" && event.direction === "OUTBOUND");
 }
 const COUNT_PREFIX = /^\(\d+\+?\) /;

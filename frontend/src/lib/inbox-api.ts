@@ -160,8 +160,8 @@ type MessagePayload = Omit<Message, "attachments"> & {
 export const fileUrl = (orgId: string, fileId: string) =>
   `/api/organizations/${encodeURIComponent(orgId)}/files/${encodeURIComponent(fileId)}`;
 
-/** An older backend sends no `attachments`; read that as none. */
-const withAttachments =
+/** An older backend sends no `attachments`; read that as none. Our own files go through the same-origin route. */
+export const withAttachments =
   (orgId: string) =>
   (message: MessagePayload): Message => ({
     ...message,
@@ -202,32 +202,7 @@ export const listMessages = (
     content: result.content.map(withAttachments(orgId)),
   }));
 
-export const updateConversationStatus = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  status: ConversationStatus,
-) =>
-  request<ConversationDetail>(conversationPath(orgId, conversationId), {
-    method: "PATCH",
-    body: { status },
-    accessToken,
-  });
-
 export const MESSAGE_MAX_LENGTH = 1000;
-
-/** Sends an agent reply through the conversation's channel. */
-export const sendMessage = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  text: string,
-) =>
-  request<Message>(`${conversationPath(orgId, conversationId)}/messages`, {
-    method: "POST",
-    body: { text },
-    accessToken,
-  });
 
 /** Sends one file (multipart `file`) through the conversation's channel, as its own message. */
 export const sendAttachment = (
@@ -243,25 +218,3 @@ export const sendAttachment = (
     { method: "POST", form, accessToken },
   ).then(withAttachments(orgId));
 };
-
-/** Marks the conversation read (`unread: false`) or unread for the whole team. */
-export const updateReadState = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  unread: boolean,
-) =>
-  request<void>(`${conversationPath(orgId, conversationId)}/read-state`, {
-    method: "PUT",
-    body: { unread },
-    accessToken,
-  });
-
-/** How many conversations of the organization are unread, for the browser tab title. */
-export const fetchUnreadCount = (accessToken: string, orgId: string) =>
-  request<{ count: number }>(
-    `/api/organizations/${orgId}/conversations/unread-count`,
-    {
-      accessToken,
-    },
-  ).then((body) => body.count);
