@@ -1,9 +1,4 @@
 #!/bin/sh
-# Fetches the city database for session locations. Never fails the build: no file just means no location.
-# Usage: fetch-geoip.sh <dest> [url]
-#   no url  -> DB-IP City Lite (free, CC BY 4.0, https://db-ip.com), this month's file then last month's
-#   a url   -> that .mmdb or .mmdb.gz (for example your own MaxMind download)
-#   "none"  -> skip
 dest=$1
 url=$2
 [ "$url" = "none" ] && exit 0

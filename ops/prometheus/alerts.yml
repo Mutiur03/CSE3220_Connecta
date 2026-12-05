@@ -1,4 +1,3 @@
-# Alert rules. Nothing sends them yet (no Alertmanager): read them in the Prometheus UI or Grafana.
 groups:
   - name: connecta
     rules:
@@ -32,7 +31,6 @@ groups:
         annotations:
           summary: Root disk over 85 percent full (Docker images, logs, database and MinIO data all live on it).
 
-  # Messaging (MSG-13). Meter names are in docs/meta-webhooks.md.
   - name: connecta-messaging
     rules:
       - alert: WebhookBacklogOld

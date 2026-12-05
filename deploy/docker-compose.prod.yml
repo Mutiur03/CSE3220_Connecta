@@ -1,9 +1,3 @@
-# Production stack for the VPS. Images come from GHCR (built by .github/workflows/ci.yml); the server only pulls.
-# Every setting comes from the env file next to this file (copy .env.production.example to .env, never commit it).
-# Run by hand:  docker compose --env-file .env -f docker-compose.prod.yml up -d
-# Only Caddy publishes ports (80, 443). Every other service is reachable only on the "connecta" network.
-# Local dev uses the compose file at the repo root instead; this one is not meant for a laptop.
-
 x-logging: &logging
   driver: json-file
   options:
@@ -49,8 +43,6 @@ services:
     container_name: connecta-frontend
     restart: unless-stopped
     environment:
-      # Server-side calls reach the backend over the compose network; the browser uses NEXT_PUBLIC_API_URL, which
-      # is baked into the image at build time (CI build arg, see ci.yml), not read from here.
       API_URL: http://app:8080
     depends_on:
       app:
@@ -73,7 +65,6 @@ services:
       GEOIP_DB_PATH: /opt/geoip/GeoLite2-City.mmdb
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       META_TOKEN_KEY: ${META_TOKEN_KEY:?set META_TOKEN_KEY}
-      # Derived from the three domains so they cannot drift apart.
       CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
       FRONTEND_URL: https://${APP_DOMAIN}
       APP_BASE_URL: https://${API_DOMAIN}
@@ -108,7 +99,6 @@ services:
       WEBHOOK_CONSUMERS: ${WEBHOOK_CONSUMERS:-2}
       PRESENCE_GRACE_PERIOD: ${PRESENCE_GRACE_PERIOD:-60s}
       PRESENCE_HEARTBEAT_INTERVAL: ${PRESENCE_HEARTBEAT_INTERVAL:-30s}
-      # One JSON object per log line (filter with jq); LOG_FORMAT=ecs switches the JSON dialect.
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-logstash}
     depends_on:
       postgres:
@@ -138,12 +128,9 @@ services:
     networks: [connecta]
     logging: *logging
 
-  # Message broker (webhook and send queues). Not published; only the app reaches it. Data in the rabbitmq-data volume.
   rabbitmq:
     image: rabbitmq:4-alpine
     container_name: connecta-rabbitmq
-    # Fixed hostname: the data directory is named after the node (rabbit@hostname), so a recreated container
-    # keeps its queues only if the hostname stays the same.
     hostname: rabbitmq
     restart: unless-stopped
     environment:
@@ -177,7 +164,6 @@ services:
     networks: [connecta]
     logging: *logging
 
-  # One-shot: creates the bucket and makes its objects publicly readable (product images are served by URL).
   minio-init:
     image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
     container_name: connecta-minio-init

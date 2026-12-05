@@ -1,6 +1,4 @@
 name: ci
-# Every PR and every push to develop/main runs the tests (PRs also check commit messages and the compose file).
-# Only a push to main goes on to build the images and deploy to the VPS.
 on:
   pull_request:
   push:
@@ -19,8 +17,6 @@ jobs:
           java-version: 17
           cache: maven
       - run: ./mvnw -B test
-      # Docker-backed tests use @Testcontainers(disabledWithoutDocker = true): without Docker they skip
-      # silently. Locally that is fine; in CI a skipped test means the guarantee was not checked.
       - name: Fail if any test was skipped
         run: |
           skipped=$(grep -ho '<testsuite [^>]*' target/surefire-reports/TEST-*.xml | grep -o ' skipped="[0-9]*"' | grep -o '[0-9]*' | awk '{n+=$1} END{print n+0}')
@@ -48,9 +44,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm build # also type-checks
+      - run: pnpm build
 
-  # Pull requests only. Backstop for the local commit-msg hook (hooks can be skipped): checks message format.
   commitlint:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -68,7 +63,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
 
-  # Pull requests only. docker-compose.yml must stay valid with the documented example settings.
   compose:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -76,20 +70,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp backend/.env.example backend/.env
       - run: docker compose config --quiet
-      # The production pair CI deploys. Sample values stand in for the server's .env (the example holds blanks for secrets).
       - run: >
           IMAGE_TAG=ci METRICS_SCRAPE_TOKEN=x GRAFANA_ADMIN_PASSWORD=x GRAFANA_DOMAIN=grafana.example.com
           docker compose --env-file deploy/.env.production.example
           -f deploy/docker-compose.prod.yml -f deploy/docker-compose.monitoring.yml config --quiet
-      # A bad Caddyfile stops HTTPS for every site, so it is parsed here with sample hostnames.
       - run: >
           docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro"
           -e ACME_EMAIL=ops@example.com -e APP_DOMAIN=app.example.com -e API_DOMAIN=api.example.com
           -e FILES_DOMAIN=cdn.example.com -e GRAFANA_DOMAIN=grafana.example.com -e S3_BUCKET=bucket
           caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile
 
-  # The VPS does not exist until the secrets are added. Without them the image build and the deploy are skipped
-  # (green, with a notice) so CI stays usable. Secrets cannot be read in `if`, so this job turns them into an output.
   gate:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -149,7 +139,6 @@ jobs:
         with:
           context: frontend
           push: true
-          # Baked into the browser bundle: the public API address (https://<API_DOMAIN>).
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
           tags: |
@@ -161,7 +150,6 @@ jobs:
   deploy:
     needs: images
     runs-on: ubuntu-latest
-    # One deploy at a time; a newer push waits instead of cancelling a running deploy.
     concurrency:
       group: deploy
       cancel-in-progress: false
@@ -194,8 +182,6 @@ jobs:
             echo "  IdentityFile ~/.ssh/id_deploy"
             echo "  IdentitiesOnly yes"
           } > ~/.ssh/config
-      # The only thing set up by hand on the server is /opt/connecta/.env. The compose files, Caddyfile and monitoring
-      # config come from this commit, the images from GHCR; then pull and restart.
       - name: Deploy
         env:
           TAG: ${{ github.sha }}
@@ -203,20 +189,15 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ssh vps "mkdir -p '$VPS_DIR'"
-          # Before anything on the server changes: the monitoring overlay refuses to start without these values.
           ssh vps "cd '$VPS_DIR' && grep -q '^METRICS_SCRAPE_TOKEN=.' .env && grep -q '^GRAFANA_ADMIN_PASSWORD=.' .env && grep -q '^GRAFANA_DOMAIN=.' .env" || {
             echo "::error::$VPS_DIR/.env must set METRICS_SCRAPE_TOKEN, GRAFANA_ADMIN_PASSWORD and GRAFANA_DOMAIN (see deploy/.env.production.example). Nothing was deployed."
             exit 1
           }
           scp deploy/docker-compose.prod.yml deploy/docker-compose.monitoring.yml deploy/Caddyfile "vps:$VPS_DIR/"
-          # Monitoring config, in the folder layout docker-compose.monitoring.yml mounts (./prometheus, ./grafana).
           tar -C ops -cf - prometheus/prometheus.prod.yml prometheus/alerts.yml grafana/connecta-dashboard.json grafana/provisioning \
             | ssh vps "tar -C '$VPS_DIR' -xf -"
           printf '%s' "$GHCR_TOKEN" | ssh vps "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
           DC="docker compose --env-file .env -f docker-compose.prod.yml -f docker-compose.monitoring.yml"
           ssh vps "cd '$VPS_DIR' && export IMAGE_TAG='$TAG' && $DC pull && $DC up -d --remove-orphans"
-          # Single-file bind mounts keep the old file after an update; restart so new rules and dashboards load.
-          # ponytail: restarts every deploy (seconds of missing samples); restart only on a config diff if that matters.
           ssh vps "cd '$VPS_DIR' && export IMAGE_TAG='$TAG' && $DC restart prometheus grafana"
-          # A Caddyfile-only change does not recreate the container; reload it (it keeps the old config if the new one is invalid).
           ssh vps "docker exec connecta-caddy caddy reload --config /etc/caddy/Caddyfile"

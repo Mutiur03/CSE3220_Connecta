@@ -1,6 +1,3 @@
-# Caddy gets and renews the HTTPS certificates itself. Hostnames and the e-mail come from the container
-# environment (docker-compose.prod.yml and docker-compose.monitoring.yml). DNS for all four names must point at this
-# server before the first start.
 {
 	email {$ACME_EMAIL}
 }
@@ -15,19 +12,15 @@
 	}
 }
 
-# Web app. No Content-Security-Policy here on purpose: Next.js emits inline scripts, add one with nonces later.
 {$APP_DOMAIN} {
 	import security_headers
 	encode zstd gzip
-	# Same ceiling as spring.servlet.multipart.max-request-size (9MB).
 	request_body {
 		max_size 9MB
 	}
 	reverse_proxy frontend:3000
 }
 
-# Backend: REST API, the /ws/inbox WebSocket (proxied as is) and the Meta webhook (/api/meta/webhooks, must be
-# public HTTPS). Actuator and metrics stay internal: the Docker healthcheck and Prometheus use the compose network.
 {$API_DOMAIN} {
 	import security_headers
 	encode zstd gzip
@@ -39,7 +32,6 @@
 	reverse_proxy app:8080
 }
 
-# Product images: only reads of the public bucket, rewritten to /<bucket>/<key> on MinIO.
 {$FILES_DOMAIN} {
 	import security_headers
 	@read method GET HEAD
@@ -51,8 +43,6 @@
 	respond 405
 }
 
-# Grafana (metrics dashboards). Grafana's own login protects it: sign-up and anonymous access are off, failed logins
-# are locked out. Deployed with docker-compose.monitoring.yml, which puts the grafana service on the same network.
 {$GRAFANA_DOMAIN} {
 	import security_headers
 	encode zstd gzip
