@@ -2,6 +2,7 @@ package com.connecta.backend.realtime.service;
 
 import com.connecta.backend.auth.service.SessionService;
 import com.connecta.backend.inbox.dto.SendMessageRequest;
+import com.connecta.backend.inbox.service.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.OutgoingMessageService;
 import com.connecta.backend.realtime.dto.RealtimeErrorCode;
 import com.connecta.backend.realtime.dto.SendReply;
@@ -25,9 +26,18 @@ public class RealtimeSendService {
 
     private final OutgoingMessageService outgoing;
     private final SessionService sessions;
+    private final OutgoingAttachmentService attachments;
+    private final PendingUploads uploads;
 
-    /** One frame's fields as the client sent them; any may be null when the frame was malformed. */
-    public record Frame(String clientMessageId, String conversationId, String text) {
+    /**
+     * One frame's fields as the client sent them; any may be null when the frame was malformed. A frame with an
+     * {@code uploadId} sends the file put into that slot instead of text.
+     */
+    public record Frame(String clientMessageId, String conversationId, String text, String uploadId) {
+
+        public Frame(String clientMessageId, String conversationId, String text) {
+            this(clientMessageId, conversationId, text, null);
+        }
     }
 
     public SendReply send(RealtimeGrant grant, Frame frame) {
@@ -36,6 +46,9 @@ public class RealtimeSendService {
             return SendReply.error(null, RealtimeErrorCode.INVALID, null, "A reply needs a client message id");
         }
         UUID conversationId = parse(frame.conversationId());
+        if (conversationId != null && frame.uploadId() != null) {
+            return sendFile(grant, clientId, conversationId, frame.uploadId());
+        }
         String text = frame.text() == null ? "" : frame.text().strip();
         if (conversationId == null || text.isEmpty() || text.length() > SendMessageRequest.TEXT_MAX_LENGTH) {
             return SendReply.error(clientId, RealtimeErrorCode.INVALID, null, "Write a reply of 1 to "
@@ -47,6 +60,21 @@ public class RealtimeSendService {
         try {
             return SendReply.ack(clientId, outgoing.send(grant.userId().toString(), grant.organizationId(),
                     conversationId, text, clientId));
+        } catch (RuntimeException e) {
+            return failure(clientId, e);
+        }
+    }
+
+    /** The slot's file, sent once through the REST endpoint's own service; a repeat gets the same reply. */
+    private SendReply sendFile(RealtimeGrant grant, String clientId, UUID conversationId, String uploadId) {
+        if (grant.sessionId() != null && !sessions.isLive(grant.sessionId())) {
+            return SendReply.error(clientId, RealtimeErrorCode.FORBIDDEN, null, "Session ended, sign in again");
+        }
+        String subject = grant.userId().toString();
+        try {
+            return SendReply.ack(clientId, uploads.sendOnce(uploadId, grant.organizationId(), grant.userId(),
+                    conversationId, upload -> attachments.send(subject, grant.organizationId(), conversationId,
+                            upload)));
         } catch (RuntimeException e) {
             return failure(clientId, e);
         }

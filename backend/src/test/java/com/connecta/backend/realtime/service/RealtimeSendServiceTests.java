@@ -18,6 +18,8 @@ import com.connecta.backend.inbox.domain.MessageStatus;
 import com.connecta.backend.inbox.dto.MessageResponse;
 import com.connecta.backend.inbox.service.ClientMessageIdReusedException;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
+import com.connecta.backend.inbox.service.AttachmentUpload;
+import com.connecta.backend.inbox.service.OutgoingAttachmentService;
 import com.connecta.backend.inbox.service.OutgoingMessageService;
 import com.connecta.backend.inbox.service.SendRateLimitedException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
@@ -45,6 +47,9 @@ class RealtimeSendServiceTests {
     @Mock
     SessionService sessions;
 
+    @Mock
+    OutgoingAttachmentService attachments;
+
     private final UUID organizationId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();
     private final UUID conversationId = UUID.randomUUID();
@@ -55,8 +60,10 @@ class RealtimeSendServiceTests {
             MessageStatus.QUEUED, null, "hello", null, userId, "Agent", List.of());
 
     private RealtimeSendService service() {
-        return new RealtimeSendService(outgoing, sessions);
+        return new RealtimeSendService(outgoing, sessions, attachments, uploads);
     }
+
+    private final PendingUploads uploads = new PendingUploads(java.time.Clock.systemUTC());
 
     @Nested
     class Accepted {
@@ -81,6 +88,50 @@ class RealtimeSendServiceTests {
             assertEquals(SendReply.ACK, service().send(old, frame).type());
 
             verifyNoInteractions(sessions);
+        }
+    }
+
+    @Nested
+    class Files {
+
+        private final AttachmentUpload file = new AttachmentUpload(new byte[] {1}, "image/png", "a.png");
+
+        private Frame fileFrame(String uploadId) {
+            return new Frame(CID, conversationId.toString(), null, uploadId);
+        }
+
+        @Test
+        void sendsTheSlotsFileOnceAndAnswersARepeatWithTheSameAck() {
+            String slot = uploads.reserve(organizationId, userId, conversationId);
+            uploads.fill(slot, file);
+            when(sessions.isLive(sessionId)).thenReturn(true);
+            when(attachments.send(userId.toString(), organizationId, conversationId, file)).thenReturn(queued);
+
+            SendReply first = service().send(grant, fileFrame(slot));
+            SendReply again = service().send(grant, fileFrame(slot));
+
+            assertEquals(SendReply.ACK, first.type());
+            assertEquals(queued, first.message());
+            assertEquals(queued, again.message());
+            verify(attachments, org.mockito.Mockito.times(1)).send(any(), any(), any(), any());
+        }
+
+        @Test
+        void anUnknownSlotIsInvalidAndSendsNothing() {
+            when(sessions.isLive(sessionId)).thenReturn(true);
+
+            SendReply reply = service().send(grant, fileFrame("unknown"));
+
+            assertEquals("INVALID", reply.code());
+            verifyNoInteractions(attachments);
+        }
+
+        @Test
+        void aRevokedSessionCannotSendAFile() {
+            when(sessions.isLive(sessionId)).thenReturn(false);
+
+            assertEquals("FORBIDDEN", service().send(grant, fileFrame("any")).code());
+            verifyNoInteractions(attachments);
         }
     }
 

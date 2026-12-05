@@ -126,7 +126,7 @@ app:
     max-outstanding-tickets: 5
     max-tickets-per-window: 20
     ticket-rate-window: 1m
-    max-frame-bytes: 1024
+    max-frame-bytes: 8192
 
   # Online presence: how long a member's last realtime connection must stay gone before they count as offline.
   presence:

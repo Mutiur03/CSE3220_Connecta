@@ -1,16 +1,21 @@
 package com.connecta.backend.realtime.service;
 
 import com.connecta.backend.auth.service.AccountNotAvailableException;
+import com.connecta.backend.file.service.PublicBaseUrlMissingException;
 import com.connecta.backend.inbox.service.AssigneeNotAvailableException;
 import com.connecta.backend.inbox.service.AssignmentUnchangedException;
+import com.connecta.backend.inbox.service.AttachmentTooLargeException;
 import com.connecta.backend.inbox.service.ClientMessageIdReusedException;
 import com.connecta.backend.inbox.service.ConversationNotFoundException;
+import com.connecta.backend.inbox.service.EmptyAttachmentException;
 import com.connecta.backend.inbox.service.SendRateLimitedException;
+import com.connecta.backend.inbox.service.UnsupportedAttachmentTypeException;
 import com.connecta.backend.meta.service.ChannelNotConnectedException;
 import com.connecta.backend.meta.service.ChannelTokenExpiredException;
 import com.connecta.backend.meta.service.ConversationNotLinkedException;
 import com.connecta.backend.meta.service.MessagingWindowClosedException;
 import com.connecta.backend.meta.service.TokenDecryptionException;
+import com.connecta.backend.meta.service.UnsupportedAttachmentException;
 import com.connecta.backend.org.service.InsufficientOrganizationRoleException;
 import com.connecta.backend.org.service.MemberNotFoundException;
 import com.connecta.backend.org.service.NotAMemberException;
@@ -30,7 +35,9 @@ final class RealtimeFailures {
     static final String UNAVAILABLE_DETAIL = "That did not work, try again";
 
     private static final Map<RealtimeErrorCode, List<Class<? extends RuntimeException>>> CODES = Map.of(
-            RealtimeErrorCode.INVALID, List.of(InvalidCommandException.class),
+            RealtimeErrorCode.INVALID, List.of(InvalidCommandException.class, UploadNotFoundException.class,
+                    EmptyAttachmentException.class, AttachmentTooLargeException.class,
+                    UnsupportedAttachmentTypeException.class),
             RealtimeErrorCode.RATE_LIMITED, List.of(SendRateLimitedException.class),
             RealtimeErrorCode.NOT_FOUND, List.of(NotAMemberException.class, ConversationNotFoundException.class,
                     MemberNotFoundException.class, ProductNotFoundException.class),
@@ -40,7 +47,8 @@ final class RealtimeFailures {
             RealtimeErrorCode.REFUSED, List.of(ChannelNotConnectedException.class,
                     ConversationNotLinkedException.class, MessagingWindowClosedException.class,
                     ChannelTokenExpiredException.class, TokenDecryptionException.class,
-                    AssignmentUnchangedException.class, AssigneeNotAvailableException.class));
+                    AssignmentUnchangedException.class, AssigneeNotAvailableException.class,
+                    UnsupportedAttachmentException.class, PublicBaseUrlMissingException.class));
 
     private RealtimeFailures() {
     }

@@ -47,6 +47,8 @@ class SecurityConfig {
         "/api/auth/password-reset-requests", "/api/auth/password-resets",
         "/api/setup/**",
         "/api/invitations/preview", "/api/invitations/accept-new",
+        // A file for a socket reply: the random, expiring, single-file slot id is the credential (PendingUploads).
+        "/api/realtime/uploads/*",
         // Meta redirects the browser here without a token; the signed, expiring state is the check.
         "/api/meta/oauth/callback", "/api/meta/instagram/callback",
         // Meta's webhook: the verify token (GET) and the event signature (POST) are the checks.

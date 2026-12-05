@@ -88,7 +88,8 @@ public class InboxWebSocketHandler extends TextWebSocketHandler {
 
     private static RealtimeSendService.Frame sendFrame(JsonNode node) {
         return new RealtimeSendService.Frame(node.path("clientMessageId").asString(null),
-                node.path("conversationId").asString(null), node.path("text").asString(null));
+                node.path("conversationId").asString(null), node.path("text").asString(null),
+                node.path("uploadId").asString(null));
     }
 
     private static RealtimeCommandService.Frame commandFrame(JsonNode node) {
