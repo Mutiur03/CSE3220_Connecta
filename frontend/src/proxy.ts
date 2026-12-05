@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ApiError, type Tokens } from "@/lib/api";
-import { backendIsUp } from "@/lib/backend-health";
-import { clientHeadersFrom } from "@/lib/client-headers";
+import { ApiError, type Tokens } from "@/lib/shared/api";
+import { backendIsUp } from "@/lib/shared/backend-health";
+import { clientHeadersFrom } from "@/lib/shared/client-headers";
 import {
   isExpiringSoon,
   refreshOnce,
   setSessionCookiesOn,
-} from "@/lib/refresh-session";
+} from "@/lib/auth/refresh-session";
 import {
   AUTH_PATHS,
   signedInLoginTarget,
   UNAVAILABLE_REASON,
-} from "@/lib/redirect";
+} from "@/lib/shared/redirect";
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   REQUESTED_PATH_HEADER,
-} from "@/lib/session-cookies";
+} from "@/lib/auth/session-cookies";
 
 const PUBLIC_PATHS = new Set(["/invitations/accept"]);
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ResetPasswordForm from "@/components/reset-password-form";
+import ResetPasswordForm from "@/components/auth/reset-password-form";
 import { Alert } from "@/components/ui/alert";
 import AuthShell, { AuthSwitch } from "../auth-shell";
 

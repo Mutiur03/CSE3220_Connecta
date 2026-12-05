@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api")>()),
+vi.mock("@/lib/shared/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/shared/api")>()),
   refresh,
 }));
 
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/shared/api";
 import { proxy } from "./proxy";
 
 const TOKENS = {

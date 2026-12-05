@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import OrgPagination from "@/components/org-pagination";
+import OrgPagination from "@/components/shared/org-pagination";
 import { PageHeader } from "@/components/ui/page-header";
-import { listAllOrganizations } from "@/lib/org-api";
-import { isSystemOwner } from "@/lib/org-permissions";
+import { listAllOrganizations } from "@/lib/org/org-api";
+import { isSystemOwner } from "@/lib/org/org-permissions";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageHref,
   parsePageParam,
-} from "@/lib/org-pagination";
-import { LocalTime } from "@/components/local-time";
-import { getAccessToken, getCurrentUser } from "@/lib/session";
+} from "@/lib/shared/org-pagination";
+import { LocalTime } from "@/components/shared/local-time";
+import { getAccessToken, getCurrentUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "All organizations" };
 

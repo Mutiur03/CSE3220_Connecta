@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import AutoRefresh from "@/components/auto-refresh";
-import OrgPagination from "@/components/org-pagination";
-import AvailabilityRangeForm from "@/components/availability-range-form";
-import AvailabilityTimeTable from "@/components/availability-time-table";
-import TeamWorkloadTable from "@/components/team-workload-table";
+import AutoRefresh from "@/components/shared/auto-refresh";
+import OrgPagination from "@/components/shared/org-pagination";
+import AvailabilityRangeForm from "@/components/org/availability-range-form";
+import AvailabilityTimeTable from "@/components/org/availability-time-table";
+import TeamWorkloadTable from "@/components/org/team-workload-table";
 import { Alert } from "@/components/ui/alert";
-import { listAvailability } from "@/lib/assignment-api";
-import { getAvailabilityReport } from "@/lib/availability-report-api";
-import { isoDate, parseRange } from "@/lib/availability-report-view";
-import { section } from "@/lib/inventory-view";
-import { MAX_PAGE_SIZE } from "@/lib/org-api";
+import { listAvailability } from "@/lib/inbox/assignment-api";
+import { getAvailabilityReport } from "@/lib/analytics/availability-report-api";
+import { isoDate, parseRange } from "@/lib/analytics/availability-report-view";
+import { section } from "@/lib/product/inventory-view";
+import { MAX_PAGE_SIZE } from "@/lib/org/org-api";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageHref,
   parsePageParam,
-} from "@/lib/org-pagination";
+} from "@/lib/shared/org-pagination";
 import { loadOrganization, loadSession, notFoundOnMissing } from "../data";
 
 type RouteParams = Promise<{ id: string }>;

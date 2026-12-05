@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { proxy } from "./proxy";
 
 const health = vi.hoisted(() => ({ backendIsUp: vi.fn() }));
-vi.mock("@/lib/backend-health", () => health);
+vi.mock("@/lib/shared/backend-health", () => health);
 
 beforeEach(() => health.backendIsUp.mockResolvedValue(false));
 

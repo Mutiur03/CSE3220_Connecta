@@ -15,10 +15,10 @@ vi.mock("next/navigation", () => ({
   }),
   redirect: vi.fn(),
 }));
-vi.mock("@/lib/session", () => session);
-vi.mock("@/lib/user-api", () => api);
+vi.mock("@/lib/auth/session", () => session);
+vi.mock("@/lib/auth/user-api", () => api);
 
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/shared/api";
 import UsersPage from "./page";
 
 type Element = { type: unknown; props: { searchParams: Promise<object> } };

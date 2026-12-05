@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ForgotPasswordForm from "@/components/forgot-password-form";
+import ForgotPasswordForm from "@/components/auth/forgot-password-form";
 import AuthShell, { AuthSwitch } from "../auth-shell";
 
 export const metadata: Metadata = { title: "Forgot password" };

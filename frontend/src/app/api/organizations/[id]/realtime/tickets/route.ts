@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { request as apiRequest, ApiError } from "@/lib/api";
-import { isUuid } from "@/lib/org-validation";
-import { ACCESS_COOKIE } from "@/lib/session-cookies";
+import { request as apiRequest, ApiError } from "@/lib/shared/api";
+import { isUuid } from "@/lib/org/org-validation";
+import { ACCESS_COOKIE } from "@/lib/auth/session-cookies";
 
 type Params = Promise<{ id: string }>;
 type Ticket = { ticket: string; expiresInSeconds: number };

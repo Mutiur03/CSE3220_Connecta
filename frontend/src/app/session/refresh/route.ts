@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
-import { ApiError } from "@/lib/api";
-import { forwardedClientHeaders } from "@/lib/client-headers";
-import { refreshOnce, setSessionCookiesOn } from "@/lib/refresh-session";
-import { redirectTo } from "@/lib/redirect-response";
-import { safeRedirectPath, UNAVAILABLE_REASON } from "@/lib/redirect";
-import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/session-cookies";
+import { ApiError } from "@/lib/shared/api";
+import { forwardedClientHeaders } from "@/lib/shared/client-headers";
+import { refreshOnce, setSessionCookiesOn } from "@/lib/auth/refresh-session";
+import { redirectTo } from "@/lib/shared/redirect-response";
+import { safeRedirectPath, UNAVAILABLE_REASON } from "@/lib/shared/redirect";
+import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/auth/session-cookies";
 
 export async function GET(request: NextRequest) {
   const next = safeRedirectPath(request.nextUrl.searchParams.get("next"));

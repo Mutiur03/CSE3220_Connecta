@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BuildingIcon, ChevronRightIcon } from "@/components/icons";
+import { BuildingIcon, ChevronRightIcon } from "@/components/shared/icons";
 import { buttonClasses } from "@/components/ui/classes";
 import { PageHeader } from "@/components/ui/page-header";
-import OrgPagination from "@/components/org-pagination";
-import OrgRoleBadge from "@/components/org-role-badge";
-import { listOrganizations } from "@/lib/org-api";
+import OrgPagination from "@/components/shared/org-pagination";
+import OrgRoleBadge from "@/components/org/org-role-badge";
+import { listOrganizations } from "@/lib/org/org-api";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageHref,
   parsePageParam,
-} from "@/lib/org-pagination";
-import { getAccessToken, getCurrentUser } from "@/lib/session";
+} from "@/lib/shared/org-pagination";
+import { getAccessToken, getCurrentUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Organizations" };
 
