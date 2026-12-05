@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -53,11 +54,18 @@ public class OutgoingMessageRecorder {
     @Transactional
     public MessageResponse recordQueued(String subject, UUID organizationId, UUID conversationId, String body,
             List<OutgoingAttachment> sent) {
+        return recordQueued(subject, organizationId, conversationId, body, sent, null);
+    }
+
+    /** The same, named by the sender's own id: a second send with it is answered by {@link #replay}. */
+    @Transactional
+    public MessageResponse recordQueued(String subject, UUID organizationId, UUID conversationId, String body,
+            List<OutgoingAttachment> sent, String clientMessageId) {
         User agent = activeCaller.load(subject);
         Conversation conversation = conversations.findByIdAndOrganizationId(conversationId, organizationId)
                 .orElseThrow(ConversationNotFoundException::new);
         Instant now = clock.instant();
-        Message saved = messages.saveAndFlush(Message.queuedOutbound(conversation, agent, body, now));
+        Message saved = messages.saveAndFlush(Message.queuedOutbound(conversation, agent, body, now, clientMessageId));
         List<MessageAttachment> files = saveAttachments(saved, sent);
         conversation.recordMessageAt(now);
         conversation.markRead();
@@ -65,6 +73,24 @@ public class OutgoingMessageRecorder {
                 conversation.getChannel(), saved.getDirection(), false));
         publisher.publishEvent(new OutboundMessageQueued(saved.getId(), conversationId));
         return MessageResponse.from(saved, files, now.minus(settings.mirrorMaxAge()));
+    }
+
+    /**
+     * The reply this sender already stored under the client id, if any. Runs in its own transaction, so after a
+     * unique violation it sees the row that won. Another sender's or another conversation's row is never returned:
+     * that is a reuse of the id, not a repeat.
+     */
+    @Transactional(readOnly = true)
+    public Optional<MessageResponse> replay(UUID userId, UUID organizationId, UUID conversationId,
+            String clientMessageId) {
+        return messages.findByOrganizationIdAndClientMessageId(organizationId, clientMessageId).map(existing -> {
+            boolean same = existing.getConversation().getId().equals(conversationId)
+                    && existing.getSentByUser() != null && existing.getSentByUser().getId().equals(userId);
+            if (!same) {
+                throw new ClientMessageIdReusedException();
+            }
+            return MessageResponse.from(existing, List.of(), clock.instant().minus(settings.mirrorMaxAge()));
+        });
     }
 
     private List<MessageAttachment> saveAttachments(Message message, List<OutgoingAttachment> sent) {

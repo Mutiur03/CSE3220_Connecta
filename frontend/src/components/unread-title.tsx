@@ -2,15 +2,15 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { unreadCountAction } from "@/lib/inbox-actions";
+import { fetchUnreadCount } from "@/lib/inbox-commands";
 import { selectCurrentOrganization } from "@/lib/current-org";
 import { subscribeRealtime } from "@/lib/realtime-hub";
-import { READ_STATE_EVENT, withUnreadCount } from "@/lib/unread-title";
+import { affectsUnreadCount, withUnreadCount } from "@/lib/unread-title";
 
 /**
  * Renders nothing. Puts the current organization's unread count in the tab title, "(3) Inbox · Connecta",
- * the way a chat app does. The count is read on arrival, on every route change, when a live message event
- * arrives, when this tab marks a conversation read, and when the tab becomes visible again.
+ * the way a chat app does. The count is asked over the live socket on arrival, on every route change, when a live
+ * event can change it (a customer message, a read state or status change), and when the tab is shown again.
  */
 export default function UnreadTitle({
   organizations,
@@ -31,22 +31,22 @@ export default function UnreadTitle({
     if (!orgId) return;
     let active = true;
     const load = () =>
-      void unreadCountAction(orgId).then((next) => {
+      void fetchUnreadCount(orgId).then((next) => {
         if (active && next !== null) setCount(next);
       });
     load();
     const onVisible = () => {
       if (document.visibilityState === "visible") load();
     };
-    window.addEventListener(READ_STATE_EVENT, load);
     document.addEventListener("visibilitychange", onVisible);
     const stop = subscribeRealtime(orgId, {
-      onEvent: load,
+      onEvent: (event) => {
+        if (affectsUnreadCount(event)) load();
+      },
       onReconnect: load,
     });
     return () => {
       active = false;
-      window.removeEventListener(READ_STATE_EVENT, load);
       document.removeEventListener("visibilitychange", onVisible);
       stop();
     };

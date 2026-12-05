@@ -26,7 +26,8 @@ import java.util.Optional;
  */
 record OutboundFailure(Outcome outcome, MessageFailureReason reason, Optional<Duration> retryAfter) {
 
-    enum Outcome { RETRY, FAIL, UNCERTAIN }
+    /** RETRY is a throttle; RETRY_UNREACHABLE is a failed connection, which has its own, shorter schedule. */
+    enum Outcome { RETRY, RETRY_UNREACHABLE, FAIL, UNCERTAIN }
 
     static OutboundFailure of(RuntimeException failure) {
         if (failure instanceof ChannelDeliveryUnknownException) {
@@ -36,7 +37,7 @@ record OutboundFailure(Outcome outcome, MessageFailureReason reason, Optional<Du
             return new OutboundFailure(Outcome.RETRY, null, throttled.retryAfter());
         }
         if (failure instanceof ChannelUnreachableException) {
-            return new OutboundFailure(Outcome.RETRY, null, Optional.empty());
+            return new OutboundFailure(Outcome.RETRY_UNREACHABLE, null, Optional.empty());
         }
         if (failure instanceof MessagingWindowClosedException) {
             return refused(MessageFailureReason.WINDOW_CLOSED);

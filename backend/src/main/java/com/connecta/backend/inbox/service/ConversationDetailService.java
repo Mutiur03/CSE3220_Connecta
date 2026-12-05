@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,7 @@ public class ConversationDetailService {
     private final ActiveCaller activeCaller;
     private final Clock clock;
     private final MessagingEligibilityService eligibility;
+    private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public ConversationDetailResponse get(String subject, UUID organizationId, UUID conversationId) {
@@ -48,7 +50,9 @@ public class ConversationDetailService {
         User caller = activeCaller.load(subject);
         Conversation conversation = find(caller, organizationId, conversationId);
         conversation.changeStatus(status, caller, clock.instant());
-        return detail(conversations.saveAndFlush(conversation));
+        ConversationDetailResponse result = detail(conversations.saveAndFlush(conversation));
+        events.publishEvent(new ConversationUpdatedEvent(organizationId, conversationId));
+        return result;
     }
 
     /** Marks the conversation read or unread for the whole team. Any member may. */
@@ -57,6 +61,7 @@ public class ConversationDetailService {
         Conversation conversation = find(subject, organizationId, conversationId);
         conversation.changeReadState(unread);
         conversations.saveAndFlush(conversation);
+        events.publishEvent(new ConversationUpdatedEvent(organizationId, conversationId));
     }
 
     /**

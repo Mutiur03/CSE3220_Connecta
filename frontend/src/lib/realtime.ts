@@ -9,7 +9,12 @@ export type RealtimeEvent = {
     | "participant.updated"
     | "conversation.assigned"
     | "message.status"
-    | "inbox.refresh";
+    | "inbox.refresh"
+    | "send.ack"
+    | "send.error"
+    | "conversation.updated"
+    | "command.result"
+    | "command.error";
   /** Empty for inbox.refresh (many conversations changed: a history import). */
   conversationId: string;
   /** Empty for participant.updated (a customer name was stored), conversation.assigned and inbox.refresh. */
@@ -23,8 +28,22 @@ export type RealtimeEvent = {
   failureReason?: string | null;
   /** message.status only: a receipt (no messageId) covers every outbound message sent up to this ISO instant. */
   upTo?: string | null;
-  /** message.created only: the message itself, so an open thread can show it without a reload. */
+  /** message.created, and send.ack: the message itself, so an open thread can show it without a reload. */
   message?: Message | null;
+  /** send.ack and send.error: the id the client gave the reply it sent. */
+  clientMessageId?: string;
+  /** send.error only: why the send was refused (INVALID, NOT_FOUND, RATE_LIMITED, ...). */
+  code?: string;
+  /** send.error only: whether sending the same reply again can work. */
+  retryable?: boolean;
+  /** send.error only, RATE_LIMITED: seconds until a send is allowed again. */
+  retryAfterSeconds?: number | null;
+  /** send.error and command.error: a short, safe explanation. */
+  detail?: string;
+  /** command.result and command.error: the request id the client gave the command. */
+  id?: string;
+  /** command.result only: what the command returned (null when nothing). */
+  result?: unknown;
 };
 
 export type SocketLike = {
@@ -90,8 +109,49 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
       newConversation: false,
     };
   }
+  if (
+    (e.type === "command.result" || e.type === "command.error") &&
+    typeof e.id === "string"
+  ) {
+    return {
+      type: e.type,
+      conversationId: "",
+      messageId: "",
+      channel: "",
+      direction: "",
+      newConversation: false,
+      id: e.id,
+      result: e.result ?? null,
+      code: typeof e.code === "string" ? e.code : undefined,
+      detail: typeof e.detail === "string" ? e.detail : undefined,
+    };
+  }
+  if (
+    (e.type === "send.ack" || e.type === "send.error") &&
+    typeof e.clientMessageId === "string"
+  ) {
+    return {
+      type: e.type,
+      conversationId: "",
+      messageId: "",
+      channel: "",
+      direction: "",
+      newConversation: false,
+      clientMessageId: e.clientMessageId,
+      message: asMessage(e.message),
+      code: typeof e.code === "string" ? e.code : undefined,
+      retryable: e.retryable === true,
+      retryAfterSeconds:
+        typeof e.retryAfterSeconds === "number" ? e.retryAfterSeconds : null,
+      detail: typeof e.detail === "string" ? e.detail : undefined,
+    };
+  }
   if (typeof e.conversationId !== "string") return null;
-  if (e.type === "participant.updated" || e.type === "conversation.assigned") {
+  if (
+    e.type === "participant.updated" ||
+    e.type === "conversation.assigned" ||
+    e.type === "conversation.updated"
+  ) {
     return {
       type: e.type,
       conversationId: e.conversationId,
@@ -129,6 +189,16 @@ export function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
   };
 }
 
+/** An answer to this tab's own send or command: not news about the inbox. */
+export function isReply(event: { type: string }): boolean {
+  return (
+    event.type === "send.ack" ||
+    event.type === "send.error" ||
+    event.type === "command.result" ||
+    event.type === "command.error"
+  );
+}
+
 /** The pushed message when it has the fields the thread reads, else null (the thread then reloads instead). */
 function asMessage(value: unknown): Message | null {
   if (typeof value !== "object" || value === null) return null;
@@ -146,6 +216,8 @@ export function isRelevant(event: RealtimeEvent, conversationId?: string) {
   if (event.type === "inbox.refresh") return true;
   // A status move names the message and its new status: the open thread patches it in place, nothing reloads.
   if (event.type === "message.status") return false;
+  // The answer to a send goes to the sender's own queue only.
+  if (isReply(event)) return false;
   return !conversationId || event.conversationId === conversationId;
 }
 
@@ -198,6 +270,8 @@ export type RealtimeClientOptions = {
   onEvent: (event: RealtimeEvent) => void;
   /** After any connection that follows an earlier one: events in between were not replayed. */
   onReconnect: () => void;
+  /** Every time a connection opens, the first one too: the moment a waiting send can go out. */
+  onOpen?: () => void;
   /** Called for each 401 up to the cap, so the page can renew the session. */
   onUnauthorized?: () => void;
   /** Wakes a client that gave up after repeated 401s. Defaults to the tab becoming visible. */
@@ -205,16 +279,22 @@ export type RealtimeClientOptions = {
   random?: () => number;
 };
 
-/** Keeps one socket alive: ticket, connect, ping, reconnect with backoff. Returns a stop function. */
+/** The function that stops a client; `send` writes a text frame, and is false when no connection is open. */
+export type RealtimeClientHandle = (() => void) & {
+  send: (frame: string) => boolean;
+};
+
+/** Keeps one socket alive: ticket, connect, ping, reconnect with backoff. Returns a stop function with `send`. */
 export function startRealtimeClient(
   options: RealtimeClientOptions,
-): () => void {
+): RealtimeClientHandle {
   const {
     fetchTicket,
     createSocket,
     apiBase,
     onEvent,
     onReconnect,
+    onOpen,
     onUnauthorized,
     subscribeShown = onTabShown,
     random,
@@ -223,6 +303,7 @@ export function startRealtimeClient(
   let attempt = 0;
   let everConnected = false;
   let socket: SocketLike | undefined;
+  let ready = false;
   let pingTimer: ReturnType<typeof setInterval> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let stableTimer: ReturnType<typeof setTimeout> | undefined;
@@ -274,13 +355,16 @@ export function startRealtimeClient(
       stableTimer = setTimeout(() => (attempt = 0), STABLE_OPEN_MS);
       if (everConnected) onReconnect();
       everConnected = true;
+      ready = true;
       pingTimer = setInterval(() => opened.send(PING_FRAME), PING_INTERVAL_MS);
+      onOpen?.();
     };
     opened.onmessage = ({ data }) => {
       const event = parseRealtimeEvent(data);
       if (event) onEvent(event);
     };
     opened.onclose = ({ code }) => {
+      ready = false;
       clearInterval(pingTimer);
       clearTimeout(stableTimer);
       retry(code);
@@ -288,8 +372,9 @@ export function startRealtimeClient(
   }
 
   void connect();
-  return () => {
+  const stop = () => {
     stopped = true;
+    ready = false;
     clearInterval(pingTimer);
     clearTimeout(retryTimer);
     clearTimeout(stableTimer);
@@ -299,4 +384,15 @@ export function startRealtimeClient(
       socket.close();
     }
   };
+  return Object.assign(stop, {
+    send: (frame: string) => {
+      if (!ready || !socket) return false;
+      try {
+        socket.send(frame);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  });
 }

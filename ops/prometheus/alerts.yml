@@ -42,6 +42,13 @@ groups:
         annotations:
           summary: The oldest pending webhook event is over 5 minutes old (worker stuck or Meta events arrive faster than they are processed).
 
+      - alert: OutboundQueueStalled
+        expr: max(meta_outbound_backlog_age_seconds) > 120
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: The oldest queued reply has waited over 2 minutes (Meta unreachable, a retry holding its conversation, or the consumers stuck).
+
       - alert: WebhookEventsFailing
         expr: sum(rate(meta_webhook_processing_total{result="failed"}[5m])) > 0
         for: 10m

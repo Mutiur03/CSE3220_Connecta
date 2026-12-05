@@ -2,6 +2,7 @@ package com.connecta.backend.realtime.service;
 
 import com.connecta.backend.inbox.service.AssignmentChangedEvent;
 import com.connecta.backend.inbox.service.AttachmentMirroredEvent;
+import com.connecta.backend.inbox.service.ConversationUpdatedEvent;
 import com.connecta.backend.inbox.service.HistoryImportedEvent;
 import com.connecta.backend.inbox.service.MessageLookupService;
 import com.connecta.backend.inbox.service.MessageReceivedEvent;
@@ -63,6 +64,17 @@ public class InboxRealtimeListener {
     public void onMessageStatusChanged(MessageStatusChangedEvent event) {
         try {
             registry.broadcast(event.organizationId(), json.writeValueAsString(RealtimeEnvelope.messageStatus(event)));
+        } catch (RuntimeException e) {
+            log.warn("Realtime push failed for conversation {}", event.conversationId(), e);
+        }
+    }
+
+    /** A status or read state changed: open inboxes patch the row and the unread count, with no reload. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onConversationUpdated(ConversationUpdatedEvent event) {
+        try {
+            registry.broadcast(event.organizationId(),
+                    json.writeValueAsString(RealtimeEnvelope.conversationUpdated(event.conversationId())));
         } catch (RuntimeException e) {
             log.warn("Realtime push failed for conversation {}", event.conversationId(), e);
         }

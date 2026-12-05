@@ -1,6 +1,5 @@
 package com.connecta.backend.inbox.service;
 
-import com.connecta.backend.config.OutboundQueueProperties;
 import com.connecta.backend.file.service.StoredFileService;
 import com.connecta.backend.inbox.domain.Conversation;
 import com.connecta.backend.inbox.domain.MessageFailureReason;
@@ -23,7 +22,7 @@ import org.springframework.stereotype.Component;
  * <ul>
  * <li>accepted: SENT with Meta's id;</li>
  * <li>certainly not delivered and worth another try (throttled, or Meta unreachable): QUEUED again, due after a
- * wait, until {@code max-attempts}, then FAILED;</li>
+ * wait chosen by {@link OutboundRetryPolicy}, until its attempt limit, then FAILED;</li>
  * <li>refused for good (window closed, token rejected, bad recipient): FAILED with the reason, and a stored
  * attachment file is deleted;</li>
  * <li>unknown (the request may have reached Meta): UNCERTAIN, and never sent again.</li>
@@ -41,7 +40,8 @@ public class OutboundMessageConsumer {
     private final AttachmentChannelClientFactory attachmentChannels;
     private final MessagingEligibilityService eligibility;
     private final StoredFileService files;
-    private final OutboundQueueProperties properties;
+    private final OutboundRetryPolicy retryPolicy;
+    private final OutboundDeliveryMetrics metrics;
     private final Clock clock;
 
     /** The broker's entry point: a malformed or failing message is logged and acknowledged, never redelivered. */
@@ -59,8 +59,30 @@ public class OutboundMessageConsumer {
     /** Claims and sends one reply. Returns false when it was not taken. */
     public boolean handle(UUID messageId) {
         Optional<OutboundJob> claimed = queue.claim(messageId, clock.instant());
-        claimed.ifPresent(this::deliver);
+        claimed.ifPresent(job -> {
+            recordQueueWait(job);
+            deliver(job);
+        });
         return claimed.isPresent();
+    }
+
+    /** First claim only: after a retry the extra wait is part of the delivery time, recorded at the end. */
+    private void recordQueueWait(OutboundJob job) {
+        if (job.attempt() == 1 && job.queuedAt() != null) {
+            metrics.queueWaited(Duration.between(job.queuedAt(), clock.instant()));
+        }
+    }
+
+    private void recordDelivery(OutboundJob job, OutboundDeliveryMetrics.Outcome outcome) {
+        if (job.queuedAt() != null) {
+            metrics.delivered(outcome, Duration.between(job.queuedAt(), clock.instant()));
+        }
+    }
+
+    private void markUncertain(OutboundJob job) {
+        if (queue.markUncertain(job)) {
+            recordDelivery(job, OutboundDeliveryMetrics.Outcome.UNCERTAIN);
+        }
     }
 
     private void deliver(OutboundJob job) {
@@ -71,8 +93,25 @@ public class OutboundMessageConsumer {
             settle(job, OutboundFailure.of(failure), failure);
             return;
         }
-        if (!queue.markSent(job, externalId)) {
-            log.info("Outbound reply {} was confirmed by Meta's echo first", job.messageId());
+        storeSent(job, externalId);
+    }
+
+    /**
+     * Meta accepted the reply. If that cannot be stored (for example Meta's id is already on another row), the reply
+     * becomes UNCERTAIN at once instead of staying SENDING until the sweeper's timeout, which would hold every reply
+     * behind it. It is not sent again either way. If even that update fails, the sweeper is still the net.
+     */
+    private void storeSent(OutboundJob job, String externalId) {
+        try {
+            if (queue.markSent(job, externalId)) {
+                recordDelivery(job, OutboundDeliveryMetrics.Outcome.SENT);
+            } else {
+                log.info("Outbound reply {} was confirmed by Meta's echo first", job.messageId());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Outbound reply {} was accepted by Meta but its result could not be stored: {}",
+                    job.messageId(), e.getClass().getSimpleName());
+            markUncertain(job);
         }
     }
 
@@ -90,23 +129,27 @@ public class OutboundMessageConsumer {
         log.warn("Outbound reply {} attempt {}: {} ({})", job.messageId(), job.attempt(), outcome.outcome(),
                 failure.getClass().getSimpleName());
         switch (outcome.outcome()) {
-            case UNCERTAIN -> queue.markUncertain(job);
+            case UNCERTAIN -> markUncertain(job);
             case FAIL -> giveUp(job, outcome.reason());
-            case RETRY -> retryOrGiveUp(job, outcome.retryAfter());
+            case RETRY -> retryOrGiveUp(job, retryPolicy.afterThrottle(job.attempt(), outcome.retryAfter()));
+            case RETRY_UNREACHABLE -> retryOrGiveUp(job, retryPolicy.afterUnreachable(job.attempt()));
         }
     }
 
-    private void retryOrGiveUp(OutboundJob job, Optional<Duration> retryAfter) {
-        if (job.attempt() >= properties.maxAttempts()) {
+    private void retryOrGiveUp(OutboundJob job, Optional<Duration> wait) {
+        if (wait.isEmpty()) {
             giveUp(job, MessageFailureReason.RETRIES_EXHAUSTED);
             return;
         }
-        Duration wait = retryAfter.orElseGet(() -> properties.retryBackoff().multipliedBy(job.attempt()));
-        queue.requeue(job, clock.instant().plus(wait));
+        queue.requeue(job, clock.instant().plus(wait.get()));
     }
 
     private void giveUp(OutboundJob job, MessageFailureReason reason) {
-        if (queue.fail(job, reason) && job.hasAttachment()) {
+        if (!queue.fail(job, reason)) {
+            return;
+        }
+        recordDelivery(job, OutboundDeliveryMetrics.Outcome.FAILED);
+        if (job.hasAttachment()) {
             deleteFile(job);
         }
     }

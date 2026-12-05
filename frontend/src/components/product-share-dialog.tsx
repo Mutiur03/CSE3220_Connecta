@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { formatPrice } from "@/lib/format";
 import type { OrgActionState } from "@/lib/org-actions";
 import { alertText } from "@/lib/org-form-state";
-import type { ShareLookup } from "@/lib/product-share-actions";
+import type { ShareLookup } from "@/lib/inbox-commands";
 import type {
   ShareCandidate,
   ShareProductPreview,

@@ -69,18 +69,6 @@ export const setAssignable = (
     { method: "PUT", body: { assignable }, accessToken },
   );
 
-/** Hands the conversation to a member; null unassigns (admin only). */
-export const assignConversation = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  membershipId: string | null,
-) =>
-  request<{ conversationId: string; membershipId: string | null }>(
-    `${conversationPath(orgId, conversationId)}/assignment`,
-    { method: "POST", body: { membershipId }, accessToken },
-  );
-
 /** Newest hand-overs first (admin only). */
 export const listAssignments = (
   accessToken: string,

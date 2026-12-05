@@ -187,6 +187,30 @@ class InboxRealtimeListenerTests {
     }
 
     @Nested
+    class OnConversationUpdated {
+
+        @Test
+        void tellsTheOrganizationsInboxesWhichConversationChanged() {
+            listener().onConversationUpdated(
+                    new com.connecta.backend.inbox.service.ConversationUpdatedEvent(orgId, conversationId));
+
+            ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+            verify(registry).broadcast(eq(orgId), json.capture());
+            assertThat(json.getValue()).contains("\"type\":\"conversation.updated\"")
+                    .contains("\"conversationId\":\"" + conversationId + "\"");
+        }
+
+        @Test
+        void aBroadcastFailureIsSwallowed() {
+            doThrow(new IllegalStateException("boom")).when(registry).broadcast(any(), any());
+
+            assertThatCode(() -> listener().onConversationUpdated(
+                    new com.connecta.backend.inbox.service.ConversationUpdatedEvent(orgId, conversationId)))
+                    .doesNotThrowAnyException();
+        }
+    }
+
+    @Nested
     class OnAssignmentChanged {
 
         private final UUID membershipId = UUID.randomUUID();

@@ -32,6 +32,7 @@ public class StubChannelClients {
     private final List<String> texts = new ArrayList<>();
     private final AtomicInteger counter = new AtomicInteger();
     private RuntimeException nextFailure;
+    private String nextExternalId;
     private final Map<String, RuntimeException> failuresByText = new HashMap<>();
     private final List<RecordingClient> clients = List.of(new RecordingClient(Channel.INSTAGRAM),
             new RecordingClient(Channel.MESSENGER));
@@ -55,6 +56,7 @@ public class StubChannelClients {
         texts.clear();
         failuresByText.clear();
         nextFailure = null;
+        nextExternalId = null;
     }
 
     /** The next send throws this instead of answering, as Meta's refusal or a lost answer would. */
@@ -65,6 +67,11 @@ public class StubChannelClients {
     /** The next send of exactly this text throws the failure, whatever else is sent meanwhile. */
     public synchronized void failSendOf(String text, RuntimeException failure) {
         failuresByText.put(text, failure);
+    }
+
+    /** The next successful send answers with this Meta message id instead of a fresh one. */
+    public synchronized void answerNextSendWithId(String externalId) {
+        nextExternalId = externalId;
     }
 
     public synchronized int sends() {
@@ -140,6 +147,13 @@ public class StubChannelClients {
                     RuntimeException failure = nextFailure;
                     nextFailure = null;
                     throw failure;
+                }
+            }
+            synchronized (StubChannelClients.this) {
+                if (nextExternalId != null) {
+                    String forced = nextExternalId;
+                    nextExternalId = null;
+                    return forced;
                 }
             }
             return "mid.stub." + counter.incrementAndGet();

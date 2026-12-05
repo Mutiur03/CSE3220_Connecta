@@ -9,6 +9,7 @@ import com.connecta.backend.user.domain.User;
 import com.connecta.backend.user.repository.RoleRepository;
 import com.connecta.backend.user.repository.UserRepository;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
@@ -39,6 +40,12 @@ public class UserService {
     @Transactional(readOnly = true)
     public Optional<User> findEnabledById(UUID id) {
         return users.findById(id).filter(User::isEnabled);
+    }
+
+    /** The role names of an enabled account, read in one transaction (roles load lazily); empty when disabled. */
+    @Transactional(readOnly = true)
+    public Optional<Set<String>> enabledRoleNames(UUID id) {
+        return findEnabledById(id).map(User::getRoleNames);
     }
 
     /** A seeded role by name. Other features get roles from here, never from the role repository. */

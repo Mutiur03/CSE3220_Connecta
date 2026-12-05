@@ -1,4 +1,3 @@
-import { request } from "./api";
 import type { Message } from "./inbox-api";
 import type { Page } from "./org-api";
 import type { StockStatus } from "./product-validation";
@@ -27,47 +26,3 @@ export type ProductShareResult = { messages: Message[] };
 
 /** Search results shown at once; one page, the agent narrows with the query. */
 export const SHARE_SEARCH_SIZE = 20;
-
-const sharePath = (orgId: string, conversationId: string) =>
-  `/api/organizations/${encodeURIComponent(orgId)}/conversations/${encodeURIComponent(conversationId)}`;
-
-export const searchShareProducts = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  query: string,
-) => {
-  const params = new URLSearchParams({
-    page: "0",
-    size: String(SHARE_SEARCH_SIZE),
-  });
-  if (query) params.set("q", query);
-  return request<ShareSearchResult>(
-    `${sharePath(orgId, conversationId)}/product-search?${params}`,
-    { accessToken },
-  );
-};
-
-export const previewProductShare = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  productId: string,
-) =>
-  request<ShareProductPreview>(
-    `${sharePath(orgId, conversationId)}/product-shares/preview?${new URLSearchParams({ productId })}`,
-    { accessToken },
-  );
-
-export const sendProductShare = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  productId: string,
-  text: string,
-) =>
-  request<ProductShareResult>(`${sharePath(orgId, conversationId)}/product-shares`, {
-    method: "POST",
-    body: { productId, text },
-    accessToken,
-  });

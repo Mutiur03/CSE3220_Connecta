@@ -81,6 +81,15 @@ class InboxWebSocketIntegrationTests {
     @MockitoBean
     MessageLookupService messages;
 
+    @MockitoBean
+    com.connecta.backend.inbox.service.OutgoingMessageService outgoing;
+
+    @Autowired
+    com.connecta.backend.user.repository.UserRepository userRepository;
+
+    @Autowired
+    com.connecta.backend.inbox.repository.ConversationRepository conversationRepository;
+
     private WebSocketSession connect(String ticket, String origin, BlockingQueue<String> inbox) throws Exception {
         return connect(ticket, origin, inbox, new CompletableFuture<>());
     }
@@ -207,11 +216,94 @@ class InboxWebSocketIntegrationTests {
     }
 
     @Test
+    void aReplySentOverTheSocketIsAcknowledgedToTheSenderOnly() throws Exception {
+        BlockingQueue<String> sender = new LinkedBlockingQueue<>();
+        BlockingQueue<String> colleague = new LinkedBlockingQueue<>();
+        WebSocketSession mine = connect(ticketFor(orgA), ORIGIN, sender);
+        WebSocketSession theirs = connect(ticketFor(orgA), ORIGIN, colleague);
+        UUID conversationId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        when(outgoing.send(user.getId().toString(), orgA, conversationId, "hello", "pending-abc-123"))
+                .thenReturn(new MessageResponse(messageId, MessageDirection.OUTBOUND, MessageStatus.QUEUED, null,
+                        "hello", Instant.parse("2026-12-05T10:00:00Z"), user.getId(), "Agent", List.of()));
+
+        mine.sendMessage(new TextMessage("{\"type\":\"send\",\"clientMessageId\":\"pending-abc-123\","
+                + "\"conversationId\":\"" + conversationId + "\",\"text\":\"hello\"}"));
+
+        assertThat(sender.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"send.ack\"")
+                .contains("\"clientMessageId\":\"pending-abc-123\"").contains(messageId.toString());
+        assertThat(colleague.poll(500, TimeUnit.MILLISECONDS)).isNull();
+        mine.close();
+        theirs.close();
+    }
+
+    @Test
+    void aRevokedSignInSessionClosesItsSocketWith4003() throws Exception {
+        when(activeCaller.load(any())).thenReturn(user);
+        UUID signIn = UUID.randomUUID();
+        CompletableFuture<CloseStatus> closed = new CompletableFuture<>();
+        connect(tickets.issue(user.getId().toString(), signIn, orgA).ticket(), ORIGIN, new LinkedBlockingQueue<>(),
+                closed);
+
+        events.publishEvent(new com.connecta.backend.auth.service.SessionsRevokedEvent(user.getId(), signIn, null));
+
+        assertThat(closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(4003);
+    }
+
+    private String command(String id, String name, String args) {
+        return "{\"type\":\"command\",\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"args\":" + args + "}";
+    }
+
+    @Test
+    void aMemberReadsTheUnreadCountOverTheSocket() throws Exception {
+        BlockingQueue<String> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session = connect(ticketFor(orgA), ORIGIN, inbox);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(conversationRepository.countByOrganizationIdAndUnreadTrue(orgA)).thenReturn(3L);
+
+        session.sendMessage(new TextMessage(command("r1", "conversations.unread-count", "{}")));
+
+        assertThat(inbox.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"command.result\"")
+                .contains("\"id\":\"r1\"").contains("\"count\":3");
+        session.close();
+    }
+
+    @Test
+    void anAgentIsRefusedAnAdminOnlyCommandByItsPreAuthorizeRule() throws Exception {
+        BlockingQueue<String> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session = connect(ticketFor(orgA), ORIGIN, inbox);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+
+        session.sendMessage(new TextMessage(command("r2", "conversation.assign",
+                "{\"conversationId\":\"" + UUID.randomUUID() + "\",\"membershipId\":null}")));
+
+        assertThat(inbox.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"command.error\"")
+                .contains("\"id\":\"r2\"").contains("\"code\":\"FORBIDDEN\"");
+        session.close();
+    }
+
+    @Test
+    void anotherOrganizationsConversationIsNotFoundOverTheSocket() throws Exception {
+        BlockingQueue<String> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session = connect(ticketFor(orgA), ORIGIN, inbox);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        UUID theirs = UUID.randomUUID();
+        when(conversationRepository.findByIdAndOrganizationId(theirs, orgA)).thenReturn(Optional.empty());
+
+        session.sendMessage(new TextMessage(command("r3", "conversation.get",
+                "{\"conversationId\":\"" + theirs + "\"}")));
+
+        assertThat(inbox.poll(5, TimeUnit.SECONDS)).contains("\"type\":\"command.error\"")
+                .contains("\"code\":\"NOT_FOUND\"").doesNotContain(theirs.toString());
+        session.close();
+    }
+
+    @Test
     void anOversizedFrameClosesTheSessionWith1009() throws Exception {
         CompletableFuture<CloseStatus> closed = new CompletableFuture<>();
         WebSocketSession session = connect(ticketFor(orgA), ORIGIN, new LinkedBlockingQueue<>(), closed);
 
-        session.sendMessage(new TextMessage("x".repeat(2048)));
+        session.sendMessage(new TextMessage("x".repeat(9000)));
 
         assertThat(closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(1009);
     }

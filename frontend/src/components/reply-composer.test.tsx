@@ -9,7 +9,49 @@ import {
   removeMicrophone,
 } from "./use-voice-recorder.fakes";
 
-type Action = Parameters<typeof ReplyComposer>[0]["action"];
+type Action = (
+  previous: object,
+  data: FormData,
+) => Promise<{ message?: string }>;
+
+// The thread around the composer: a text reply goes to its send queue, faked here by `thread.send`; a refusal
+// (a resolved `message`) comes back through the reply's onRefused, as the socket queue does.
+// A file is uploaded first (faked by `thread.attach`, which sees it as the `file` field) and then queued by its slot.
+const thread = vi.hoisted(() => ({
+  send: null as
+    | null
+    | ((previous: object, data: FormData) => Promise<{ message?: string }>),
+  attach: null as
+    | null
+    | ((previous: object, data: FormData) => Promise<{ message?: string }>),
+}));
+vi.mock("@/lib/inbox-commands", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/inbox-commands")>()),
+  uploadAttachment: async (_org: string, _conv: string, file: File) => {
+    const data = new FormData();
+    data.set("file", file);
+    const state = (await thread.attach?.({}, data)) ?? {};
+    return state.message ? { message: state.message } : { uploadId: "u1" };
+  },
+}));
+vi.mock("./optimistic-thread", () => ({
+  usePendingReplies: () => ({
+    add: (
+      text: string,
+      onRefused?: (reason: string) => void,
+      uploadId?: string,
+    ) => {
+      if (uploadId) return "pending-file";
+      const data = new FormData();
+      data.set("text", text);
+      void thread.send?.({}, data).then((state) => {
+        if (state?.message) onRefused?.(state.message);
+      });
+      return "pending-test";
+    },
+  }),
+  useThreadTarget: () => ({ orgId: "o", conversationId: "c" }),
+}));
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,13 +65,13 @@ afterEach(() => {
 });
 
 function mount(action: Action, attachAction: Action = async () => ({})) {
+  thread.send = action;
+  thread.attach = attachAction;
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
   mounted.push({ container, root });
-  act(() =>
-    root.render(<ReplyComposer action={action} attachAction={attachAction} />),
-  );
+  act(() => root.render(<ReplyComposer />));
   return {
     box: container.querySelector("textarea") as HTMLTextAreaElement,
     button: container.querySelector(
@@ -63,13 +105,7 @@ describe("ReplyComposer", () => {
     const root = createRoot(container);
     mounted.push({ container, root });
     act(() =>
-      root.render(
-        <ReplyComposer
-          action={async () => ({})}
-          attachAction={async () => ({})}
-          recipient="Nadia Rahman on Messenger"
-        />,
-      ),
+      root.render(<ReplyComposer recipient="Nadia Rahman on Messenger" />),
     );
     expect(container.querySelector("textarea")?.placeholder).toBe(
       "Reply to Nadia Rahman on Messenger",
@@ -423,7 +459,7 @@ describe("ReplyComposer", () => {
       expect(box.value).toBe("hi");
       expect(removeButton(container)).toBeNull();
       expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-        "The file was sent, but the text was not. Try again.",
+        "Try again.",
       );
     });
 
@@ -580,20 +616,7 @@ describe("ReplyComposer", () => {
       document.body.appendChild(container);
       const root = createRoot(container);
       mounted.push({ container, root });
-      act(() =>
-        root.render(
-          <ReplyComposer
-            action={async () => ({})}
-            attachAction={async () => ({})}
-            productShare={{
-              search: async () => ({ message: "unused" }),
-              preview: async () => ({ message: "unused" }),
-              send: async () => ({}),
-            }}
-            {...props}
-          />,
-        ),
-      );
+      act(() => root.render(<ReplyComposer productShare {...props} />));
       const box = container.querySelector("textarea") as HTMLTextAreaElement;
       const controls = Array.from(
         container.querySelectorAll<HTMLButtonElement>("fieldset button"),

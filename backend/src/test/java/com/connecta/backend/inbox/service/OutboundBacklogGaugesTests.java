@@ -44,6 +44,14 @@ class OutboundBacklogGaugesTests {
         }
 
         @Test
+        void reportsTheRepliesWaitingForARetry() {
+            when(queue.backlog()).thenReturn(new Backlog(5, 0, NOW.minusSeconds(5), 3));
+            new OutboundBacklogGauges(queue, clock, meters);
+
+            assertEquals(3, size("retry_waiting"));
+        }
+
+        @Test
         void anEmptyQueueIsZeroEverywhere() {
             when(queue.backlog()).thenReturn(new Backlog(0, 0, null));
             new OutboundBacklogGauges(queue, clock, meters);

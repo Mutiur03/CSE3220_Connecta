@@ -369,7 +369,7 @@ describe("MessageList", () => {
     it.each([
       ["SENT", "Sent"],
       ["DELIVERED", "Delivered"],
-      ["READ", "Read"],
+      ["READ", "Seen"],
     ] as const)(
       "marks the last outbound message %s with its word",
       (status, label) => {
@@ -390,7 +390,7 @@ describe("MessageList", () => {
           out({ id: "1", status: "READ" }),
         ],
       });
-      expect(markup.match(/Read/g)).toHaveLength(1);
+      expect(markup.match(/Seen/g)).toHaveLength(1);
     });
 
     it("marks the end of each run of equal status, then the group footer", () => {

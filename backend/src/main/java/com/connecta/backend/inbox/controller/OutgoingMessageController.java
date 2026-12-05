@@ -42,7 +42,8 @@ public class OutgoingMessageController {
     @PostMapping
     ResponseEntity<MessageResponse> send(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
             @PathVariable UUID conversationId, @Valid @RequestBody SendMessageRequest request) {
-        MessageResponse sent = outgoing.send(jwt.getSubject(), organizationId, conversationId, request.text());
+        MessageResponse sent = outgoing.send(jwt.getSubject(), organizationId, conversationId, request.text(),
+                request.clientMessageId());
         return ResponseEntity.accepted().body(sent);
     }
 }

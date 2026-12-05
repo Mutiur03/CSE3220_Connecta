@@ -99,6 +99,10 @@ public class Message {
     @Column(name = "last_attempt_at")
     private Instant lastAttemptAt;
 
+    /** The id the sender gave this reply, unique per organization; null for every message that did not come from a send. */
+    @Column(name = "client_message_id", length = 64, updatable = false)
+    private String clientMessageId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -132,9 +136,16 @@ public class Message {
 
     /** A reply waiting for the outbound queue (QUEUED), due at once. */
     public static Message queuedOutbound(Conversation conversation, User sentBy, String body, Instant queuedAt) {
+        return queuedOutbound(conversation, sentBy, body, queuedAt, null);
+    }
+
+    /** The same, named by the sender's own id so a repeat of the send finds this row ({@code clientMessageId} may be null). */
+    public static Message queuedOutbound(Conversation conversation, User sentBy, String body, Instant queuedAt,
+            String clientMessageId) {
         Message message = new Message(conversation, MessageDirection.OUTBOUND, null, sentBy, null, body, queuedAt,
                 MessageStatus.QUEUED, null);
         message.nextAttemptAt = queuedAt;
+        message.clientMessageId = clientMessageId;
         return message;
     }
 
