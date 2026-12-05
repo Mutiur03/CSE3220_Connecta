@@ -1,9 +1,9 @@
 package com.connecta.backend.inbox.controller;
 
-import com.connecta.backend.inbox.service.AssigneeNotAvailableException;
-import com.connecta.backend.inbox.service.AssignmentUnchangedException;
-import com.connecta.backend.inbox.service.ConversationNotFoundException;
-import com.connecta.backend.org.service.MemberNotFoundException;
+import com.connecta.backend.inbox.service.assignment.exception.AssigneeNotAvailableException;
+import com.connecta.backend.inbox.service.assignment.exception.AssignmentUnchangedException;
+import com.connecta.backend.inbox.service.conversation.ConversationNotFoundException;
+import com.connecta.backend.org.service.member.exception.MemberNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

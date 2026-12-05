@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import CategoryForm from "@/components/category-form";
-import { updateCategory } from "@/lib/category-actions";
-import { getCategory } from "@/lib/category-api";
-import { canManageCategories } from "@/lib/category-permissions";
-import { LocalTime } from "@/components/local-time";
-import { isUuid } from "@/lib/org-validation";
+import CategoryForm from "@/components/product/category-form";
+import { updateCategory } from "@/lib/product/category-actions";
+import { getCategory } from "@/lib/product/category-api";
+import { canManageCategories } from "@/lib/product/category-permissions";
+import { LocalTime } from "@/components/shared/local-time";
+import { isUuid } from "@/lib/org/org-validation";
 import {
   loadOrganization,
   loadSession,

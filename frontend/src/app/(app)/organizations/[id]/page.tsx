@@ -1,27 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import OrgActionButton from "@/components/org-action-button";
-import OrgInvitations from "@/components/org-invitations";
-import OrgMembersTable from "@/components/org-members-table";
-import OrgPagination from "@/components/org-pagination";
-import OrgRenameForm from "@/components/org-rename-form";
-import OrgRoleBadge from "@/components/org-role-badge";
+import OrgActionButton from "@/components/shared/org-action-button";
+import OrgInvitations from "@/components/org/org-invitations";
+import OrgMembersTable from "@/components/org/org-members-table";
+import OrgPagination from "@/components/shared/org-pagination";
+import OrgRenameForm from "@/components/org/org-rename-form";
+import OrgRoleBadge from "@/components/org/org-role-badge";
 import { buttonClasses } from "@/components/ui/classes";
-import { deleteOrganization, renameOrganization } from "@/lib/org-actions";
-import { listInvitations, listMembers } from "@/lib/org-api";
+import { deleteOrganization, renameOrganization } from "@/lib/org/org-actions";
+import { listInvitations, listMembers } from "@/lib/org/org-api";
 import {
   assignableRoles,
   canDelete,
   canInvite,
   canRename,
-} from "@/lib/org-permissions";
+} from "@/lib/org/org-permissions";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageHref,
   pageRange,
   parsePageParam,
-} from "@/lib/org-pagination";
+} from "@/lib/shared/org-pagination";
 import {
   findOrganization,
   loadOrganization,

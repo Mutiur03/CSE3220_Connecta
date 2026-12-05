@@ -8,7 +8,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 import com.connecta.backend.config.MailProperties;
-import com.connecta.backend.org.service.InvitationCreatedEvent;
+import com.connecta.backend.org.service.invitation.InvitationCreatedEvent;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

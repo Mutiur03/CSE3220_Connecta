@@ -16,7 +16,7 @@ Vitest, `*.test.ts(x)` next to the file under test. Component tests start with
 - Server actions are tested with their API module, `./session`, `next/cache` and `next/navigation`
   mocked (see `category-actions.test.ts`). Each covers validation errors (no backend call), the
   happy path, and the failure paths (409 on a field, 422, 4xx message, 5xx generic, unreachable).
-- Form components mount with `src/components/form-test-harness.tsx` (`mountForm`, `typeInto`,
+- Form components mount with `src/components/shared/form-test-harness.tsx` (`mountForm`, `typeInto`,
   `submit`, `unmountAll`). They assert accessibility as well as behaviour: label wiring,
   `aria-invalid` and `aria-describedby` on a bad field, focus moved to the field to fix,
   `role="alert"` for a failure and `role="status"` for a notice, and that typed values survive a

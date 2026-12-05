@@ -1,7 +1,7 @@
 package com.connecta.backend.realtime.controller;
 
-import com.connecta.backend.realtime.service.RealtimeGrant;
-import com.connecta.backend.realtime.service.RealtimeTicketService;
+import com.connecta.backend.realtime.service.session.RealtimeGrant;
+import com.connecta.backend.realtime.service.session.RealtimeTicketService;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

@@ -1,7 +1,7 @@
 package com.connecta.backend.product.controller;
 
 import com.connecta.backend.product.dto.InventorySummaryResponse;
-import com.connecta.backend.product.service.InventoryService;
+import com.connecta.backend.product.service.stock.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

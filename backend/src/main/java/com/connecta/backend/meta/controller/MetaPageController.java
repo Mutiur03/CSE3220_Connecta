@@ -4,7 +4,7 @@ import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.meta.dto.ConnectPagesRequest;
 import com.connecta.backend.meta.dto.MetaAvailablePageResponse;
 import com.connecta.backend.meta.dto.MetaPageResponse;
-import com.connecta.backend.meta.service.MetaPageService;
+import com.connecta.backend.meta.service.channel.MetaPageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

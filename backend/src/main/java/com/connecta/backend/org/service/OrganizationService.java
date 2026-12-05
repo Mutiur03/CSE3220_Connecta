@@ -9,6 +9,7 @@ import com.connecta.backend.org.dto.OrganizationSummaryResponse;
 import com.connecta.backend.org.dto.UpdateOrganizationRequest;
 import com.connecta.backend.org.repository.MembershipRepository;
 import com.connecta.backend.org.repository.OrganizationRepository;
+import com.connecta.backend.org.service.exception.OrganizationSlugTakenException;
 import com.connecta.backend.user.domain.Role;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;

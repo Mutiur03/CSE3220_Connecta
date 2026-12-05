@@ -5,16 +5,16 @@ import {
   CircleCheckIcon,
   FacebookIcon,
   InstagramIcon,
-} from "@/components/icons";
-import MetaConnectButton from "@/components/meta-connect-button";
-import MetaPagePicker from "@/components/meta-page-picker";
-import OrgActionButton from "@/components/org-action-button";
+} from "@/components/shared/icons";
+import MetaConnectButton from "@/components/meta/meta-connect-button";
+import MetaPagePicker from "@/components/meta/meta-page-picker";
+import OrgActionButton from "@/components/shared/org-action-button";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import type { BadgeTone } from "@/components/ui/classes";
-import { LocalTime } from "@/components/local-time";
-import { formatDate } from "@/lib/format";
-import { section, type Section } from "@/lib/inventory-view";
+import { LocalTime } from "@/components/shared/local-time";
+import { formatDate } from "@/lib/shared/format";
+import { section, type Section } from "@/lib/product/inventory-view";
 import {
   getMetaConnection,
   listAvailablePages,
@@ -24,13 +24,13 @@ import {
   type MetaConnectedPage,
   type MetaConnection,
   type MetaInstagramAccount,
-} from "@/lib/meta-api";
+} from "@/lib/meta/meta-api";
 import {
   connectPagesAction,
   disconnectChannelAction,
   startFacebookConnection,
   startInstagramConnection,
-} from "@/lib/meta-actions";
+} from "@/lib/meta/meta-actions";
 import {
   canConnectMeta,
   connectionFlash,
@@ -44,8 +44,8 @@ import {
   webhookLine,
   type ChannelStatus,
   type ConnectionResultParams,
-} from "@/lib/meta-view";
-import type { Page } from "@/lib/org-api";
+} from "@/lib/meta/meta-view";
+import type { Page } from "@/lib/org/org-api";
 import { loadOrganization, loadSession } from "../data";
 
 type RouteParams = Promise<{ id: string }>;

@@ -2,7 +2,7 @@ package com.connecta.backend.auth.controller;
 
 import com.connecta.backend.auth.dto.ForgotPasswordRequest;
 import com.connecta.backend.auth.dto.ResetPasswordRequest;
-import com.connecta.backend.auth.service.PasswordResetService;
+import com.connecta.backend.auth.service.password.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;

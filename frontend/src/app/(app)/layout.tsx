@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import AppRail from "@/components/app-rail";
+import AppRail from "@/components/org/app-rail";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (

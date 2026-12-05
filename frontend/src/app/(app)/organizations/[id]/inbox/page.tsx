@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { InboxIcon } from "@/components/icons";
-import InboxShell from "@/components/inbox-shell";
-import LiveInboxList from "@/components/live-inbox-list";
+import { InboxIcon } from "@/components/shared/icons";
+import InboxShell from "@/components/inbox/inbox-shell";
+import LiveInboxList from "@/components/inbox/live-inbox-list";
 import { loadSession } from "../data";
 import { loadInboxList } from "./list-data";
 

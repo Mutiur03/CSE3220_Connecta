@@ -8,10 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.connecta.backend.config.JwtProperties;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.realtime.dto.TicketResponse;
-import com.connecta.backend.realtime.service.RealtimeTicketService;
-import com.connecta.backend.realtime.service.TooManyTicketsException;
+import com.connecta.backend.realtime.service.session.RealtimeTicketService;
+import com.connecta.backend.realtime.service.session.TooManyTicketsException;
 import com.connecta.backend.support.MockRepositories;
 import com.connecta.backend.support.TestTokens;
 import com.connecta.backend.support.TestUsers;

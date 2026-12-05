@@ -11,9 +11,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.connecta.backend.product.service.LocalProductImageStorage;
-import com.connecta.backend.product.service.ProductImageStorage;
-import com.connecta.backend.product.service.S3ProductImageStorage;
+import com.connecta.backend.product.service.image.LocalProductImageStorage;
+import com.connecta.backend.product.service.image.ProductImageStorage;
+import com.connecta.backend.product.service.image.S3ProductImageStorage;
 import java.net.URI;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

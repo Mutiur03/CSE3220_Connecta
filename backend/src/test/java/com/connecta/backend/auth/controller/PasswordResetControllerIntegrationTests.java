@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.connecta.backend.auth.service.InvalidPasswordResetTokenException;
-import com.connecta.backend.auth.service.PasswordResetService;
+import com.connecta.backend.auth.service.password.exception.InvalidPasswordResetTokenException;
+import com.connecta.backend.auth.service.password.PasswordResetService;
 import com.connecta.backend.support.MockRepositories;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

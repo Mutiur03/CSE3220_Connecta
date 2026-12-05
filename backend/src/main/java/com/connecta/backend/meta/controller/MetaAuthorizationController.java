@@ -2,7 +2,7 @@ package com.connecta.backend.meta.controller;
 
 import com.connecta.backend.meta.dto.MetaAuthorizationStartResponse;
 import com.connecta.backend.meta.dto.MetaAuthorizationStatusResponse;
-import com.connecta.backend.meta.service.MetaAuthorizationService;
+import com.connecta.backend.meta.service.oauth.MetaAuthorizationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

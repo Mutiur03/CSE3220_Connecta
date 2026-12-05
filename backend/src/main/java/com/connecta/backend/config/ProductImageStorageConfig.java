@@ -1,8 +1,8 @@
 package com.connecta.backend.config;
 
-import com.connecta.backend.product.service.LocalProductImageStorage;
-import com.connecta.backend.product.service.ProductImageStorage;
-import com.connecta.backend.product.service.S3ProductImageStorage;
+import com.connecta.backend.product.service.image.LocalProductImageStorage;
+import com.connecta.backend.product.service.image.ProductImageStorage;
+import com.connecta.backend.product.service.image.S3ProductImageStorage;
 import java.net.URI;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

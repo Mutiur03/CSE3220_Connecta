@@ -1,13 +1,13 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { ApiError } from "@/lib/api";
-import { getOrganization } from "@/lib/org-api";
-import { isUuid } from "@/lib/org-validation";
+import { ApiError } from "@/lib/shared/api";
+import { getOrganization } from "@/lib/org/org-api";
+import { isUuid } from "@/lib/org/org-validation";
 import {
   getAccessToken,
   getCurrentUser,
   redirectOnUnauthorized,
-} from "@/lib/session";
+} from "@/lib/auth/session";
 
 const isNotFound = (error: unknown) =>
   error instanceof ApiError && error.status === 404;

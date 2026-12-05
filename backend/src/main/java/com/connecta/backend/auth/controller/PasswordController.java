@@ -1,8 +1,8 @@
 package com.connecta.backend.auth.controller;
 
 import com.connecta.backend.auth.dto.ChangePasswordRequest;
-import com.connecta.backend.auth.service.PasswordService;
-import com.connecta.backend.auth.service.TokenService;
+import com.connecta.backend.auth.service.password.PasswordService;
+import com.connecta.backend.auth.service.token.TokenService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

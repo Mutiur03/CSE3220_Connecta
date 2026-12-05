@@ -1,6 +1,6 @@
 package com.connecta.backend.inbox.controller;
 
-import com.connecta.backend.inbox.service.AssigneeScope;
+import com.connecta.backend.inbox.service.assignment.AssigneeScope;
 import java.util.Locale;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.stereotype.Component;

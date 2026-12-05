@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
-import com.connecta.backend.auth.service.PasswordResetRequestedEvent;
+import com.connecta.backend.auth.service.password.PasswordResetRequestedEvent;
 import com.connecta.backend.config.MailProperties;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

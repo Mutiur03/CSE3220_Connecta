@@ -10,8 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.connecta.backend.auth.domain.RefreshToken;
-import com.connecta.backend.auth.service.SessionNotFoundException;
-import com.connecta.backend.auth.service.SessionService;
+import com.connecta.backend.auth.service.session.SessionNotFoundException;
+import com.connecta.backend.auth.service.session.SessionService;
 import com.connecta.backend.config.JwtProperties;
 import com.connecta.backend.support.MockRepositories;
 import com.connecta.backend.support.TestClock;

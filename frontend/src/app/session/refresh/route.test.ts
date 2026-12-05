@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api")>()),
+vi.mock("@/lib/shared/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/shared/api")>()),
   refresh,
 }));
 
-vi.mock("@/lib/client-headers", () => ({
+vi.mock("@/lib/shared/client-headers", () => ({
   forwardedClientHeaders: async () => ({ "User-Agent": "test-agent" }),
 }));
 
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/shared/api";
 import { GET } from "./route";
 
 const ORIGIN = "http://0.0.0.0:3000";

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import LoginForm from "@/components/login-form";
+import LoginForm from "@/components/auth/login-form";
 import { Alert } from "@/components/ui/alert";
-import { UNAVAILABLE_REASON } from "@/lib/redirect";
-import { isSetupRequired } from "@/lib/setup";
+import { UNAVAILABLE_REASON } from "@/lib/shared/redirect";
+import { isSetupRequired } from "@/lib/auth/setup";
 import AuthShell, { AuthSwitch } from "../auth-shell";
 
 export const metadata: Metadata = { title: "Sign in" };

@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { FormPanel, FormSection } from "@/components/form-layout";
-import ProductForm from "@/components/product-form";
-import ProductImageGallery from "@/components/product-image-gallery";
-import { updateProduct } from "@/lib/product-actions";
-import { getProduct, listCategoryOptions } from "@/lib/product-api";
-import { listProductImages } from "@/lib/product-image-api";
-import { canManageProducts } from "@/lib/product-permissions";
-import { formatPrice } from "@/lib/format";
-import { isUuid } from "@/lib/org-validation";
+import { FormPanel, FormSection } from "@/components/shared/form-layout";
+import ProductForm from "@/components/product/product-form";
+import ProductImageGallery from "@/components/product/product-image-gallery";
+import { updateProduct } from "@/lib/product/product-actions";
+import { getProduct, listCategoryOptions } from "@/lib/product/product-api";
+import { listProductImages } from "@/lib/product/product-image-api";
+import { canManageProducts } from "@/lib/product/product-permissions";
+import { formatPrice } from "@/lib/shared/format";
+import { isUuid } from "@/lib/org/org-validation";
 import {
   loadOrganization,
   loadSession,

@@ -33,6 +33,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
+import com.connecta.backend.auth.service.exception.InvalidCredentialsException;
+import com.connecta.backend.auth.service.exception.EmailAlreadyUsedException;
+import com.connecta.backend.auth.service.exception.SetupRequiredException;
+import com.connecta.backend.auth.service.token.exception.InvalidTokenException;
+import com.connecta.backend.auth.service.token.RefreshTokenService;
+import com.connecta.backend.auth.service.token.TokenService;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTests {

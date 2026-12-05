@@ -1,7 +1,7 @@
 package com.connecta.backend.user.controller;
 
-import com.connecta.backend.user.service.UserNotFoundException;
-import com.connecta.backend.user.service.UserProtectedException;
+import com.connecta.backend.user.service.exception.UserNotFoundException;
+import com.connecta.backend.user.service.exception.UserProtectedException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

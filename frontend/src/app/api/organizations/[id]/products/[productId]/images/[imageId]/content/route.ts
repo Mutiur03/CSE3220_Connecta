@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiBaseUrl } from "@/lib/api";
-import { isUuid } from "@/lib/org-validation";
-import { ACCESS_COOKIE } from "@/lib/session-cookies";
+import { apiBaseUrl } from "@/lib/shared/api";
+import { isUuid } from "@/lib/org/org-validation";
+import { ACCESS_COOKIE } from "@/lib/auth/session-cookies";
 
 type Params = Promise<{ id: string; productId: string; imageId: string }>;
 

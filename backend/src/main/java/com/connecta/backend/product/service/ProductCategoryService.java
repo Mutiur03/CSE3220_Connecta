@@ -8,6 +8,8 @@ import com.connecta.backend.product.domain.ProductCategory;
 import com.connecta.backend.product.dto.ProductCategoryRequest;
 import com.connecta.backend.product.dto.ProductCategoryResponse;
 import com.connecta.backend.product.repository.ProductCategoryRepository;
+import com.connecta.backend.product.service.exception.ProductCategoryNameTakenException;
+import com.connecta.backend.product.service.exception.ProductCategoryNotFoundException;
 import com.connecta.backend.user.domain.Roles;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;

@@ -2,7 +2,7 @@ package com.connecta.backend.meta.controller;
 
 import com.connecta.backend.meta.dto.DataDeletionResponse;
 import com.connecta.backend.meta.dto.DataDeletionStatusResponse;
-import com.connecta.backend.meta.service.MetaUserCallbackService;
+import com.connecta.backend.meta.service.oauth.MetaUserCallbackService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -6,13 +6,13 @@ Stack: Next.js + TypeScript + Tailwind + pnpm (`frontend/`), Spring Boot + Maven
 Put every file in its proper place from the first commit. A misplaced file is a review blocker.
 
 **Backend** (`backend/`, standard Maven layout, same as IntelliJ generates)
-- `src/main/java/com/connecta/backend/<feature>/`: package by feature (`config`, `auth`, `org`, `product`, `inbox`, `meta`, ...). Inside a feature use sub-packages by layer: `controller` (REST controllers + exception handlers), `service`, `repository`, `domain` (entities), `dto`. Only `BackendApplication` lives in the root package.
+- `src/main/java/com/connecta/backend/<feature>/`: package by feature (`config`, `auth`, `org`, `product`, `inbox`, `meta`, ...). Inside a feature use sub-packages by layer: `controller` (REST controllers + exception handlers), `service`, `repository`, `domain` (entities), `dto`. A large `service` is grouped by capability: `<feature>/service/<capability>/` (for example `inbox/service/outbound/`), and a group with 2 or more exceptions keeps them in `<feature>/service/<capability>/exception/`. Exception handlers stay in `controller`. Tests mirror these packages. Only `BackendApplication` lives in the root package.
 - `src/test/java/...`: **mirrors the production package exactly.** The test for `a.b.Foo` is `a.b.FooTests`, in package `a.b`. Context or database tests are `FooIntegrationTests`. No catch-all test classes in the root package; a cross-cutting behavior is tested in the package of the class that implements it. Group with `@Nested`, not with extra classes.
 - `src/main/resources/`: properties and `db/migration/`. Test-only resources go in `src/test/resources/`.
 
 **Frontend** (`frontend/src/`)
 - `app/`: routes only (`page`, `layout`, route handlers, route-private pieces). Two route groups: `(app)` is the signed-in shell with the sidebar, `(auth)` is login, signup, setup and invitation acceptance with no sidebar. A new signed-in page goes in `(app)`, a new public page in `(auth)`.
-- `components/`: shared UI components. `lib/`: non-UI code (API client, helpers).
+- `components/`: UI components. `lib/`: non-UI code (API client, helpers). Both are grouped by feature with the same folder names: `auth`, `org`, `inbox`, `product`, `analytics`, `meta`, `realtime`, `shared` (for example `components/inbox/message-list.tsx`, `lib/inbox/inbox-api.ts`). A file goes in `shared` only if several features use it. `components/ui` holds the base components. No barrel `index.ts` files.
 - Tests sit next to the file they test: `name.test.ts(x)`. End-to-end tests go in `frontend/e2e/`.
 
 **Repo root**: `backend/`, `frontend/`, `scripts/` (tooling), `.github/` (templates, workflows). No application code at the root.
@@ -207,7 +207,7 @@ When you add a pattern: put it in clearly named classes (`...Strategy`, `...Adap
   - Field errors show on the field only. The form alert line (`alertText`) shows only a failure from the action itself, never a copy of a field error.
   - Do not ask for what can be derived: an organization slug is generated from its name on the server (`slugify`, retried with a suffix on a 409).
   - Theme: the pinned theme is a `theme` cookie that `app/layout.tsx` turns into `<html data-theme>`, so the first paint is right. Do not add a script to apply a theme.
-  - The sidebar (`components/app-rail.tsx`) holds the organization switcher (`org-switcher.tsx`); the current organization is the one in the URL, else the `connecta_org` cookie, else the first. Actions that change the organization list call `refreshSidebar()` in `lib/org-actions.ts`.
+  - The sidebar (`components/org/app-rail.tsx`) holds the organization switcher (`org-switcher.tsx`); the current organization is the one in the URL, else the `connecta_org` cookie, else the first. Actions that change the organization list call `refreshSidebar()` in `lib/org/org-actions.ts`.
 
 ### Testing
 - Unit tests (service layer): JUnit 5 and Mockito, no Spring context, `@Nested` per behavior. One happy path and every failure path for each public service method. Each pattern variant (every strategy, every adapter) has its own test.

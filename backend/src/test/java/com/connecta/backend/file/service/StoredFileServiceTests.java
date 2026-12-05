@@ -18,7 +18,7 @@ import com.connecta.backend.file.domain.StoredFile;
 import com.connecta.backend.file.repository.StoredFileRepository;
 import com.connecta.backend.org.domain.Membership;
 import com.connecta.backend.org.service.ActiveCaller;
-import com.connecta.backend.org.service.NotAMemberException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 import com.connecta.backend.org.service.TenantAccessService;
 import com.connecta.backend.support.TestClock;
 import com.connecta.backend.support.TestUsers;
@@ -32,6 +32,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.connecta.backend.file.service.exception.PublicBaseUrlMissingException;
+import com.connecta.backend.file.service.exception.StoredFileNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class StoredFileServiceTests {

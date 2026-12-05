@@ -1,6 +1,6 @@
 package com.connecta.backend.config;
 
-import com.connecta.backend.meta.service.HistoryBounds;
+import com.connecta.backend.meta.service.history.HistoryBounds;
 import java.time.Duration;
 import java.time.Instant;
 import org.springframework.boot.context.properties.ConfigurationProperties;

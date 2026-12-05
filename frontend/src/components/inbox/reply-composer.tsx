@@ -1,0 +1,462 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
+import { flushSync } from "react-dom";
+import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/inbox/attachment-rules";
+import { insertAtCaret } from "@/lib/inbox/caret";
+import { MESSAGE_MAX_LENGTH, type ReplyEligibility } from "@/lib/inbox/inbox-api";
+import AttachmentChip from "./attachment-chip";
+import EmojiPicker from "./emoji-picker";
+import { Alert } from "../ui/alert";
+import { MicrophoneIcon, PaperclipIcon, SendIcon } from "../shared/icons";
+import { LocalTime } from "../shared/local-time";
+import { Button } from "../ui/button";
+import { usePendingReplies, useThreadTarget } from "./optimistic-thread";
+import {
+  previewProductShare,
+  searchShareProducts,
+  sendProductShare,
+  uploadAttachment,
+} from "@/lib/inbox/inbox-commands";
+import type { OrgActionState } from "@/lib/org/org-actions";
+import { useLiveConversation } from "./live-conversation";
+import ProductShareDialog from "../product/product-share-dialog";
+import { useVoiceRecorder } from "./use-voice-recorder";
+
+type Props = {
+  recipient?: string;
+  productShare?: boolean;
+  eligibility?: ReplyEligibility;
+  windowEndsAt?: string | null;
+};
+
+const COUNTER_FROM = 100;
+const BOX_ID = "reply-text";
+const STOP_ID = "reply-recording-stop";
+const NOTICE_ID = "reply-window";
+
+const BLOCKED: Partial<Record<ReplyEligibility, string>> = {
+  CLOSED:
+    "Replies are closed because the customer last wrote outside Meta's reply window. You can reply again once they write.",
+  NO_CUSTOMER_MESSAGE: "You can reply once the customer messages you.",
+};
+const SECONDS_PER_MINUTE = 60;
+
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
+
+const FRAME =
+  "flex min-w-0 flex-col rounded-panel border border-line-field bg-surface shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow,background-color] duration-150 ease-out hover:not-focus-within:border-line-strong focus-within:border-accent focus-within:shadow-none focus-within:ring-3 focus-within:ring-accent/20 has-[textarea[aria-invalid=true]]:border-danger has-[textarea[aria-invalid=true]]:focus-within:ring-danger/20 data-dragging:border-accent data-dragging:bg-selected data-dragging:ring-3 data-dragging:ring-accent/20 motion-reduce:transition-none";
+const TOOL =
+  "grid size-8 shrink-0 place-items-center rounded-control text-secondary transition-colors duration-150 ease-out hover:bg-hover hover:text-primary disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none pointer-coarse:size-11 [&_svg]:size-4.5";
+const KEY =
+  "inline-grid min-w-5 place-items-center rounded-[4px] border border-line bg-app px-1 font-sans text-[11px] leading-4 font-medium text-secondary";
+
+export default function ReplyComposer({
+  recipient,
+  productShare,
+  eligibility: servedEligibility = "STANDARD",
+  windowEndsAt: servedWindowEndsAt,
+}: Props) {
+  const live = useLiveConversation();
+  const eligibility = live?.replyEligibility ?? servedEligibility;
+  const windowEndsAt = live ? live.replyWindowEndsAt : servedWindowEndsAt;
+  const blocked = BLOCKED[eligibility];
+  const humanAgent = eligibility === "HUMAN_AGENT" ? windowEndsAt : null;
+  const formRef = useRef<HTMLFormElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string>();
+  const [announcement, setAnnouncement] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const replies = usePendingReplies();
+  const target = useThreadTarget();
+  const share = useMemo(
+    () =>
+      productShare && target
+        ? {
+            search: (query: string) =>
+              searchShareProducts(target.orgId, target.conversationId, query),
+            preview: (productId: string) =>
+              previewProductShare(
+                target.orgId,
+                target.conversationId,
+                productId,
+              ),
+            send: (previous: OrgActionState, formData: FormData) =>
+              sendProductShare(
+                target.orgId,
+                target.conversationId,
+                previous,
+                formData,
+              ),
+          }
+        : null,
+    [productShare, target],
+  );
+  const [sendError, setSendError] = useState<string>();
+
+  const queueText = (sent: string) => {
+    setSendError(undefined);
+    replies?.add(sent, (reason) => {
+      setText((current) => current || sent);
+      setSendError(reason);
+    });
+  };
+
+  const [uploading, setUploading] = useState(false);
+  const sendFile = async (picked: File) => {
+    if (!target || !replies) return;
+    setFileError(undefined);
+    setSendError(undefined);
+    setUploading(true);
+    const upload = await uploadAttachment(
+      target.orgId,
+      target.conversationId,
+      picked,
+    );
+    setUploading(false);
+    if (!upload.uploadId) {
+      setSendError(upload.message);
+      return;
+    }
+    setFile(null);
+    replies.add(
+      picked.name,
+      (reason) => {
+        setFile((current) => current ?? picked);
+        setSendError(reason);
+      },
+      upload.uploadId,
+    );
+    const sent = text.trim();
+    if (sent) {
+      queueText(sent);
+      setText("");
+    }
+  };
+
+  const locked = uploading;
+  const wasLocked = useRef(false);
+  useEffect(() => {
+    if (wasLocked.current && !locked) boxRef.current?.focus();
+    wasLocked.current = locked;
+  }, [locked]);
+
+  const attach = (picked: File) => {
+    const problem = attachmentProblem(picked);
+    setFileError(problem);
+    setAnnouncement(problem ?? `Attached ${picked.name}`);
+    if (!problem) setFile(picked);
+    return !problem;
+  };
+
+  const voice = useVoiceRecorder({
+    onStarted: () => setAnnouncement("Recording started"),
+    onRecorded: (recorded, capped) => {
+      if (attach(recorded))
+        setAnnouncement(
+          capped
+            ? "Recording reached the time limit and was attached"
+            : "Recording attached",
+        );
+    },
+    onError: (message) => {
+      setFileError(message);
+      setAnnouncement(message);
+    },
+  });
+  const recording = voice.status === "recording" || voice.status === "saving";
+  const micBusy = voice.status !== "idle";
+
+  const wasRecording = useRef(false);
+  useEffect(() => {
+    if (recording && !wasRecording.current)
+      document.getElementById(STOP_ID)?.focus();
+    if (!recording && wasRecording.current) boxRef.current?.focus();
+    wasRecording.current = recording;
+  }, [recording]);
+
+  const startRecording = () => {
+    setFileError(undefined);
+    void voice.start();
+  };
+  const cancelRecording = () => {
+    voice.cancel();
+    setAnnouncement("Recording cancelled");
+  };
+
+  const remaining = MESSAGE_MAX_LENGTH - text.length;
+  const over = remaining < 0;
+  const canSend =
+    !blocked &&
+    !locked &&
+    !micBusy &&
+    !over &&
+    (text.trim().length > 0 || file !== null);
+  const alert = sendError;
+  const error = over ? `Remove ${-remaining} characters to send.` : fileError;
+  const nearLimit = !over && remaining <= COUNTER_FROM;
+
+  const removeFile = () => {
+    if (file) setAnnouncement(`Removed ${file.name}`);
+    setFile(null);
+    setFileError(undefined);
+    boxRef.current?.focus();
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const pasted = event.clipboardData.files[0];
+    if (!pasted) return;
+    event.preventDefault();
+    attach(pasted);
+  };
+
+  const onDragOver = (event: DragEvent<HTMLElement>) => {
+    if (
+      blocked ||
+      locked ||
+      micBusy ||
+      !Array.from(event.dataTransfer.types).includes("Files")
+    )
+      return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setDragging(true);
+  };
+  const onDragLeave = (event: DragEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+      setDragging(false);
+  };
+  const onDrop = (event: DragEvent<HTMLElement>) => {
+    setDragging(false);
+    const dropped = event.dataTransfer.files[0];
+    if (blocked || locked || micBusy || !dropped) return;
+    event.preventDefault();
+    attach(dropped);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    )
+      return;
+    event.preventDefault();
+    if (canSend) formRef.current?.requestSubmit();
+  };
+
+  const insertEmoji = (emoji: string) => {
+    const box = boxRef.current;
+    if (!box) return;
+    const next = insertAtCaret(
+      box.value,
+      box.selectionStart,
+      box.selectionEnd,
+      emoji,
+    );
+    flushSync(() => setText(next.value));
+    box.focus();
+    box.setSelectionRange(next.caret, next.caret);
+  };
+
+  return (
+    <form
+      ref={formRef}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSend) return;
+        if (file) {
+          void sendFile(file);
+          return;
+        }
+        const sent = text.trim();
+        if (!sent) return;
+        queueText(sent);
+        setText("");
+      }}
+      noValidate
+      className="flex flex-col gap-2"
+    >
+      <label htmlFor={BOX_ID} className="sr-only">
+        Reply
+      </label>
+      <fieldset
+        disabled={Boolean(blocked) || locked}
+        aria-describedby={blocked ? NOTICE_ID : undefined}
+        data-dragging={dragging || undefined}
+        onDragEnter={onDragOver}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        className={FRAME}
+      >
+        {file && (
+          <div className="flex min-w-0 px-2 pt-2">
+            <AttachmentChip file={file} onRemove={removeFile} />
+          </div>
+        )}
+        {recording && (
+          <div
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              cancelRecording();
+            }}
+            className="flex min-h-14 min-w-0 items-center gap-3 px-3 pt-2.5 pb-1"
+          >
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-danger motion-safe:animate-pulse"
+            />
+            <span className="figure text-sm text-primary">
+              {clock(voice.seconds)}
+            </span>
+            <span className="mr-auto truncate text-sm text-secondary">
+              {voice.status === "saving"
+                ? "Preparing the recording…"
+                : "Recording"}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              onClick={cancelRecording}
+              aria-label="Cancel recording"
+            >
+              Cancel
+            </Button>
+            <Button
+              id={STOP_ID}
+              type="button"
+              size="sm"
+              onClick={voice.stop}
+              disabled={voice.status === "saving"}
+              aria-label="Stop and attach recording"
+            >
+              Stop
+            </Button>
+          </div>
+        )}
+        {blocked && (
+          <p
+            id={NOTICE_ID}
+            className="min-h-14 px-3 pt-2.5 pb-1 text-sm text-secondary"
+          >
+            {blocked}
+          </p>
+        )}
+        <textarea
+          ref={boxRef}
+          hidden={recording || Boolean(blocked)}
+          disabled={micBusy}
+          id={BOX_ID}
+          name="text"
+          rows={2}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          placeholder={recipient ? `Reply to ${recipient}` : "Write a reply"}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${BOX_ID}-hint${humanAgent ? ` ${NOTICE_ID}` : ""}${error ? ` ${BOX_ID}-error` : ""}`}
+          className="max-h-48 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm text-primary [field-sizing:content] placeholder:text-secondary focus:outline-hidden"
+        />
+        <div className="flex items-center gap-3 py-2 pr-2 pl-2">
+          <div className="flex items-center gap-1">
+            <fieldset disabled={micBusy} className="contents">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Attach a file"
+                title="Attach a file"
+                className={TOOL}
+              >
+                <PaperclipIcon />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ATTACHMENT_ACCEPT}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+                onChange={(event) => {
+                  const picked = event.target.files?.[0];
+                  event.target.value = "";
+                  if (picked) attach(picked);
+                }}
+              />
+              <EmojiPicker
+                onPick={insertEmoji}
+                onDismiss={() => boxRef.current?.focus()}
+              />
+              {share && <ProductShareDialog {...share} />}
+            </fieldset>
+            {voice.supported && (
+              <button
+                type="button"
+                onClick={startRecording}
+                disabled={micBusy}
+                aria-label="Record a voice message"
+                title="Record a voice message"
+                className={TOOL}
+              >
+                <MicrophoneIcon />
+              </button>
+            )}
+          </div>
+          <p
+            id={`${BOX_ID}-hint`}
+            className={`mr-auto text-caption ${blocked ? "invisible " : ""}${nearLimit ? "figure text-secondary" : "flex flex-wrap items-center gap-1 text-secondary max-sm:invisible pointer-coarse:invisible"}`}
+          >
+            {nearLimit ? (
+              `${remaining} characters left`
+            ) : (
+              <>
+                <kbd className={KEY}>Enter</kbd> to send,
+                <kbd className={KEY}>Shift</kbd>+
+                <kbd className={KEY}>Enter</kbd> for a new line
+              </>
+            )}
+          </p>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            disabled={!canSend}
+            className="[&_svg]:size-3.5"
+          >
+            <SendIcon />
+            Send
+          </Button>
+        </div>
+      </fieldset>
+      {humanAgent && (
+        <p id={NOTICE_ID} className="text-caption text-secondary">
+          Replies allowed until{" "}
+          <LocalTime iso={humanAgent} kind="dateTime" className="figure" />
+        </p>
+      )}
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+      {error && (
+        <p id={`${BOX_ID}-error`} className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {alert && <Alert tone="danger">{alert}</Alert>}
+    </form>
+  );
+}

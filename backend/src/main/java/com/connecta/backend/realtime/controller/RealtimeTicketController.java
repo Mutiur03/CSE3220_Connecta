@@ -1,8 +1,8 @@
 package com.connecta.backend.realtime.controller;
 
 import com.connecta.backend.realtime.dto.TicketResponse;
-import com.connecta.backend.auth.service.TokenService;
-import com.connecta.backend.realtime.service.RealtimeTicketService;
+import com.connecta.backend.auth.service.token.TokenService;
+import com.connecta.backend.realtime.service.session.RealtimeTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

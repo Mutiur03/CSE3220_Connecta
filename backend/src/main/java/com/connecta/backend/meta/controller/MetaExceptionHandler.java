@@ -1,15 +1,15 @@
 package com.connecta.backend.meta.controller;
 
-import com.connecta.backend.meta.service.ChannelConnectionNotFoundException;
-import com.connecta.backend.meta.service.DataDeletionRequestNotFoundException;
-import com.connecta.backend.meta.service.InvalidOAuthStateException;
-import com.connecta.backend.meta.service.InvalidSignedRequestException;
-import com.connecta.backend.meta.service.MetaAuthorizationFailedException;
-import com.connecta.backend.meta.service.MetaNotConfiguredException;
-import com.connecta.backend.meta.service.InvalidWebhookSignatureException;
-import com.connecta.backend.meta.service.MalformedWebhookException;
-import com.connecta.backend.meta.service.MetaPageNotAllowedException;
-import com.connecta.backend.meta.service.WebhookVerificationFailedException;
+import com.connecta.backend.meta.service.channel.exception.ChannelConnectionNotFoundException;
+import com.connecta.backend.meta.service.oauth.exception.DataDeletionRequestNotFoundException;
+import com.connecta.backend.meta.service.oauth.exception.InvalidOAuthStateException;
+import com.connecta.backend.meta.service.oauth.exception.InvalidSignedRequestException;
+import com.connecta.backend.meta.service.oauth.exception.MetaAuthorizationFailedException;
+import com.connecta.backend.meta.service.graph.exception.MetaNotConfiguredException;
+import com.connecta.backend.meta.service.webhook.exception.InvalidWebhookSignatureException;
+import com.connecta.backend.meta.service.webhook.exception.MalformedWebhookException;
+import com.connecta.backend.meta.service.oauth.exception.MetaPageNotAllowedException;
+import com.connecta.backend.meta.service.webhook.exception.WebhookVerificationFailedException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

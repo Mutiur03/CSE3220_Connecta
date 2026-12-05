@@ -1,8 +1,8 @@
 package com.connecta.backend.org.controller;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
-import com.connecta.backend.org.service.InvalidReportRangeException;
-import com.connecta.backend.org.service.OrganizationSlugTakenException;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
+import com.connecta.backend.org.service.availability.InvalidReportRangeException;
+import com.connecta.backend.org.service.exception.OrganizationSlugTakenException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

@@ -1,7 +1,7 @@
 package com.connecta.backend.org.controller;
 
-import com.connecta.backend.org.service.LastAdminException;
-import com.connecta.backend.org.service.MemberNotFoundException;
+import com.connecta.backend.org.service.member.exception.LastAdminException;
+import com.connecta.backend.org.service.member.exception.MemberNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;

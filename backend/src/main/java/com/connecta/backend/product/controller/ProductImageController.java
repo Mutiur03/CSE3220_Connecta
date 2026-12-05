@@ -1,9 +1,9 @@
 package com.connecta.backend.product.controller;
 
 import com.connecta.backend.product.dto.ProductImageResponse;
-import com.connecta.backend.product.service.ProductImageContent;
-import com.connecta.backend.product.service.ProductImageService;
-import com.connecta.backend.product.service.ProductImageStorageException;
+import com.connecta.backend.product.service.image.ProductImageContent;
+import com.connecta.backend.product.service.image.ProductImageService;
+import com.connecta.backend.product.service.image.exception.ProductImageStorageException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

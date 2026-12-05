@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import SignupForm from "@/components/signup-form";
-import { signup } from "@/lib/auth-actions";
-import { isSetupRequired } from "@/lib/setup";
+import SignupForm from "@/components/auth/signup-form";
+import { signup } from "@/lib/auth/auth-actions";
+import { isSetupRequired } from "@/lib/auth/setup";
 import AuthShell, { AuthSwitch } from "../auth-shell";
 
 export const metadata: Metadata = { title: "Create account" };

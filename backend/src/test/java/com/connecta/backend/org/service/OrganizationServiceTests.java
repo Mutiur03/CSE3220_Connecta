@@ -12,7 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.connecta.backend.auth.service.AccountNotAvailableException;
+import com.connecta.backend.auth.service.exception.AccountNotAvailableException;
 import com.connecta.backend.common.dto.PageResponse;
 import com.connecta.backend.org.dto.OrganizationSummaryResponse;
 import com.connecta.backend.org.repository.OrganizationSummary;
@@ -27,7 +27,7 @@ import com.connecta.backend.support.TestUsers;
 import com.connecta.backend.user.domain.Role;
 import com.connecta.backend.user.domain.Roles;
 import com.connecta.backend.user.domain.User;
-import com.connecta.backend.user.service.RoleNotSeededException;
+import com.connecta.backend.user.service.exception.RoleNotSeededException;
 import com.connecta.backend.user.service.UserService;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +45,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.connecta.backend.org.service.exception.InsufficientOrganizationRoleException;
+import com.connecta.backend.org.service.exception.OrganizationSlugTakenException;
+import com.connecta.backend.org.service.member.exception.NotAMemberException;
 
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceTests {

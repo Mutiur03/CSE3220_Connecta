@@ -1,6 +1,6 @@
 package com.connecta.backend.setup.controller;
 
-import com.connecta.backend.auth.service.EmailAlreadyUsedException;
+import com.connecta.backend.auth.service.exception.EmailAlreadyUsedException;
 import com.connecta.backend.setup.service.SetupAlreadyCompleteException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;

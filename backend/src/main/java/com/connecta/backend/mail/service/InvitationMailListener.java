@@ -1,7 +1,7 @@
 package com.connecta.backend.mail.service;
 
 import com.connecta.backend.config.MailProperties;
-import com.connecta.backend.org.service.InvitationCreatedEvent;
+import com.connecta.backend.org.service.invitation.InvitationCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
