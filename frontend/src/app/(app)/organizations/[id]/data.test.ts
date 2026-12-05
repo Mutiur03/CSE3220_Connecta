@@ -11,14 +11,14 @@ const redirectOnUnauthorized = vi.hoisted(() =>
 
 vi.mock("react", () => ({ cache: <T>(fn: T) => fn }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
-vi.mock("@/lib/org-api", () => ({ getOrganization }));
-vi.mock("@/lib/session", () => ({
+vi.mock("@/lib/org/org-api", () => ({ getOrganization }));
+vi.mock("@/lib/auth/session", () => ({
   getCurrentUser: async () => ({ id: "u" }),
   getAccessToken: async () => "token",
   redirectOnUnauthorized,
 }));
 
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/shared/api";
 import { findOrganization } from "./data";
 
 const orgId = "123e4567-e89b-12d3-a456-426614174000";

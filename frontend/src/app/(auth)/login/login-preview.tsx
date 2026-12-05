@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand-mark";
+import { BrandLogo } from "@/components/shared/brand-mark";
 import { badgeClasses } from "@/components/ui/classes";
 
 type PreviewRow = {

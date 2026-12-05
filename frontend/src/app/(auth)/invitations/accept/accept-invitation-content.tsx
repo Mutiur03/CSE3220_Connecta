@@ -1,12 +1,12 @@
-import { signedInUser } from "@/components/app-rail";
-import AcceptNewForm from "@/components/accept-new-form";
-import InvitationJoinForm from "@/components/invitation-join-form";
-import OrgAcceptForm from "@/components/org-accept-form";
+import { signedInUser } from "@/components/org/app-rail";
+import AcceptNewForm from "@/components/org/accept-new-form";
+import InvitationJoinForm from "@/components/org/invitation-join-form";
+import OrgAcceptForm from "@/components/org/org-accept-form";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses } from "@/components/ui/classes";
-import { ApiError, previewInvitation, type InvitationPreview } from "@/lib/api";
-import { logout } from "@/lib/auth-actions";
-import { roleLabel } from "@/lib/org-permissions";
+import { ApiError, previewInvitation, type InvitationPreview } from "@/lib/shared/api";
+import { logout } from "@/lib/auth/auth-actions";
+import { roleLabel } from "@/lib/org/org-permissions";
 import { AuthSwitch } from "../../auth-shell";
 
 const PATH = "/invitations/accept";

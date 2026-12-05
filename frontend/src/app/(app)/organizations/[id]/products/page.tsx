@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PackageIcon, PackageSearchIcon, PlusIcon } from "@/components/icons";
-import OrgPagination from "@/components/org-pagination";
-import ProductFilterBar from "@/components/product-filter-bar";
-import ProductTable from "@/components/product-table";
+import { PackageIcon, PackageSearchIcon, PlusIcon } from "@/components/shared/icons";
+import OrgPagination from "@/components/shared/org-pagination";
+import ProductFilterBar from "@/components/product/product-filter-bar";
+import ProductTable from "@/components/product/product-table";
 import { buttonClasses } from "@/components/ui/classes";
-import { listCategoryOptions, listProducts } from "@/lib/product-api";
-import { firstImageSources } from "@/lib/product-thumbnails";
-import { canManageProducts } from "@/lib/product-permissions";
+import { listCategoryOptions, listProducts } from "@/lib/product/product-api";
+import { firstImageSources } from "@/lib/product/product-thumbnails";
+import { canManageProducts } from "@/lib/product/product-permissions";
 import {
   parseProductFilters,
   hasProductFilters,
   productsHref,
-} from "@/lib/product-validation";
+} from "@/lib/product/product-validation";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageRange,
   parsePageParam,
-} from "@/lib/org-pagination";
+} from "@/lib/shared/org-pagination";
 import { loadOrganization, loadSession, notFoundOnMissing } from "../data";
 
 type RouteParams = Promise<{ id: string }>;

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import PasswordChangeForm from "@/components/password-change-form";
-import { LockIcon, MonitorSmartphoneIcon, UserIcon } from "@/components/icons";
-import SessionList from "@/components/session-list";
-import SettingsSection from "@/components/settings-section";
+import PasswordChangeForm from "@/components/auth/password-change-form";
+import { LockIcon, MonitorSmartphoneIcon, UserIcon } from "@/components/shared/icons";
+import SessionList from "@/components/auth/session-list";
+import SettingsSection from "@/components/org/settings-section";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
-import { getAccessToken, getCurrentUser } from "@/lib/session";
-import { listSessions } from "@/lib/session-api";
+import { getAccessToken, getCurrentUser } from "@/lib/auth/session";
+import { listSessions } from "@/lib/auth/session-api";
 
 export const metadata: Metadata = {
   title: { absolute: "Settings · Connecta" },

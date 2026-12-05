@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import BrandMark from "@/components/brand-mark";
+import BrandMark from "@/components/shared/brand-mark";
 import {
   InboxIcon,
   KeyboardIcon,
   MailIcon,
   UserCheckIcon,
-} from "@/components/icons";
+} from "@/components/shared/icons";
 import { badgeClasses, buttonClasses } from "@/components/ui/classes";
 import InboxPreview from "./inbox-preview";
 

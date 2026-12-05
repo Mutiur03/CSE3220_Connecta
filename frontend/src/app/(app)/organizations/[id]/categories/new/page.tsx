@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import CategoryForm from "@/components/category-form";
-import { createCategory } from "@/lib/category-actions";
-import { canManageCategories } from "@/lib/category-permissions";
+import CategoryForm from "@/components/product/category-form";
+import { createCategory } from "@/lib/product/category-actions";
+import { canManageCategories } from "@/lib/product/category-permissions";
 import { loadOrganization } from "../../data";
 
 type RouteParams = Promise<{ id: string }>;

@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import OrgPagination from "@/components/org-pagination";
-import CategoryTable from "@/components/category-table";
-import { PlusIcon, TagIcon } from "@/components/icons";
+import OrgPagination from "@/components/shared/org-pagination";
+import CategoryTable from "@/components/product/category-table";
+import { PlusIcon, TagIcon } from "@/components/shared/icons";
 import { buttonClasses } from "@/components/ui/classes";
-import { listCategories } from "@/lib/category-api";
-import { canManageCategories } from "@/lib/category-permissions";
+import { listCategories } from "@/lib/product/category-api";
+import { canManageCategories } from "@/lib/product/category-permissions";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageHref,
   pageRange,
   parsePageParam,
-} from "@/lib/org-pagination";
+} from "@/lib/shared/org-pagination";
 import { loadOrganization, loadSession, notFoundOnMissing } from "../data";
 
 type RouteParams = Promise<{ id: string }>;

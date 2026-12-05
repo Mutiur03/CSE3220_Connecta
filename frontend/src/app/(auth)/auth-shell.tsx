@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BrandLogo } from "@/components/brand-mark";
+import { BrandLogo } from "@/components/shared/brand-mark";
 import LoginPreview from "./login/login-preview";
 
 export default function AuthShell({

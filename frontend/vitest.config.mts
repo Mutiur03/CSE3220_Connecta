@@ -11,7 +11,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.fakes.ts", "src/components/form-test-harness.tsx"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.fakes.ts", "src/components/shared/form-test-harness.tsx"],
       reporter: ["text-summary", "html"],
     },
   },

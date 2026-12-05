@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BuildingIcon } from "@/components/icons";
+import { BuildingIcon } from "@/components/shared/icons";
 import { buttonClasses } from "@/components/ui/classes";
 
 export default function OrganizationNotFound() {

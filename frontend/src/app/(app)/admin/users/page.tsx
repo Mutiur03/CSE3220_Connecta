@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import OrgPagination from "@/components/org-pagination";
+import OrgPagination from "@/components/shared/org-pagination";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
-import UserTable from "@/components/user-table";
-import { ApiError } from "@/lib/api";
-import { actionErrorMessage } from "@/lib/org-errors";
-import { isSystemOwner } from "@/lib/org-permissions";
+import UserTable from "@/components/auth/user-table";
+import { ApiError } from "@/lib/shared/api";
+import { actionErrorMessage } from "@/lib/org/org-errors";
+import { isSystemOwner } from "@/lib/org/org-permissions";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageHref,
   parsePageParam,
-} from "@/lib/org-pagination";
+} from "@/lib/shared/org-pagination";
 import {
   getAccessToken,
   getCurrentUser,
   redirectOnUnauthorized,
-} from "@/lib/session";
-import { listUsers } from "@/lib/user-api";
+} from "@/lib/auth/session";
+import { listUsers } from "@/lib/auth/user-api";
 
 export const metadata: Metadata = { title: "Users" };
 

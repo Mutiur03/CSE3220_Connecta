@@ -61,7 +61,7 @@ Spacing scale 4, 8, 12, 16, 24, 32. Radius: `rounded-control` 8px, `rounded-pane
 
 Class builders for server code: `buttonClasses`, `fieldClasses`, `badgeClasses`, `alertClasses`, `panelClasses`, `tableScrollClasses` in `ui/classes.ts`. `org-styles.ts` keeps `fieldClass`, `buttonClass(tone)`, `tableClass`.
 
-Shell: `AppRail` (`components/app-rail.tsx`), `RailLink` (active state: `bg-selected` plus a 2px accent bar), `ThemeToggle`, icons in `components/icons.tsx` (one set, one 1.75 stroke).
+Shell: `AppRail` (`components/org/app-rail.tsx`), `RailLink` (active state: `bg-selected` plus a 2px accent bar), `ThemeToggle`, icons in `components/shared/icons.tsx` (one set, one 1.75 stroke).
 
 ## Contrast (WCAG 2.1 AA)
 

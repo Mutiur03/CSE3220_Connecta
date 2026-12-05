@@ -1,32 +1,32 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import AssignmentPanel from "@/components/assignment-panel";
-import ConversationHeader from "@/components/conversation-header";
-import InboxShell from "@/components/inbox-shell";
+import AssignmentPanel from "@/components/inbox/assignment-panel";
+import ConversationHeader from "@/components/inbox/conversation-header";
+import InboxShell from "@/components/inbox/inbox-shell";
 import {
   LiveChannelHealth,
   LiveContactDetails,
   LiveConversationProvider,
-} from "@/components/live-conversation";
-import LiveInboxList from "@/components/live-inbox-list";
-import MarkReadOnOpen from "@/components/mark-read-on-open";
+} from "@/components/inbox/live-conversation";
+import LiveInboxList from "@/components/inbox/live-inbox-list";
+import MarkReadOnOpen from "@/components/inbox/mark-read-on-open";
 import OptimisticThread, {
   ThreadMessages,
-} from "@/components/optimistic-thread";
-import ReplyComposer from "@/components/reply-composer";
-import { listAssignments, listAvailability } from "@/lib/assignment-api";
-import { MAX_PAGE_SIZE } from "@/lib/org-api";
-import { section } from "@/lib/inventory-view";
-import { getConversation, listMessages } from "@/lib/inbox-api";
+} from "@/components/inbox/optimistic-thread";
+import ReplyComposer from "@/components/inbox/reply-composer";
+import { listAssignments, listAvailability } from "@/lib/inbox/assignment-api";
+import { MAX_PAGE_SIZE } from "@/lib/org/org-api";
+import { section } from "@/lib/product/inventory-view";
+import { getConversation, listMessages } from "@/lib/inbox/inbox-api";
 import {
   INBOX_CHANNEL_LABELS,
   MESSAGES_PAGE_SIZE,
   inboxHref,
   participantsLabel,
   threadHref,
-} from "@/lib/inbox-view";
-import { parsePageParam } from "@/lib/org-pagination";
-import { isUuid } from "@/lib/org-validation";
+} from "@/lib/inbox/inbox-view";
+import { parsePageParam } from "@/lib/shared/org-pagination";
+import { isUuid } from "@/lib/org/org-validation";
 import { loadOrganization, loadSession, notFoundOnMissing } from "../../data";
 import { loadInboxList } from "../list-data";
 

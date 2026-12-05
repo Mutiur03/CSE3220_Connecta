@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import OrgPagination from "@/components/org-pagination";
-import ProductImageGallery from "@/components/product-image-gallery";
-import ProductStockForm from "@/components/product-stock-form";
-import ProductSummary from "@/components/product-summary";
-import ProductMovementTable from "@/components/product-movement-table";
-import { StockStatusBadge } from "@/components/stock-status-badge";
-import { recordStockMovement } from "@/lib/stock-actions";
-import { getProduct } from "@/lib/product-api";
-import { listProductImages } from "@/lib/product-image-api";
-import { listStockMovements } from "@/lib/stock-api";
-import { canManageProducts } from "@/lib/product-permissions";
+import OrgPagination from "@/components/shared/org-pagination";
+import ProductImageGallery from "@/components/product/product-image-gallery";
+import ProductStockForm from "@/components/product/product-stock-form";
+import ProductSummary from "@/components/product/product-summary";
+import ProductMovementTable from "@/components/product/product-movement-table";
+import { StockStatusBadge } from "@/components/product/stock-status-badge";
+import { recordStockMovement } from "@/lib/product/stock-actions";
+import { getProduct } from "@/lib/product/product-api";
+import { listProductImages } from "@/lib/product/product-image-api";
+import { listStockMovements } from "@/lib/product/stock-api";
+import { canManageProducts } from "@/lib/product/product-permissions";
 import {
   ORG_PAGE_SIZE,
   pageCount,
   pageHref,
   pageRange,
   parsePageParam,
-} from "@/lib/org-pagination";
-import { isUuid } from "@/lib/org-validation";
+} from "@/lib/shared/org-pagination";
+import { isUuid } from "@/lib/org/org-validation";
 import { loadOrganization, loadSession, notFoundOnMissing } from "../../data";
 
 type RouteParams = Promise<{ id: string; productId: string }>;

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import PresenceConnection from "@/components/presence-connection";
-import { isUuid } from "@/lib/org-validation";
+import PresenceConnection from "@/components/realtime/presence-connection";
+import { isUuid } from "@/lib/org/org-validation";
 
 export default async function OrganizationLayout({
   children,

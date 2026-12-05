@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { OrgRole } from "@/lib/org-permissions";
+import type { OrgRole } from "@/lib/org/org-permissions";
 
 const ORG = "00000000-0000-0000-0000-000000000001";
 const PRODUCT = "11111111-1111-1111-1111-111111111111";
@@ -17,9 +17,9 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT:${href}`);
   }),
 }));
-vi.mock("@/lib/session", () => ({ getAccessToken: vi.fn() }));
-vi.mock("@/lib/product-actions", () => ({ updateProduct: vi.fn() }));
-vi.mock("@/lib/product-image-actions", () => ({
+vi.mock("@/lib/auth/session", () => ({ getAccessToken: vi.fn() }));
+vi.mock("@/lib/product/product-actions", () => ({ updateProduct: vi.fn() }));
+vi.mock("@/lib/product/product-image-actions", () => ({
   uploadProductImage: vi.fn(),
   deleteProductImage: vi.fn(),
 }));
@@ -28,7 +28,7 @@ vi.mock("../../../data", () => ({
   loadSession: vi.fn(async () => ({ accessToken: "token" })),
   notFoundOnMissing: <T,>(request: Promise<T>) => request,
 }));
-vi.mock("@/lib/product-api", () => ({
+vi.mock("@/lib/product/product-api", () => ({
   getProduct: vi.fn(async () => ({
     id: PRODUCT,
     name: "Oat Latte Kit",
@@ -45,8 +45,8 @@ vi.mock("@/lib/product-api", () => ({
   })),
   listCategoryOptions: vi.fn(async () => []),
 }));
-vi.mock("@/lib/product-image-api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/product-image-api")>();
+vi.mock("@/lib/product/product-image-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/product/product-image-api")>();
   return {
     ...actual,
     listProductImages: vi.fn(async () => [

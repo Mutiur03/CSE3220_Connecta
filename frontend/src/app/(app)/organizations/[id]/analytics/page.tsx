@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AgentAnalyticsTable from "@/components/agent-analytics-table";
-import AvailabilityRangeForm from "@/components/availability-range-form";
-import ConversationAnalyticsReport from "@/components/conversation-analytics";
-import OrgPagination from "@/components/org-pagination";
-import ReaderZone from "@/components/reader-zone";
+import AgentAnalyticsTable from "@/components/analytics/agent-analytics-table";
+import AvailabilityRangeForm from "@/components/org/availability-range-form";
+import ConversationAnalyticsReport from "@/components/analytics/conversation-analytics";
+import OrgPagination from "@/components/shared/org-pagination";
+import ReaderZone from "@/components/inbox/reader-zone";
 import { Alert } from "@/components/ui/alert";
 import {
   getAgentAnalytics,
   getConversationAnalytics,
-} from "@/lib/analytics-api";
+} from "@/lib/analytics/analytics-api";
 import {
   DEFAULT_ZONE,
   parseAnalyticsRange,
   parseZone,
   todayIn,
-} from "@/lib/analytics-view";
-import { section } from "@/lib/inventory-view";
-import { ORG_PAGE_SIZE, pageCount, parsePageParam } from "@/lib/org-pagination";
+} from "@/lib/analytics/analytics-view";
+import { section } from "@/lib/product/inventory-view";
+import { ORG_PAGE_SIZE, pageCount, parsePageParam } from "@/lib/shared/org-pagination";
 import { loadOrganization, loadSession } from "../data";
 
 type RouteParams = Promise<{ id: string }>;

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
-import UserPanel from "@/components/user-panel";
+import UserPanel from "@/components/auth/user-panel";
 
 export const metadata: Metadata = { title: { absolute: "Home · Connecta" } };
 

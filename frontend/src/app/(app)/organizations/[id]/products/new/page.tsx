@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import ProductForm from "@/components/product-form";
-import { createProduct } from "@/lib/product-actions";
-import { listCategoryOptions } from "@/lib/product-api";
-import { canManageProducts } from "@/lib/product-permissions";
+import ProductForm from "@/components/product/product-form";
+import { createProduct } from "@/lib/product/product-actions";
+import { listCategoryOptions } from "@/lib/product/product-api";
+import { canManageProducts } from "@/lib/product/product-permissions";
 import { loadOrganization, loadSession, notFoundOnMissing } from "../../data";
 
 type RouteParams = Promise<{ id: string }>;

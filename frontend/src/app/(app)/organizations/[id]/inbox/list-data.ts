@@ -1,6 +1,6 @@
-import { countUnassigned, listConversations } from "@/lib/inbox-api";
-import { parseInboxFilters } from "@/lib/inbox-view";
-import { ORG_PAGE_SIZE, parsePageParam } from "@/lib/org-pagination";
+import { countUnassigned, listConversations } from "@/lib/inbox/inbox-api";
+import { parseInboxFilters } from "@/lib/inbox/inbox-view";
+import { ORG_PAGE_SIZE, parsePageParam } from "@/lib/shared/org-pagination";
 import { notFoundOnMissing } from "../data";
 
 type SearchParams = Record<string, string | string[] | undefined>;

@@ -3,8 +3,8 @@ import {
   SendIcon,
   UserCheckIcon,
   UsersIcon,
-} from "@/components/icons";
-import BrandMark from "@/components/brand-mark";
+} from "@/components/shared/icons";
+import BrandMark from "@/components/shared/brand-mark";
 import { badgeClasses } from "@/components/ui/classes";
 
 type Row = {

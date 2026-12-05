@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PackageIcon } from "@/components/icons";
-import { InventorySummaryStats } from "@/components/inventory-summary-stats";
-import { StockAlertList } from "@/components/stock-alert-list";
-import { StockMovementTable } from "@/components/stock-movement-table";
+import { PackageIcon } from "@/components/shared/icons";
+import { InventorySummaryStats } from "@/components/product/inventory-summary-stats";
+import { StockAlertList } from "@/components/product/stock-alert-list";
+import { StockMovementTable } from "@/components/product/stock-movement-table";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses } from "@/components/ui/classes";
-import { getInventorySummary, listStockMovements } from "@/lib/inventory-api";
+import { getInventorySummary, listStockMovements } from "@/lib/product/inventory-api";
 import {
   ALERT_LIST_SIZE,
   RECENT_MOVEMENTS_SIZE,
   inventoryLinks,
   section,
   type Section,
-} from "@/lib/inventory-view";
-import { listProducts, type Product } from "@/lib/product-api";
-import type { Page } from "@/lib/org-api";
-import { canManageProducts } from "@/lib/product-permissions";
+} from "@/lib/product/inventory-view";
+import { listProducts, type Product } from "@/lib/product/product-api";
+import type { Page } from "@/lib/org/org-api";
+import { canManageProducts } from "@/lib/product/product-permissions";
 import { loadOrganization, loadSession } from "../data";
 
 type RouteParams = Promise<{ id: string }>;
