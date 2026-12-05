@@ -29,7 +29,6 @@ vi.mock("@/lib/realtime-hub", () => ({
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const NOW = Date.now();
-// A new organization per test: an organization's send queue outlives a mounted thread.
 let orgs = 0;
 let orgId = "";
 const key = () => outboxKey(orgId, "c");
@@ -55,7 +54,6 @@ type Frame = { clientMessageId: string; conversationId: string; text: string };
 const frames = (): Frame[] => hub.frames.map((f) => JSON.parse(f) as Frame);
 const sentTexts = () => frames().map((f) => f.text);
 
-/** The server acknowledges the reply it was sent last. */
 const ackLast = () =>
   act(() => {
     const last = frames().at(-1)!;

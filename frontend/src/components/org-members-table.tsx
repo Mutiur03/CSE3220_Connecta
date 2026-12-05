@@ -25,10 +25,6 @@ export type RowRights = {
   canRemove: boolean;
 };
 
-/**
- * What the caller may do on one row. Your own row only offers "Leave": changing your own role
- * could lock you out. The backend enforces the same rules; this only decides which controls show.
- */
 export function rowRights(
   callerRole: OrgRole,
   callerUserId: string,
@@ -42,7 +38,6 @@ export function rowRights(
   };
 }
 
-/** The caller's own row first, everyone else in the order the server sent them. */
 export function selfFirst(members: Member[], callerUserId: string): Member[] {
   return [
     ...members.filter((member) => member.userId === callerUserId),
@@ -50,7 +45,6 @@ export function selfFirst(members: Member[], callerUserId: string): Member[] {
   ];
 }
 
-/** Up to two initials from the name, else the first letter of the email. */
 export function memberInitials(name: string, email: string): string {
   const fromName = name
     .trim()
@@ -101,8 +95,6 @@ function RemoveControl({ orgId, member, rights }: RowProps) {
   );
 }
 
-// Date, role (a select, or a badge), action. The role is centred in its column and every action
-// button fills the same column width, so Remove and Leave are the same size.
 const ROW_COLUMNS =
   "flex flex-wrap items-center gap-x-4 gap-y-2 pl-12 sm:ml-auto sm:grid sm:grid-cols-[9.5rem_8rem_6.5rem] sm:gap-x-3 sm:pl-0";
 
@@ -127,7 +119,6 @@ function MemberRow(props: RowProps) {
           <span className="truncate text-secondary">{member.email}</span>
         </span>
       </div>
-      {/* Fixed columns from sm up, so date, role and action line up from row to row. */}
       <div className={ROW_COLUMNS}>
         <span className="figure text-caption text-secondary sm:justify-self-end">
           Joined <LocalTime iso={member.joinedAt} kind="date" />
@@ -143,7 +134,6 @@ function MemberRow(props: RowProps) {
   );
 }
 
-// Renders the role rules as controls: one row per member, which wraps instead of scrolling on a phone.
 export default function OrgMembersTable({
   orgId,
   members,

@@ -22,8 +22,9 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  // jsdom has no modal dialog support.
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
   };
@@ -37,7 +38,10 @@ afterEach(() => {
   container.remove();
 });
 
-type Send = (previous: OrgActionState, formData: FormData) => Promise<OrgActionState>;
+type Send = (
+  previous: OrgActionState,
+  formData: FormData,
+) => Promise<OrgActionState>;
 
 const dialog = () => document.querySelector("dialog")!;
 const click = (el: Element) => act(async () => (el as HTMLElement).click());
@@ -47,12 +51,17 @@ const alertBox = () => dialog().querySelector('[role="alert"]');
 
 async function mount(
   send: Send = async () => ({}),
-  search: () => Promise<ReturnType<typeof page> | { message: string }> = async () =>
-    page([shoe]),
+  search: () => Promise<
+    ReturnType<typeof page> | { message: string }
+  > = async () => page([shoe]),
 ) {
   const searchMock = vi.fn(search);
   const preview = vi.fn(async () => ({
-    data: { productId: "p1", text: "Runner shoe, 59.90", imageUrl: shoe.imageUrl },
+    data: {
+      productId: "p1",
+      text: "Runner shoe, 59.90",
+      imageUrl: shoe.imageUrl,
+    },
   }));
   container = document.createElement("div");
   document.body.append(container);
@@ -79,8 +88,12 @@ const submit = () =>
 
 const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) =>
   act(async () => {
-    const proto = el instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement;
-    Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!.call(el, value);
+    const proto =
+      el instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement;
+    Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!.call(
+      el,
+      value,
+    );
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
@@ -103,7 +116,9 @@ describe("ProductShareDialog", () => {
     await act(async () => {
       dialog()
         .querySelector("form[role=search]")!
-        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        .dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
     });
     expect(search).toHaveBeenLastCalledWith("boot");
   });
@@ -113,7 +128,9 @@ describe("ProductShareDialog", () => {
     await click(rowButton());
     expect(preview).toHaveBeenCalledWith("p1");
     expect(textarea().value).toBe("Runner shoe, 59.90");
-    expect(dialog().querySelector("img")?.getAttribute("src")).toBe(shoe.imageUrl);
+    expect(dialog().querySelector("img")?.getAttribute("src")).toBe(
+      shoe.imageUrl,
+    );
   });
 
   it("sends the edited text and closes the dialog", async () => {
@@ -144,14 +161,19 @@ describe("ProductShareDialog", () => {
     await submit();
     expect(alertBox()).not.toBeNull();
     await click(
-      [...dialog().querySelectorAll("button")].find((b) => b.textContent === "Back")!,
+      [...dialog().querySelectorAll("button")].find(
+        (b) => b.textContent === "Back",
+      )!,
     );
     await click(rowButton());
     expect(alertBox()).toBeNull();
   });
 
   it("shows a search failure as an alert", async () => {
-    await mount(async () => ({}), async () => ({ message: "Cannot reach the server." }));
+    await mount(
+      async () => ({}),
+      async () => ({ message: "Cannot reach the server." }),
+    );
     expect(alertBox()?.textContent).toContain("Cannot reach");
   });
 });

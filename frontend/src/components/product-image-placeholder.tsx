@@ -7,7 +7,6 @@ const SIZE_CLASSES: Record<Size, string> = {
   lg: "size-24 rounded-panel",
 };
 
-/** Stands in for a product photo that does not exist yet: a neutral tile with an image icon. */
 export default function ProductImagePlaceholder({
   size = "sm",
 }: {

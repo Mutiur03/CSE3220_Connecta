@@ -8,7 +8,6 @@ import { TableScroll } from "./ui/table-scroll";
 
 type Props = { orgId: string; members: MemberAvailability[] };
 
-/** One row per member: who they are, whether they are online, whether auto-assignment may pick them, and their open load. */
 export default function TeamWorkloadTable({ orgId, members }: Props) {
   return (
     <TableScroll label="Team workload">

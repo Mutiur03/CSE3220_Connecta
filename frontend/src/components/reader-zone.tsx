@@ -3,11 +3,6 @@
 import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-/**
- * The server cannot know the reader's time zone, so a page whose days depend on it carries the zone in its URL.
- * When the URL has none yet, this adds the browser's zone once; the server then renders the page again for it.
- */
-// ponytail: the first visit renders twice (UTC, then the reader's zone); a zone cookie would save that request.
 export default function ReaderZone() {
   const router = useRouter();
   const pathname = usePathname();

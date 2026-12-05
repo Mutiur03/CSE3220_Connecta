@@ -6,7 +6,6 @@ import DeviceIcon from "./device-icon";
 import OrgActionButton from "./org-action-button";
 import { Badge } from "./ui/badge";
 
-/** Two unknown devices must not both read "Sign out Unknown device": add what tells them apart. */
 function signOutLabel(session: DeviceSession, now: Date): string {
   const details = [
     session.location,
@@ -16,17 +15,14 @@ function signOutLabel(session: DeviceSession, now: Date): string {
   return `Sign out ${deviceLabel(session.userAgent)}, ${details.join(", ")}`;
 }
 
-/** Rows, not cards: one device per row, the current one marked and without a sign-out button. */
 export default function SessionList({
   sessions,
   now,
 }: {
   sessions: DeviceSession[];
-  /** The server's clock for "5 minutes ago"; passed in so rendering stays pure. */
   now: Date;
 }) {
   const others = sessions.filter((session) => !session.current);
-  // This device first; the rest keep the server's order (most recently active first).
   const ordered = [...sessions.filter((session) => session.current), ...others];
 
   return (

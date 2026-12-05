@@ -12,7 +12,6 @@ const roleLabel = (roles: string[]) =>
   roles.map((role) => ROLE_LABELS[role as OrgRole] ?? role).join(", ");
 
 function RowAction({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
-  // Labels and buttons share one width (w-24 / min-w-24 on the cell) so "You" sits centred over the buttons.
   if (isSelf)
     return <span className="w-24 text-center text-secondary">You</span>;
   if (user.roles.includes(OWNER_ROLE))
@@ -40,7 +39,6 @@ function RowAction({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
   );
 }
 
-/** Accounts as rows; your own row and other owners have no Disable (the backend refuses it). */
 export default function UserTable({ users, callerUserId }: Props) {
   return (
     <TableScroll label="User accounts">

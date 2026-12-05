@@ -17,9 +17,10 @@ const html = () => renderToStaticMarkup(<ProductStockForm action={noop} />);
 type Action = Parameters<typeof ProductStockForm>[0]["action"];
 
 const mounted: { container: HTMLDivElement; root: Root }[] = [];
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Mounts the form in jsdom and returns its form and movement select. */
 function mount(action: Action) {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -32,7 +33,6 @@ function mount(action: Action) {
   };
 }
 
-/** Picks an option the way a user does: set the value and fire the change event. */
 function choose(select: HTMLSelectElement, type: string) {
   act(() => {
     select.value = type;
@@ -50,7 +50,9 @@ afterEach(() => {
 describe("ProductStockForm", () => {
   it("offers receive, issue and adjust, with quantity and an optional reason", () => {
     const markup = html();
-    expect(markup).toContain('<option value="RECEIVE" selected="">Receive</option>');
+    expect(markup).toContain(
+      '<option value="RECEIVE" selected="">Receive</option>',
+    );
     expect(markup).toContain('<option value="ISSUE">Issue</option>');
     expect(markup).toContain('<option value="ADJUST">Adjust</option>');
     expect(markup).toContain('name="quantity"');

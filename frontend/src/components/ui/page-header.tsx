@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-// The title block every page opens with: the page name, and one line of context. No full stop.
 export function PageHeader({
   title,
   description,

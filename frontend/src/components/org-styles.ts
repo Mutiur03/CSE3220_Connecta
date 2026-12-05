@@ -1,5 +1,3 @@
-// Stable API: org components import these names. Re-implemented on the shared
-// tokens (globals.css) through ui/classes.ts. Keep the exports and signatures.
 import { buttonClasses, fieldClasses } from "./ui/classes";
 
 export const fieldClass = fieldClasses;

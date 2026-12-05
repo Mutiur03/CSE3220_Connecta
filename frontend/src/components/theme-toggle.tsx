@@ -5,8 +5,6 @@ import { syncTheme, THEME_KEY, toggleTheme } from "@/lib/theme";
 import { MoonIcon, SunIcon } from "./icons";
 import { RAIL_CONTROL, RAIL_LABEL } from "./rail-button";
 
-// Both labelled icons are in the markup; globals.css hides the one that does not apply, so the
-// button is right on first paint and when the OS scheme changes, with no state to hydrate.
 export default function ThemeToggle() {
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
