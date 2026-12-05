@@ -444,6 +444,23 @@ Limitation: tickets and sessions are in memory, so more than one backend instanc
 
 **Sending a reply over the socket.** The web app never sends a text reply over HTTP. It writes `{"type":"send","clientMessageId":"...","conversationId":"...","text":"..."}` and only that session gets the answer: `{"type":"send.ack","clientMessageId":"...","message":{...}}` with the stored reply (`QUEUED`), or `{"type":"send.error","clientMessageId":"...","code":"...","retryable":false,"retryAfterSeconds":null,"detail":"..."}`. Codes: `INVALID` (bad frame, blank or over 1000 characters), `NOT_FOUND` (unknown conversation, another organization's, or not a member), `CONFLICT` (the id names another sender's or conversation's reply), `REFUSED` (reply window closed, channel not connected, token rejected), `FORBIDDEN` (account disabled or the sign-in session was revoked), `RATE_LIMITED` (retryable, with `retryAfterSeconds`) and `UNAVAILABLE` (retryable, nothing was stored twice). Every frame is checked again: membership, a live sign-in session, the per-user limit and the reply window, through the same `OutgoingMessageService` as the REST endpoint. The client keeps one unacknowledged reply per conversation (the rest wait, so replies leave in order), resends with the same `clientMessageId` when no answer comes within 8 s or a connection opens again (up to 5 times), and keeps unanswered replies in `localStorage` so a reload sends them again. A repeated id is answered with the stored reply, so a resend never sends a reply twice.
 
+**Inbox commands over the socket.** After the first page load the web app runs every inbox read and change over the same socket, never through a Next server action. It writes `{"type":"command","id":"<request id, 1-64 of A-Z a-z 0-9 _ ->","name":"...","args":{...}}` and only that session gets `{"type":"command.result","id":"...","result":...}` or `{"type":"command.error","id":"...","code":"...","detail":"..."}` (codes as for replies: `INVALID` also covers an unknown command or a bad argument). Each command calls the same service as its REST endpoint, as the socket's user, with that user's current roles in the security context, so the role rule (`@PreAuthorize`) and the tenant rule are the endpoint's; a revoked sign-in session or a disabled account is `FORBIDDEN`, another organization's conversation `NOT_FOUND`.
+
+| Command | Args | Same as | Role |
+|---|---|---|---|
+| `conversations.list` | `channel, q, status, assignee (ME, NONE), page, size` | `GET .../conversations` | any member |
+| `conversations.unread-count` | none | `GET .../conversations/unread-count` | any member |
+| `conversation.get` | `conversationId` | `GET .../conversations/{id}` | any member |
+| `messages.list` | `conversationId, page, size` | `GET .../messages` | any member |
+| `conversation.status` | `conversationId, status` | `PATCH .../conversations/{id}` | any member |
+| `conversation.read-state` | `conversationId, unread` | `PUT .../read-state` | any member |
+| `conversation.assign` | `conversationId, membershipId` (null unassigns) | `POST .../assignment` | ADMIN |
+| `products.search` | `conversationId, q, page, size` | `GET .../product-search` | any member |
+| `products.preview` | `conversationId, productId` | `GET .../product-shares/preview` | any member |
+| `products.share` | `conversationId, productId, text` | `POST .../product-shares` | any member |
+
+A status or read state change is pushed to the organization after commit as `{"type":"conversation.updated","conversationId":"..."}`, so open lists, threads and the tab title count update without a reload.
+
 When a reply moves to a new status the server pushes `{"type":"message.status","conversationId":...,"messageId":...,"status":"SENT","failureReason":null,"upTo":null}`. A delivery or read receipt covers many messages, so it has `"messageId":null` and `upTo` (the latest send time covered): every outbound message sent up to then moves forward to `status`. The open thread patches those marks in place and refetches only after a reconnect.
 
 After a history import (below) the server pushes one `{"type":"inbox.refresh"}` frame to the organization instead of one `message.created` per imported message; the web app reloads the list and the open thread once.
