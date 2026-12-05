@@ -12,11 +12,6 @@ type Props = {
   status: ConversationStatus;
 };
 
-/**
- * The thread header's "Mark unread" and "Close"/"Reopen". Both run over the live socket; the server tells every open
- * inbox (conversation.updated), which updates the badges. Mark unread then leaves the thread, the way a mail client
- * does, so opening it does not undo that.
- */
 export default function ConversationActions({
   orgId,
   conversationId,
@@ -35,7 +30,6 @@ export default function ConversationActions({
         label="Mark unread"
         pendingLabel="Marking…"
       />
-      {/* data-shortcut lets the E key press this button. */}
       <span data-shortcut="status" className="contents">
         <OrgActionButton
           key={status}

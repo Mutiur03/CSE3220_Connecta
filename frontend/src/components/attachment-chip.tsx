@@ -9,13 +9,7 @@ type Props = {
   onRemove: () => void;
 };
 
-/**
- * The file waiting in the composer: an image thumbnail (a blob URL, revoked when the chip goes away or the
- * file changes) or a file icon, the name cut to one line, its size, and a remove button. An audio file also
- * gets a native player below, so a voice message can be heard before it is sent.
- */
 export default function AttachmentChip({ file, onRemove }: Props) {
-  // A ref callback with cleanup: the URL lives exactly as long as this <img> or <audio> shows this file.
   const showFile = useCallback(
     (media: HTMLImageElement | HTMLAudioElement | null) => {
       if (!media) return;

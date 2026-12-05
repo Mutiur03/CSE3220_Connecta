@@ -13,7 +13,6 @@ const ICONS = {
   unknown: CircleHelpIcon,
 };
 
-/** The glyph for what a device is: phone, tablet, computer, or a question mark when we cannot tell. */
 export default function DeviceIcon({
   userAgent,
 }: {

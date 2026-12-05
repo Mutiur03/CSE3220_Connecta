@@ -10,7 +10,6 @@ import PasswordField from "./password-field";
 import { Button, PendingLabel } from "./ui/button";
 import { Field } from "./ui/field";
 
-/** An invited person with no account yet: the email is fixed by the invitation, they add a name and password. */
 export default function AcceptNewForm({
   token,
   email,
@@ -19,8 +18,6 @@ export default function AcceptNewForm({
   email: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  // Held in state so a failed submit does not wipe the password; it never leaves the browser
-  // except in the submit itself.
   const [password, setPassword] = useState("");
   const [state, action, pending] = useActionState<
     NewUserInvitationState,

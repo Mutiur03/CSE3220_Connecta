@@ -1,9 +1,5 @@
 import type { ReactNode } from "react";
 
-// The settings-style form every create and edit page shares: one panel, sections split by
-// dividers (title and a line of context on the left from lg up, fields on the right), and a
-// footer row inside the panel for the action-level alert and the buttons.
-
 export function FormPanel({ children }: { children: ReactNode }) {
   return (
     <div className="flex max-w-4xl flex-col divide-y divide-line rounded-panel border border-line bg-surface">
@@ -21,7 +17,6 @@ export function FormSection({
   description?: string;
   children: ReactNode;
 }) {
-  // The visible heading names the group, so the section is reachable by heading and by group.
   const headingId = `form-section-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <fieldset aria-labelledby={headingId} className="min-w-0 p-4 sm:p-6">
@@ -40,7 +35,6 @@ export function FormSection({
   );
 }
 
-/** Alert on the left (it only ever holds the action's own failure), buttons on the right. */
 export function FormFooter({
   alert,
   children,

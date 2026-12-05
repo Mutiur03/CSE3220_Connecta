@@ -11,11 +11,9 @@ type Props = {
   action: string;
   range: DateRange;
   today: Date;
-  /** Other query values the form and the quick ranges carry along, such as the reader's time zone. */
   keep?: Record<string, string>;
 };
 
-/** A plain GET form: the range lives in the URL, so the page stays a server component. */
 export default function AvailabilityRangeForm({
   action,
   range,
@@ -24,8 +22,6 @@ export default function AvailabilityRangeForm({
 }: Props) {
   return (
     <form
-      // Remount on a new range: a quick-range link is a client navigation that keeps the inputs, and their
-      // defaultValue would still show the old dates.
       key={`${range.from}/${range.to}`}
       method="get"
       action={action}

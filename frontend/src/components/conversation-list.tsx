@@ -16,11 +16,8 @@ import { FacebookIcon, InstagramIcon } from "./icons";
 type Props = {
   orgId: string;
   conversations: Conversation[];
-  /** Passed in so the relative times are deterministic. */
   now: Date;
-  /** The open conversation, marked as the current row. */
   selectedId?: string;
-  /** Carried into each row link, so opening a thread keeps the list as it is. */
   filters?: InboxFilters;
   listPage?: number;
 };
@@ -34,10 +31,6 @@ const CHANNEL_GLYPHS: Record<InboxChannel, () => React.JSX.Element> = {
   MESSENGER: FacebookIcon,
 };
 
-/**
- * Conversations as 64px linked rows, newest first: avatar with a small channel glyph on its corner, name and
- * time on one line, a one-line preview below. The open row takes the selected surface and a 2px accent bar.
- */
 export default function ConversationList({
   orgId,
   conversations,
@@ -62,7 +55,6 @@ export default function ConversationList({
                 filters,
                 listPage,
               )}
-              // The list keeps its place when a thread opens; Next would otherwise scroll it to the top.
               scroll={false}
               aria-current={conversation.id === selectedId ? "page" : undefined}
               className="relative flex h-16 items-center gap-3 px-4 transition-colors duration-150 ease-out hover:bg-hover motion-reduce:transition-none aria-[current=page]:bg-selected aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-0 aria-[current=page]:before:left-0 aria-[current=page]:before:w-0.5 aria-[current=page]:before:bg-accent"

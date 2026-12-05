@@ -16,7 +16,6 @@ type Props = {
     previous: OrgActionState,
     formData: FormData,
   ) => Promise<OrgActionState>;
-  /** The roles the caller may grant. */
   roleOptions: OrgRole[];
 };
 

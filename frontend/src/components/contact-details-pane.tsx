@@ -5,14 +5,9 @@ import Avatar from "./avatar";
 
 type Props = {
   conversation: ConversationDetail;
-  /** Admin only: replaces the plain assignee name with the control that changes it. */
   assignmentControl?: React.ReactNode;
 };
 
-/**
- * The right pane from 1280px: who the customer is and where the conversation stands. Rows and a definition
- * list, no cards. Hidden below that width; the thread header already carries the name, channel and status.
- */
 export default function ContactDetailsPane({
   conversation,
   assignmentControl,

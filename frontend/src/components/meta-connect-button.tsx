@@ -6,14 +6,12 @@ import { Alert } from "./ui/alert";
 import { Button, PendingLabel } from "./ui/button";
 
 type Props = {
-  /** Starts the login. It redirects the browser to Meta, so it only returns when something failed. */
   action: () => Promise<OrgActionState>;
   idleLabel: string;
   busyLabel: string;
   variant: "primary" | "secondary";
 };
 
-/** A button that starts a Meta login. Its width does not change while it waits. */
 export default function MetaConnectButton({
   action,
   idleLabel,

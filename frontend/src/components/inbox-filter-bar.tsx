@@ -12,8 +12,6 @@ import { Select } from "./ui/select";
 
 type Props = { listPath: string; filters: InboxFilters };
 
-// A plain GET form: the filters live in the URL, and submitting drops the page number.
-// Laid out for the 340px list pane: search on its own line, channel and Apply below.
 export default function InboxFilterBar({ listPath, filters }: Props) {
   return (
     <form

@@ -13,7 +13,6 @@ const NUMBER_COLUMNS = [
   "Median first response",
 ] as const;
 
-/** One row per member with their load and response in the range. */
 export default function AgentAnalyticsTable({
   agents,
 }: {

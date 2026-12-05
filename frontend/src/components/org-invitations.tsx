@@ -41,10 +41,8 @@ function InvitationRow({
           </span>
         </span>
       </div>
-      {/* Fixed columns from sm up; an empty cell keeps its slot so rows stay aligned. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-12 sm:ml-auto sm:grid sm:grid-cols-[9.5rem_8rem_6.5rem] sm:gap-x-3 sm:pl-0">
         <span className="figure text-caption text-secondary sm:justify-self-end">
-          {/* Only an open invitation has an expiry worth reading. */}
           {pending && (
             <>
               Expires <LocalTime iso={invitation.expiresAt} kind="date" />

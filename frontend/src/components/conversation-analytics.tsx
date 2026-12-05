@@ -7,7 +7,6 @@ import { TableScroll } from "./ui/table-scroll";
 
 type Stat = { label: string; value: string; note?: string; dot?: boolean };
 
-/** One hairline-divided strip of the range's headline numbers, as the inventory summary has. */
 function StatStrip({ stats }: { stats: Stat[] }) {
   return (
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-control border border-line bg-line lg:grid-cols-6">
@@ -37,10 +36,6 @@ function StatStrip({ stats }: { stats: Stat[] }) {
   );
 }
 
-/**
- * Conversations started per day. The bars are a picture only (aria-hidden); the caption sums them up and the
- * same numbers sit in a table under "Show daily counts" for screen readers and anyone who wants exact values.
- */
 function StartedPerDay({
   days,
   zone,
@@ -124,7 +119,6 @@ function StartedPerDay({
   );
 }
 
-/** Started conversations by channel: one labelled row each, the bar beside the number. */
 function StartedPerChannel({
   channels,
 }: {
@@ -159,7 +153,6 @@ function StartedPerChannel({
   );
 }
 
-/** The conversation report: headline numbers, the daily volume and the channel split. */
 export default function ConversationAnalyticsReport({
   report,
 }: {

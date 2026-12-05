@@ -5,7 +5,6 @@ import { LocalTime, LocalTitled } from "./local-time";
 const MOMENT = "2026-11-27T22:03:00Z";
 
 describe("LocalTime on the server", () => {
-  // The server cannot know the reader's zone, so it renders UTC; the browser swaps in local time after hydration.
   it("renders a <time> carrying the ISO value, with the text in UTC", () => {
     const html = renderToStaticMarkup(<LocalTime iso={MOMENT} kind="time" />);
 

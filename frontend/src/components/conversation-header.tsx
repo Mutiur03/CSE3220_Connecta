@@ -13,14 +13,11 @@ import { Badge } from "./ui/badge";
 
 type Props = {
   orgId: string;
-  /** As the server read it; the live conversation replaces it once the thread is open. */
   conversation: ConversationDetail;
   backHref: string;
-  /** Admin only: the team, for the assignee badge and the compact assignee select. Null otherwise. */
   members: MemberAvailability[] | null;
 };
 
-/** The thread header: who, where, status and assignee, and the actions. Follows the live conversation. */
 export default function ConversationHeader({
   orgId,
   conversation: served,

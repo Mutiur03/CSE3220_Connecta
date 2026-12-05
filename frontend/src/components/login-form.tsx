@@ -14,8 +14,6 @@ export default function LoginForm({ next = "" }: { next?: string }) {
     {},
   );
 
-  // A failed submit moves focus to the field to fix, so the error is announced. A wrong password
-  // is not a field error; the form clears the password, so focus goes there.
   useEffect(() => {
     if (!state.errors && !state.message) return;
     const name = state.errors?.email ? "email" : "password";
@@ -31,7 +29,6 @@ export default function LoginForm({ next = "" }: { next?: string }) {
       aria-busy={pending || undefined}
       className="flex w-full flex-col gap-4"
     >
-      {/* Validated by the login action (safeRedirectPath) before any redirect. */}
       <input type="hidden" name="next" value={next} />
       <Field
         id="email"

@@ -11,7 +11,6 @@ import {
 } from "@/lib/inbox-keys";
 import { CloseIcon, KeyboardIcon } from "./icons";
 
-/** Hooks the page exposes; kept as ids and data attributes so the server components stay server components. */
 const ROWS = 'ul[aria-label="Conversations"] a';
 const STATUS_BUTTON = '[data-shortcut="status"] button';
 const REPLY_BOX = "reply-text";
@@ -20,10 +19,6 @@ const SEARCH_BOX = "inbox-search";
 const ICON_BUTTON =
   "inline-flex size-8 items-center justify-center rounded-control text-secondary transition-colors duration-150 ease-out hover:bg-hover hover:text-primary motion-reduce:transition-none pointer-coarse:size-11 [&_svg]:size-4";
 
-/**
- * Keyboard shortcuts for the inbox, plus the button and native dialog that list them. J and K move between
- * rows, E presses the thread's Close or Reopen button, R and / focus the reply and search boxes, ? opens the sheet.
- */
 export default function InboxKeyboard() {
   const router = useRouter();
   const sheet = useRef<HTMLDialogElement>(null);
@@ -64,7 +59,6 @@ export default function InboxKeyboard() {
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
       if (sheet.current?.open) return;
       const action = shortcutFor(event);
-      // Only a shortcut that did something takes the key, so "/" still types elsewhere when there is no search box.
       if (action && run(action)) event.preventDefault();
     };
     document.addEventListener("keydown", onKeyDown);
@@ -88,7 +82,6 @@ export default function InboxKeyboard() {
         aria-labelledby="shortcuts-title"
         className="m-auto w-[min(22rem,calc(100vw-2rem))] rounded-[12px] border border-line bg-surface p-0 text-primary shadow-lg backdrop:bg-black/40"
         onClick={(event) => {
-          // A click on the backdrop lands on the dialog itself.
           if (event.target === event.currentTarget) sheet.current?.close();
         }}
       >

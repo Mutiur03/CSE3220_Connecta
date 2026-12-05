@@ -8,7 +8,6 @@ import {
 
 type Props = { listPath: string; filters: InboxFilters };
 
-/** Open, Closed, All. Plain links: the tab lives in the URL, keeps the search and channel, and drops the page. */
 export default function InboxStatusTabs({ listPath, filters }: Props) {
   const current = filters.tab ?? "OPEN";
   return (
