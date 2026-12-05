@@ -203,18 +203,3 @@ export const listMessages = (
   }));
 
 export const MESSAGE_MAX_LENGTH = 1000;
-
-/** Sends one file (multipart `file`) through the conversation's channel, as its own message. */
-export const sendAttachment = (
-  accessToken: string,
-  orgId: string,
-  conversationId: string,
-  file: File,
-) => {
-  const form = new FormData();
-  form.append("file", file);
-  return request<MessagePayload>(
-    `${conversationPath(orgId, conversationId)}/messages/attachments`,
-    { method: "POST", form, accessToken },
-  ).then(withAttachments(orgId));
-};

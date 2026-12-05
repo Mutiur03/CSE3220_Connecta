@@ -18,6 +18,54 @@ import type {
 } from "./product-share-api";
 import { MESSAGE_MAX_LENGTH, withAttachments } from "./inbox-api";
 import { commandErrorMessage, runCommand } from "./realtime-command";
+import { apiBaseUrl } from "./api";
+import { attachmentErrorMessage, attachmentProblem } from "./attachment-rules";
+
+/** The slot a file was put into, ready for a socket send to name; or why it could not be put. */
+export type UploadResult =
+  | { uploadId: string; message?: undefined }
+  | { uploadId?: undefined; message: string };
+
+const UPLOAD_FAILED = "The file did not upload. Try again.";
+
+/**
+ * Puts one file where the next socket send can name it: the socket gives a slot for this conversation, then the
+ * browser sends the bytes straight to the backend (a socket frame is too small for a file). Nothing is sent yet.
+ */
+export async function uploadAttachment(
+  orgId: string,
+  conversationId: string,
+  file: File,
+): Promise<UploadResult> {
+  const problem = attachmentProblem(file);
+  if (problem) return { message: problem };
+  let uploadId: string;
+  try {
+    ({ uploadId } = await runCommand<{ uploadId: string }>(
+      orgId,
+      "attachments.upload-slot",
+      { conversationId },
+    ));
+  } catch (error) {
+    return { message: commandErrorMessage(error) };
+  }
+  const body = new FormData();
+  body.append("file", file);
+  try {
+    const res = await fetch(
+      `${apiBaseUrl()}/api/realtime/uploads/${encodeURIComponent(uploadId)}`,
+      {
+        method: "PUT",
+        body,
+      },
+    );
+    if (!res.ok)
+      return { message: attachmentErrorMessage(res.status, UPLOAD_FAILED) };
+  } catch {
+    return { message: UPLOAD_FAILED };
+  }
+  return { uploadId };
+}
 
 /** What the picker's search and preview hand back: the data, or a message for the dialog's alert. */
 export type ShareLookup<T> =

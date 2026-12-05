@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useActionState,
   useEffect,
   useMemo,
   useRef,
@@ -14,8 +13,6 @@ import { flushSync } from "react-dom";
 import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/attachment-rules";
 import { insertAtCaret } from "@/lib/caret";
 import { MESSAGE_MAX_LENGTH, type ReplyEligibility } from "@/lib/inbox-api";
-import type { OrgActionState } from "@/lib/org-actions";
-import { alertText } from "@/lib/org-form-state";
 import AttachmentChip from "./attachment-chip";
 import EmojiPicker from "./emoji-picker";
 import { Alert } from "./ui/alert";
@@ -27,19 +24,14 @@ import {
   previewProductShare,
   searchShareProducts,
   sendProductShare,
+  uploadAttachment,
 } from "@/lib/inbox-commands";
+import type { OrgActionState } from "@/lib/org-actions";
 import { useLiveConversation } from "./live-conversation";
 import ProductShareDialog from "./product-share-dialog";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
-type Action = (
-  previous: OrgActionState,
-  formData: FormData,
-) => Promise<OrgActionState>;
-
 type Props = {
-  /** Sends one file (`file` field) as its own message. */
-  attachAction: Action;
   /** Who the reply goes to and where, e.g. "Nadia Rahman on Messenger"; shown as the placeholder. */
   recipient?: string;
   /** Shows the product picker, which searches, previews and sends over the live socket. */
@@ -68,9 +60,6 @@ const SECONDS_PER_MINUTE = 60;
 const clock = (seconds: number) =>
   `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
 
-const failed = (state: OrgActionState) =>
-  Boolean(state.message || state.errors);
-
 // One frame holds the file, the text and the footer. It takes the field's focus ring and invalid border,
 // so the whole composer reads as a single input; a file dragged over it shows the same ring.
 const FRAME =
@@ -89,7 +78,6 @@ const KEY =
  * out is cleared; what did not is kept.
  */
 export default function ReplyComposer({
-  attachAction,
   recipient,
   productShare,
   eligibility: servedEligibility = "STANDARD",
@@ -147,30 +135,41 @@ export default function ReplyComposer({
     });
   };
 
-  const [state, formAction, pending] = useActionState(
-    async (previous: OrgActionState, formData: FormData) => {
-      setFileError(undefined);
-      const sentText = String(formData.get("text") ?? "");
-      const hasText = sentText.trim().length > 0;
-      if (file) {
-        const upload = new FormData();
-        upload.append("file", file);
-        const sent = await attachAction(previous, upload);
-        if (failed(sent)) return sent;
-        setFile(null);
-        if (hasText) {
-          queueText(sentText.trim());
-          setText("");
-        }
-        return sent;
-      }
-      return previous;
-    },
-    {},
-  );
+  // Only an upload locks the box: once the file is up, it and the text are queued on the socket in that order
+  // (Meta cannot carry both in one message), so the box is usable again while they go.
+  const [uploading, setUploading] = useState(false);
+  const sendFile = async (picked: File) => {
+    if (!target || !replies) return;
+    setFileError(undefined);
+    setSendError(undefined);
+    setUploading(true);
+    const upload = await uploadAttachment(
+      target.orgId,
+      target.conversationId,
+      picked,
+    );
+    setUploading(false);
+    if (!upload.uploadId) {
+      setSendError(upload.message);
+      return;
+    }
+    setFile(null);
+    replies.add(
+      picked.name,
+      (reason) => {
+        setFile((current) => current ?? picked);
+        setSendError(reason);
+      },
+      upload.uploadId,
+    );
+    const sent = text.trim();
+    if (sent) {
+      queueText(sent);
+      setText("");
+    }
+  };
 
-  // Only an upload locks the box: a text reply is queued at once, so the box stays usable while it goes.
-  const locked = pending && file !== null;
+  const locked = uploading;
   const wasLocked = useRef(false);
   useEffect(() => {
     if (wasLocked.current && !locked) boxRef.current?.focus();
@@ -231,10 +230,8 @@ export default function ReplyComposer({
     !micBusy &&
     !over &&
     (text.trim().length > 0 || file !== null);
-  const alert = sendError ?? alertText(state);
-  const error = over
-    ? `Remove ${-remaining} characters to send.`
-    : (state.errors?.text ?? fileError);
+  const alert = sendError;
+  const error = over ? `Remove ${-remaining} characters to send.` : fileError;
   const nearLimit = !over && remaining <= COUNTER_FROM;
 
   const removeFile = () => {
@@ -255,7 +252,7 @@ export default function ReplyComposer({
   const onDragOver = (event: DragEvent<HTMLElement>) => {
     if (
       blocked ||
-      pending ||
+      locked ||
       micBusy ||
       !Array.from(event.dataTransfer.types).includes("Files")
     )
@@ -271,7 +268,7 @@ export default function ReplyComposer({
   const onDrop = (event: DragEvent<HTMLElement>) => {
     setDragging(false);
     const dropped = event.dataTransfer.files[0];
-    if (blocked || pending || micBusy || !dropped) return;
+    if (blocked || locked || micBusy || !dropped) return;
     event.preventDefault();
     attach(dropped);
   };
@@ -305,12 +302,15 @@ export default function ReplyComposer({
   return (
     <form
       ref={formRef}
-      action={formAction}
       onSubmit={(event) => {
-        if (file) return;
-        // Text from a thread never goes through a form action (a server round trip through Next): it is shown at
-        // once and sent over the live socket.
+        // Nothing from a thread goes through a form action (a server round trip through Next): text is shown at
+        // once and sent over the live socket, and a file is uploaded straight to the backend first.
         event.preventDefault();
+        if (!canSend) return;
+        if (file) {
+          void sendFile(file);
+          return;
+        }
         const sent = text.trim();
         if (!sent) return;
         queueText(sent);

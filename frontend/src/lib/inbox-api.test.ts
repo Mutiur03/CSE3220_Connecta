@@ -5,7 +5,6 @@ import {
   getConversation,
   listConversations,
   listMessages,
-  sendAttachment,
 } from "./inbox-api";
 
 function respond(body: unknown) {
@@ -65,23 +64,6 @@ describe("listMessages attachments", () => {
     respond({ content: [{ id: "m1", text: "hi" }], page: 0, size: 30 });
     const page = await listMessages("tok", "o1", "c1", 0, 30);
     expect(page.content[0].attachments).toEqual([]);
-  });
-});
-
-describe("sendAttachment", () => {
-  it("posts the file as multipart without setting Content-Type", async () => {
-    const fetchMock = respond({ id: "m1" });
-    const file = new File(["x"], "receipt.png", { type: "image/png" });
-    const message = await sendAttachment("tok", "o1", "c1", file);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toMatch(
-      /\/api\/organizations\/o1\/conversations\/c1\/messages\/attachments$/,
-    );
-    expect(init.method).toBe("POST");
-    expect(init.headers["Content-Type"]).toBeUndefined();
-    expect(init.headers.Authorization).toBe("Bearer tok");
-    expect((init.body as FormData).get("file")).toBeInstanceOf(File);
-    expect(message.attachments).toEqual([]);
   });
 });
 
@@ -177,31 +159,6 @@ describe("attachment urls", () => {
       meta,
       post,
     ]);
-  });
-
-  it("maps the attachment of a sent file to the member route too", async () => {
-    respond({
-      ...page([]).content[0],
-      attachments: [
-        {
-          id: "a1",
-          kind: "IMAGE",
-          url: null,
-          fileId: FILE,
-          fileName: "cat.png",
-          contentType: "image/png",
-        },
-      ],
-    });
-    const sent = await sendAttachment(
-      "tok",
-      "org",
-      "conv",
-      new File(["x"], "cat.png"),
-    );
-    expect(sent.attachments[0].url).toBe(
-      `/api/organizations/org/files/${FILE}`,
-    );
   });
 
   it("sends the assignee filter, reads a missing assignee as null and counts unassigned", async () => {

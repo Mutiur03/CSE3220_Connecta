@@ -74,6 +74,16 @@ describe("sending", () => {
     ]);
   });
 
+  it("names the upload slot for a file reply", () => {
+    const { queue, frames } = setup();
+    queue.enqueue({ ...job(1), uploadId: "slot-1" });
+
+    expect(frames[0]).toMatchObject({
+      clientMessageId: "client-id-1",
+      uploadId: "slot-1",
+    });
+  });
+
   it("holds the next reply of a conversation until the first is answered", () => {
     const { queue, frames } = setup();
     queue.enqueue(job(1));

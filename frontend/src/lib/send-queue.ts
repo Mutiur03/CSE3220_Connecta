@@ -13,6 +13,8 @@ export type SendJob = {
   clientMessageId: string;
   conversationId: string;
   text: string;
+  /** Sends the file put into this upload slot instead of the text (see uploadAttachment). */
+  uploadId?: string;
 };
 
 export type SendListener = {
@@ -91,8 +93,19 @@ export function createSendQueue(options: SendQueueOptions) {
     pump();
   };
 
-  const frameOf = ({ clientMessageId, conversationId, text }: SendJob) =>
-    JSON.stringify({ type: "send", clientMessageId, conversationId, text });
+  const frameOf = ({
+    clientMessageId,
+    conversationId,
+    text,
+    uploadId,
+  }: SendJob) =>
+    JSON.stringify({
+      type: "send",
+      clientMessageId,
+      conversationId,
+      text,
+      uploadId,
+    });
 
   /** Writes the entry's frame and waits for the answer. Without an open connection it just waits for the next open. */
   function attempt(entry: Entry) {

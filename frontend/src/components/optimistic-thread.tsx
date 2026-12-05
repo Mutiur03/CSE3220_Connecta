@@ -42,8 +42,13 @@ type PendingReplies = {
   /**
    * Shows the reply at once and sends it over the live socket. `onRefused` is called with a short reason if it
    * will not be sent (refused, or no answer after every attempt); the reply is then taken off the thread.
+   * With `uploadId` the reply is that slot's file and `text` is only what the thread shows meanwhile.
    */
-  add: (text: string, onRefused?: (reason: string) => void) => string;
+  add: (
+    text: string,
+    onRefused?: (reason: string) => void,
+    uploadId?: string,
+  ) => string;
 };
 
 type Thread = {
@@ -124,16 +129,18 @@ export default function OptimisticThread({
   // The reply's id doubles as its client message id: the server answers a repeat of it with the stored reply.
   const refused = useRef(new Map<string, (reason: string) => void>());
   const add = useCallback(
-    (text: string, onRefused?: (reason: string) => void) => {
+    (text: string, onRefused?: (reason: string) => void, uploadId?: string) => {
       const id = `pending-${crypto.randomUUID()}`;
       const at = Date.now();
-      addToOutbox(outbox, { id, text, at });
+      // A file's slot expires in minutes and is gone after a reload, so only text is kept for a resend.
+      if (!uploadId) addToOutbox(outbox, { id, text, at });
       if (onRefused) refused.current.set(id, onRefused);
       setPending((current) => [...current, { id, text, at }]);
       sendQueueFor(orgId).enqueue({
         clientMessageId: id,
         conversationId,
         text,
+        uploadId,
       });
       return id;
     },

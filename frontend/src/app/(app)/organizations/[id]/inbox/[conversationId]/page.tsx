@@ -17,7 +17,6 @@ import ReplyComposer from "@/components/reply-composer";
 import { listAssignments, listAvailability } from "@/lib/assignment-api";
 import { MAX_PAGE_SIZE } from "@/lib/org-api";
 import { section } from "@/lib/inventory-view";
-import { sendAttachmentAction } from "@/lib/inbox-actions";
 import { getConversation, listMessages } from "@/lib/inbox-api";
 import {
   INBOX_CHANNEL_LABELS,
@@ -159,11 +158,6 @@ export default async function ConversationPage({
             />
             <div className="mx-auto w-full max-w-[680px]">
               <ReplyComposer
-                attachAction={sendAttachmentAction.bind(
-                  null,
-                  id,
-                  conversationId,
-                )}
                 productShare
                 eligibility={conversation.replyEligibility}
                 windowEndsAt={conversation.replyWindowEndsAt}
