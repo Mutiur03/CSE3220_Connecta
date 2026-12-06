@@ -124,7 +124,7 @@ export async function changeMemberRole(
     orgApi.changeMemberRole(accessToken, orgId, membershipId, role),
   );
   if (!result.ok) return { message: result.message };
-  revalidatePath(orgPath(orgId));
+  revalidatePath(orgPath(orgId), "layout");
   return { notice: "Role updated." };
 }
 
@@ -142,7 +142,7 @@ export async function removeMember(
     refreshSidebar();
     redirect(DASHBOARD);
   }
-  revalidatePath(orgPath(orgId));
+  revalidatePath(orgPath(orgId), "layout");
   return {};
 }
 
@@ -168,7 +168,7 @@ export async function createInvitation(
     }),
   );
   if (!result.ok) return { message: result.message, values };
-  revalidatePath(orgPath(orgId));
+  revalidatePath(orgPath(orgId), "layout");
   return {
     notice: `Invitation created for ${email}.`,
     token: result.value.token,
@@ -184,7 +184,7 @@ export async function revokeInvitation(
     orgApi.revokeInvitation(accessToken, orgId, invitationId),
   );
   if (!result.ok) return { message: result.message };
-  revalidatePath(orgPath(orgId));
+  revalidatePath(orgPath(orgId), "layout");
   return {};
 }
 

@@ -74,7 +74,7 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     issuer: connecta
-    access-ttl: 15s
+    access-ttl: ${JWT_ACCESS_TTL:15m}
     refresh-ttl: 7d
 
   invitations:
