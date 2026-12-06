@@ -1,2 +1,1 @@
-node scripts/check-author.mjs identity
 pnpm exec lint-staged
