@@ -46,5 +46,8 @@ export type Section<T> = { ok: true; value: T } | { ok: false };
 export const section = <T>(pending: Promise<T>): Promise<Section<T>> =>
   pending.then(
     (value): Section<T> => ({ ok: true, value }),
-    (): Section<T> => ({ ok: false }),
+    (error): Section<T> => {
+      console.error("section load failed", error);
+      return { ok: false };
+    },
   );

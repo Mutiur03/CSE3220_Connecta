@@ -93,7 +93,10 @@ describe("removeMember", () => {
   it("keeps the admin on the page after removing someone else", async () => {
     api.removeMember.mockResolvedValue(undefined);
     await expect(removeMember(ORG_ID, "mem-1", false)).resolves.toEqual({});
-    expect(revalidatePath).toHaveBeenCalledWith(`/organizations/${ORG_ID}`);
+    expect(revalidatePath).toHaveBeenCalledWith(
+      `/organizations/${ORG_ID}`,
+      "layout",
+    );
   });
 
   it("returns the message for the last owner's 422", async () => {
