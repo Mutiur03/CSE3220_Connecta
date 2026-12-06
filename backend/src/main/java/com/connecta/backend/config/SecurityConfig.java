@@ -60,8 +60,6 @@ class SecurityConfig {
         "/api/organizations/*/product-categories", "/api/organizations/*/product-categories/*"
     };
 
-    private static final String[] META_CONNECTION_PATHS = {"/api/organizations/*/meta/**"};
-
     private static final String[] ASSIGNMENT_PATHS = {
         "/api/organizations/*/conversations/*/assignment", "/api/organizations/*/conversations/*/assignments"
     };
@@ -89,7 +87,6 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, PRODUCT_CATEGORY_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(HttpMethod.DELETE, PRODUCT_CATEGORY_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(ASSIGNMENT_PATHS).hasRole(Roles.ADMIN)
-                        .requestMatchers(META_CONNECTION_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(ANALYTICS_PATHS).hasRole(Roles.ADMIN)
 
                         .requestMatchers("/actuator/prometheus").access(new MetricsScrapeAccess(scrapeToken, roleHierarchy))
