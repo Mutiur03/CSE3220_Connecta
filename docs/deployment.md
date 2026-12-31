@@ -158,7 +158,7 @@ approval, forbid force pushes and deletion. `develop` accepts squash merges only
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `backend` | PR, push | Java 17, Maven cache, `./mvnw -B test`, then fails the build if any test was skipped (so a missing Docker for the database tests cannot hide) |
+| `backend` | PR, push | Java 25, Maven cache, `./mvnw -B test`, then fails the build if any test was skipped (so a missing Docker for the database tests cannot hide) |
 | `frontend` | PR, push | Node 24, pnpm cache, `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build` |
 | `commitlint` | PR | Every commit in the PR passes the Conventional Commits rules |
 | `compose` | PR | `docker compose config` for the dev and production compose files (with and without monitoring) and `caddy validate` for the Caddyfile |

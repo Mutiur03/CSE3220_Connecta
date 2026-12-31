@@ -18,7 +18,7 @@ Live: <https://connecta.torongo.dev>
 | Part       | Stack                                   | Folder      |
 | ---------- | --------------------------------------- | ----------- |
 | Frontend   | Next.js, TypeScript, Tailwind CSS, pnpm | `frontend/` |
-| Backend    | Spring Boot (Java 17, Maven)            | `backend/`  |
+| Backend    | Spring Boot (Java 25, Maven)            | `backend/`  |
 | Data       | PostgreSQL 17, Flyway, RabbitMQ 4       | `backend/`  |
 | Monitoring | Actuator, Prometheus, Grafana           | `ops/`      |
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ## Getting started
 
-Needs Node.js 24+, pnpm, JDK 17 and Docker.
+Needs Node.js 24+, pnpm, JDK 25 and Docker.
 
 1. Install tooling and Git hooks: `pnpm install`
 2. Copy `backend/.env.example` to `backend/.env`, and `frontend/.env.example` to `frontend/.env.local`.
