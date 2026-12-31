@@ -18,10 +18,10 @@ Put every file in its proper place from the first commit.
 **Repo root**: `backend/`, `frontend/`, `scripts/` (tooling), `.github/` (workflows). No application code at the root.
 
 ## Branch model
+- `develop`: the working branch. Commit and push to it directly; no feature branches or PRs into `develop`.
 - `main`: protected, always deployable, receives releases only. The VPS deploy runs from it.
-- `develop`: protected staging branch. All feature PRs target it. `main` stays the default branch, so `Closes #<n>` does not fire on a merge into `develop`: close the issue by hand, or let the release PR close it.
-- Release: when `develop` is green, open a PR `develop` -> `main` titled `chore: release <date or version>`, merged with a **merge commit** (not squash), so `main` keeps each feature commit and shows every release as one merge point.
-- Merge method differs per branch (enforced by the rulesets `protect-develop` and `protect-main`): `develop` accepts squash only, `main` accepts merge commit only.
+- Release: when `develop` is green, open a PR `develop` -> `main` titled `chore: release <date or version>`, merged with a **merge commit** (not squash), so `main` keeps each commit and shows every release as one merge point.
+- `main` stays the default branch, so `Closes #<n>` does not fire on a commit to `develop`: close the issue by hand, or let the release PR close it.
 
 ## Roles and onboarding (how people get an account)
 - **OWNER** is the system owner of the SaaS: global, tied to no organization, sees every organization (`/admin/**`, `/admin/organizations` in the UI). There is exactly one owner path: `/setup` on a system that has none. It is guarded by the single-row `system_setup` table, so two simultaneous first visits cannot both win. After an owner exists `/setup` redirects to `/signup`, and `/login` and `/signup` redirect to `/setup` until then.
@@ -113,33 +113,33 @@ When you add a pattern: put it in clearly named classes (`...Strategy`, `...Adap
 ### Testing
 - Unit tests (service layer): JUnit 5 and Mockito, no Spring context, `@Nested` per behavior. One happy path and every failure path for each public service method. Each pattern variant (every strategy, every adapter) has its own test.
 - Integration tests (controller layer): `@SpringBootTest` with MockMvc per controller: status, body, validation errors, `401`, `403` and the cross-tenant `404`. Database-backed tests run against real PostgreSQL once the harness exists.
-- Tests are deterministic (inject `Clock`, no sleeps, no order dependence) and mirror the production package (see Project structure). `./mvnw test` passes locally and in CI before every PR.
+- Tests are deterministic (inject `Clock`, no sleeps, no order dependence) and mirror the production package (see Project structure). `./mvnw test` passes locally and in CI before every push.
 
 ### Docker, configuration and CI/CD
 - `backend/Dockerfile` is multi-stage: build with Maven, run on a slim JRE image as a non-root user, with a `HEALTHCHECK` on `/actuator/health`. A frontend Dockerfile follows the same idea.
 - `docker-compose.yml` runs the app, PostgreSQL and the frontend (plus Mailpit under the `dev` profile) with named volumes and a `depends_on` healthcheck, and takes every credential from `backend/.env` (documented in `backend/.env.example`). `docker compose up --build` from a clean clone must work.
 - Configuration: one `backend/src/main/resources/application.yml`, no Spring profiles. Per-environment values come only from environment variables (`backend/.env` locally, see `backend/.env.example`). Secrets have no default in the file; Swagger is off unless `SWAGGER_ENABLED=true`.
-- Workflows in `.github/workflows`: build and test on every PR; on push to `main` build, test and deploy to the VPS automatically. Maven and pnpm caches are enabled. A red build blocks the merge.
+- Workflows in `.github/workflows`: build and test on every PR and every push to `develop`; on push to `main` build, test and deploy to the VPS automatically. Maven and pnpm caches are enabled. A red build blocks the merge.
 - Observability: Actuator health, info and metrics, a Micrometer Prometheus endpoint, and a Grafana dashboard JSON committed under `ops/`.
 
 ### Frontend design and quality (every UI change)
-**The design is fixed: read `docs/design-brief.md` (the source of truth) and `docs/frontend-design.md` (how it maps to code) before any UI work.** Calm, dense, ink-and-bone, one navy accent, brass highlight for unread/status dots only, rows and dividers instead of cards, Geist at 13px, 150ms ease-out, light and dark from one token scale, channel identity as small badges only. Use the tokens and base components, never raw colours, and run the brief's anti-slop checklist on every screen. A change that departs from the brief updates the brief in the same PR, with the owner's agreement.
+**The design is fixed: read `docs/design-brief.md` (the source of truth) and `docs/frontend-design.md` (how it maps to code) before any UI work.** Calm, dense, ink-and-bone, one navy accent, brass highlight for unread/status dots only, rows and dividers instead of cards, Geist at 13px, 150ms ease-out, light and dark from one token scale, channel identity as small badges only. Use the tokens and base components, never raw colours, and run the brief's anti-slop checklist on every screen. A change that departs from the brief updates the brief in the same commit, with the owner's agreement.
 
 Load these skills with the Skill tool **before** designing or writing UI, not after. They are part of the work, not optional polish. The brief decides the direction; the skills help execute it.
 1. **`frontend-design:frontend-design`**: work within the direction in `docs/design-brief.md`: do not pick a new aesthetic. Use it for layout, hierarchy and detail. No templated defaults.
 2. **`modern-web-guidance:modern-web-guidance`**: run it first for HTML, CSS and client-side JS (forms, dialogs, layout, motion, Core Web Vitals). Prefer native platform features over libraries.
-3. **Web design guidelines** (accessibility, forms, focus, contrast, touch targets, reduced motion, responsive layout): run `design:accessibility-review` (WCAG 2.1 AA) on every new or changed screen before the PR. If a dedicated web-design-guidelines skill is installed, load it too.
+3. **Web design guidelines** (accessibility, forms, focus, contrast, touch targets, reduced motion, responsive layout): run `design:accessibility-review` (WCAG 2.1 AA) on every new or changed screen before committing. If a dedicated web-design-guidelines skill is installed, load it too.
 4. **React and Next.js best practices:** first read the guide for the installed version in `frontend/node_modules/next/dist/docs/` (see `frontend/AGENTS.md`; this Next.js differs from older versions). Server Components by default, `"use client"` only where state or browser APIs need it, data fetched on the server in the page or in a Server Component, with no loading skeletons or `loading.tsx` (Cache Components are off on purpose, so pages render complete; do not turn `cacheComponents` back on without the human's agreement), no request waterfalls (use `Promise.all`), server actions for mutations, `next/image` and `next/font`, no `any`. If a React/Next best-practices skill is installed, load it too.
 5. **`unslop`:** run it on each finished screen to remove AI-looking defaults (gradients, glows, emoji labels, uneven spacing).
 6. **Prove it in the running app.** Unit tests are not enough for UI: start the stack (`docker compose up --build`, only when the human has asked for migrations to run), drive the changed flow in a browser, and check the console for errors. Report what you clicked through.
 - A subagent brief for frontend work must name them so the agent loads them too.
 
 ## Task playbook
-1. **Branch.** `git fetch --prune && git switch develop && git pull --ff-only && git switch -c <type>/<slug>`. Never branch from `main`.
+1. **Sync.** `git switch develop && git pull --ff-only`. Work on `develop`.
 2. **Plan.** Roles allowed on each new endpoint, tables touched (migration needed?), tests needed. Put each file where "Project structure" says. For UI work, load the skills in "Frontend design and quality" first.
 3. **Build small.** One concern, about 400 changed lines at most.
 4. **Prove it.** Run `./mvnw test` (on Windows `mvnw.cmd`) and the frontend `pnpm lint`, `pnpm test`, `pnpm build` for the areas touched. For anything that needs a database, run it against real PostgreSQL, since mocks hid two bugs before. Fix failures; never weaken or delete a test to pass.
-5. **Self-check before the PR:**
+5. **Self-check before pushing:**
    - [ ] SOLID checked: no new `if`/`switch` for a variant, no `new` collaborator inside a service, no fat interface
    - [ ] Every new endpoint has a role rule plus allowed and denied tests
    - [ ] Errors go through the global handler, correct status codes
@@ -149,7 +149,7 @@ Load these skills with the Skill tool **before** designing or writing UI, not af
    - [ ] Tenant data is scoped to the organization
    - [ ] `docker compose up --build` still works if the change affects running the app
    - [ ] Frontend change: follows `docs/design-brief.md` and the flow is checked in a running app
-6. **PR** against `develop`; squash-merge once CI is green, then delete the branch.
+6. **Commit and push** to `develop`, then check that CI is green.
 7. **Release to `main`** only when the owner asks. After the deploy workflow ships it, check the live URL and `/actuator/health`.
 
 **Stop and ask** when a step needs a secret, a paid service, a Meta account, a database migration run or a repo-settings change, or CI is red for a reason outside the change.
@@ -158,7 +158,7 @@ Load these skills with the Skill tool **before** designing or writing UI, not af
 - Conventional Commits, enforced by Husky + commitlint: `type(scope): subject`. Body lines under 100 characters.
 - Scopes: `frontend`, `backend`, `db`, `ci`, `docs`.
 - Never use `--no-verify`.
-- Clean messages only: no `Co-authored-by` trailers, no "Generated with" or tool/AI attribution lines, no pasted bot summaries. The commit-msg hook rejects them. The PR title becomes the squash commit on `develop`, so it must be a clean conventional commit.
+- Clean messages only: no `Co-authored-by` trailers, no "Generated with" or tool/AI attribution lines, no pasted bot summaries. The commit-msg hook rejects them.
 
 ## Database and lockfile safety
 - Flyway migrations: name by timestamp, `V<yyyyMMddHHmm>__<desc>.sql`. Never edit a migration already on `main`.
