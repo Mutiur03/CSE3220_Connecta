@@ -25,6 +25,7 @@ import com.connecta.backend.meta.repository.MetaConnectedAccountRepository;
 import com.connecta.backend.meta.repository.MetaProcessedMessageRepository;
 import com.connecta.backend.meta.repository.MetaViewOnceMarkRepository;
 import com.connecta.backend.meta.repository.MetaWebhookEventRepository;
+import com.connecta.backend.order.repository.CustomerOrderRepository;
 import com.connecta.backend.product.repository.StockMovementRepository;
 import com.connecta.backend.user.repository.RoleRepository;
 import com.connecta.backend.setup.repository.SystemSetupRepository;
@@ -46,7 +47,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @MockitoBean(types = {UserRepository.class, RoleRepository.class, RefreshTokenRepository.class, PasswordResetTokenRepository.class,
         OrganizationRepository.class, MembershipRepository.class, InvitationRepository.class,
         SystemSetupRepository.class, ProductRepository.class, ProductCategoryRepository.class,
-        StockMovementRepository.class,
+        StockMovementRepository.class, CustomerOrderRepository.class,
         ProductImageRepository.class, MetaAuthorizationRepository.class, MetaConnectedPageRepository.class,
         MetaConnectedAccountRepository.class, MetaWebhookEventRepository.class,
         MetaProcessedMessageRepository.class, MetaViewOnceMarkRepository.class, ParticipantRepository.class, ConversationRepository.class,

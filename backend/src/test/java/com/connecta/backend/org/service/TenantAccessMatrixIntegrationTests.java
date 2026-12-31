@@ -27,6 +27,8 @@ import com.connecta.backend.org.repository.OrganizationRepository;
 import com.connecta.backend.product.domain.Product;
 import com.connecta.backend.product.domain.ProductCategory;
 import com.connecta.backend.product.domain.ProductImage;
+import com.connecta.backend.order.domain.CustomerOrder;
+import com.connecta.backend.order.repository.CustomerOrderRepository;
 import com.connecta.backend.product.domain.StockMovement;
 import com.connecta.backend.product.domain.StockMovementType;
 import com.connecta.backend.product.repository.ProductCategoryRepository;
@@ -162,6 +164,11 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
             row(HttpMethod.GET, PRODUCT + "/stock-movements", Access.MEMBER, 200),
             row(HttpMethod.GET, ORG + "/stock-movements", Access.MEMBER, 200),
             row(HttpMethod.GET, ORG + "/stock-movements/{movement}", Access.MEMBER, 200),
+            row(HttpMethod.POST, CONV + "/orders", Access.MEMBER, 201,
+                    "{\"productId\":\"{product}\",\"quantity\":1,\"customerName\":\"Rina\",\"phone\":\"01700\",\"address\":\"Khulna\"}"),
+            row(HttpMethod.GET, CONV + "/orders", Access.MEMBER, 200),
+            row(HttpMethod.GET, ORG + "/orders", Access.MEMBER, 200),
+            row(HttpMethod.GET, ORG + "/orders/{order}", Access.MEMBER, 200),
             row(HttpMethod.GET, ORG + "/inventory/summary", Access.MEMBER, 200),
             row(HttpMethod.GET, ORG + "/product-categories", Access.MEMBER, 200),
             row(HttpMethod.POST, ORG + "/product-categories", Access.ADMIN, 201, "{\"name\":\"Fresh\"}"),
@@ -233,6 +240,9 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     StockMovementRepository movements;
 
     @Autowired
+    CustomerOrderRepository customerOrders;
+
+    @Autowired
     InvitationRepository invitations;
 
     @Autowired
@@ -264,6 +274,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     private String category;
     private String image;
     private String movement;
+    private String order;
     private String invitation;
     private String member;
     private String file;
@@ -293,7 +304,9 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
 
         Conversation conversation = fixtures.conversation(orgA, Channel.MESSENGER, "Ann", "Secret", TestClock.NOW);
         ProductCategory kitchen = categories.saveAndFlush(new ProductCategory(orgA, "Kitchen", "Pans"));
-        Product pan = products.saveAndFlush(new Product(orgA, kitchen, "Pan", "Cast iron"));
+        Product stocked = new Product(orgA, kitchen, "Pan", "Cast iron");
+        stocked.applyMovement(StockMovementType.RECEIVE, 5);
+        Product pan = products.saveAndFlush(stocked);
         String key = storage.store(orgA.getId(), pan.getId(), "image/png", ProductImageSamples.PNG);
         ProductImage stored = images.saveAndFlush(
                 new ProductImage(pan, key, "image/png", ProductImageSamples.PNG.length, 1));
@@ -310,6 +323,9 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
         category = kitchen.getId().toString();
         image = stored.getId().toString();
         movement = received.getId().toString();
+        order = customerOrders.saveAndFlush(new CustomerOrder(orgA.getId(), conversation.getId(), pan.getId(),
+                pan.getName(), 1, pan.getUnitPrice(), "Ann", "01700", "Khulna", admin.getId(), admin.getFullName()))
+                .getId().toString();
         invitation = pending.getId().toString();
         member = agentMembership.getId().toString();
 
@@ -326,7 +342,7 @@ class TenantAccessMatrixIntegrationTests extends SharedPostgres {
     private String url(Row row, Organization organization) {
         return row.path().replace("{org}", organization.getId().toString()).replace("{conv}", conv)
                 .replace("{product}", product).replace("{category}", category).replace("{image}", image)
-                .replace("{movement}", movement).replace("{invitation}", invitation).replace("{member}", member)
+                .replace("{movement}", movement).replace("{order}", order).replace("{invitation}", invitation).replace("{member}", member)
                 .replace("{file}", file).replace("{page}", page).replace("{account}", account)
                 .replace("{user}", agentGlobal.getId().toString());
     }
