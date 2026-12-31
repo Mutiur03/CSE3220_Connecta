@@ -14,8 +14,12 @@ import OptimisticThread, {
   ThreadMessages,
 } from "@/components/inbox/optimistic-thread";
 import ReplyComposer from "@/components/inbox/reply-composer";
+import OrderPanel from "@/components/order/order-panel";
 import { listAssignments, listAvailability } from "@/lib/inbox/assignment-api";
 import { MAX_PAGE_SIZE } from "@/lib/org/org-api";
+import { placeOrder } from "@/lib/order/order-actions";
+import { listOrders } from "@/lib/order/order-api";
+import { listProducts } from "@/lib/product/product-api";
 import { section } from "@/lib/product/inventory-view";
 import { getConversation, listMessages } from "@/lib/inbox/inbox-api";
 import {
@@ -31,6 +35,7 @@ import { loadOrganization, loadSession, notFoundOnMissing } from "../../data";
 import { loadInboxList } from "../list-data";
 
 const HISTORY_SIZE = 10;
+const ORDERS_SIZE = 10;
 
 type RouteParams = Promise<{ id: string; conversationId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -62,20 +67,23 @@ export default async function ConversationPage({
         ])
       : null,
   );
-  const [list, conversation, messages, team] = await Promise.all([
-    loadInboxList(accessToken, id, query),
-    notFoundOnMissing(getConversation(accessToken, id, conversationId)),
-    notFoundOnMissing(
-      listMessages(
-        accessToken,
-        id,
-        conversationId,
-        history,
-        MESSAGES_PAGE_SIZE,
+  const [list, conversation, messages, team, orders, products] =
+    await Promise.all([
+      loadInboxList(accessToken, id, query),
+      notFoundOnMissing(getConversation(accessToken, id, conversationId)),
+      notFoundOnMissing(
+        listMessages(
+          accessToken,
+          id,
+          conversationId,
+          history,
+          MESSAGES_PAGE_SIZE,
+        ),
       ),
-    ),
-    adminData,
-  ]);
+      adminData,
+      section(listOrders(accessToken, id, conversationId, ORDERS_SIZE)),
+      section(listProducts(accessToken, id, {}, 0, MAX_PAGE_SIZE)),
+    ]);
 
   const threadPath = `/organizations/${id}/inbox/${conversationId}`;
   const historyLink = (target: number) =>
@@ -89,6 +97,16 @@ export default async function ConversationPage({
         details={
           <LiveContactDetails
             conversation={conversation}
+            orders={
+              <OrderPanel
+                key={conversationId}
+                orgId={id}
+                action={placeOrder.bind(null, id, conversationId)}
+                orders={orders.ok ? orders.value.content : null}
+                products={products.ok ? products.value.content : null}
+                customerName={conversation.participants[0]?.displayName ?? ""}
+              />
+            }
             assignmentControl={
               team && (
                 <AssignmentPanel

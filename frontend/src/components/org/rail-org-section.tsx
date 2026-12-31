@@ -9,6 +9,7 @@ import {
   InboxIcon,
   PackageIcon,
   PlugIcon,
+  ReceiptIcon,
   TagIcon,
   UsersIcon,
 } from "../shared/icons";
@@ -41,6 +42,9 @@ export default function RailOrgSection({
       </p>
       <RailLink href={`/organizations/${current.id}/inbox`} label="Inbox">
         <InboxIcon />
+      </RailLink>
+      <RailLink href={`/organizations/${current.id}/orders`} label="Orders">
+        <ReceiptIcon />
       </RailLink>
       <RailLink href={`/organizations/${current.id}/products`} label="Products">
         <PackageIcon />

@@ -188,6 +188,15 @@ export const TagIcon = () => (
   </Icon>
 );
 
+export const ReceiptIcon = () => (
+  <Icon>
+    <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z" />
+    <path d="M8 8h8" />
+    <path d="M8 12h8" />
+    <path d="M8 16h5" />
+  </Icon>
+);
+
 export const ArchiveIcon = () => (
   <Icon>
     <rect width="20" height="5" x="2" y="3" rx="1" />

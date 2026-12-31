@@ -9,6 +9,7 @@ Live: <https://connecta.torongo.dev>
 - One live inbox for Instagram and Messenger, with sent, delivered and read status on replies.
 - Round-robin assignment of new conversations; admins can reassign.
 - Product catalog per organization: categories, images, stock movements, low-stock alerts, sharing into a chat.
+- Orders from the inbox: customer details and a product, with the stock issued automatically, plus an Orders page with a detail view per order.
 - Analytics: conversations started, median first response time, workload and online time per agent.
 - Organizations, email invitations, roles (`OWNER`, `ADMIN`, `AGENT`), per-device sessions, password reset.
 

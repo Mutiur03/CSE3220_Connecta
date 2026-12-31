@@ -6,11 +6,13 @@ import Avatar from "./avatar";
 type Props = {
   conversation: ConversationDetail;
   assignmentControl?: React.ReactNode;
+  orders?: React.ReactNode;
 };
 
 export default function ContactDetailsPane({
   conversation,
   assignmentControl,
+  orders,
 }: Props) {
   const [customer, ...others] = conversation.participants;
   const name = customer?.displayName ?? null;
@@ -66,6 +68,7 @@ export default function ContactDetailsPane({
           </div>
         ))}
       </dl>
+      {orders}
     </aside>
   );
 }
